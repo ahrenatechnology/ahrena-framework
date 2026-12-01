@@ -41,6 +41,7 @@ support = load("support", HERE / "test-support.py")
 import comment  # noqa: E402
 import ledger  # noqa: E402
 import money  # noqa: E402
+import record  # noqa: E402
 import usage  # noqa: E402
 
 REPO = "acme/widgets"
@@ -549,6 +550,50 @@ class Bounded(Hooked):
         self.assertEqual(self.pending(), {f"{REPO}@{BRANCH}"})
         ledger.record_publish(self.box.home, key, 1000.0)
         self.assertEqual(self.pending(), set())
+
+    def test_a_rate_limited_branch_is_not_called_again_when_the_cool_down_ends_inside_its_interval(self) -> None:
+        """#372/AC-1, #372/AC-5: the call that hit the limit is an attempt, so a long interval outlasts the cool-down."""
+        long_interval = {"AHRENA_COSTS_PUBLISH_INTERVAL_SECONDS": "3600"}
+        self.open_pull_request(BRANCH)
+        self.box.set_forge(rate_limit=RATE_LIMIT)
+        self.turn(1, "s1", **long_interval)
+        self.box.set_forge(rate_limit="")
+        ledger.record_rate_limit(self.box.home, time.time() - 1)
+        before = len(self.calls())
+        self.turn(2, "s1", **long_interval)
+        self.assertEqual(len(self.calls()), before)
+        self.assertEqual(self.pending(), {f"{REPO}@{BRANCH}"})
+
+    def test_a_branch_the_rate_limit_stopped_before_calling_is_not_charged_an_attempt(self) -> None:
+        """#372/AC-5: only a branch `gh` was called for starts its interval."""
+        self.two_pull_requests()
+        ledger.mark_pending(self.box.home, [(REPO, OTHER)])
+        self.box.set_forge(rate_limit=RATE_LIMIT)
+        self.turn(1, "s1")
+        self.assertEqual(len(self.calls()), 1)
+        state = ledger.read_publish_state(self.box.home)
+        self.assertEqual(set(state.attempted), {f"{REPO}@{BRANCH}"})
+        self.assertEqual(self.pending(), {f"{REPO}@{BRANCH}", f"{REPO}@{OTHER}"})
+
+    def test_a_branch_a_run_has_claimed_is_not_called_by_a_run_that_starts_after_the_claim(self) -> None:
+        """#372/AC-1: two overlapping sessions do not both call `gh` for one branch."""
+        self.open_pull_request(BRANCH)
+        key = (REPO, BRANCH)
+        keys, _ = record.claim_publish(self.box.home, [key], ledger.load_config(self.box.home), closing=False)
+        self.assertEqual(keys, [key])
+        self.assertIn(f"{REPO}@{BRANCH}", ledger.read_publish_state(self.box.home).attempted)
+        self.turn(1, "s2")
+        self.assertEqual(self.calls(), [])
+        self.assertEqual(self.pending(), {f"{REPO}@{BRANCH}"})
+
+    def test_a_claim_made_inside_a_cool_down_takes_no_branch(self) -> None:
+        """#372/AC-5: the cool-down is read in the same locked step that claims."""
+        key = (REPO, BRANCH)
+        ledger.record_rate_limit(self.box.home, time.time() + 900)
+        keys, _ = record.claim_publish(self.box.home, [key], ledger.load_config(self.box.home), closing=True)
+        self.assertEqual(keys, [])
+        self.assertEqual(self.pending(), {f"{REPO}@{BRANCH}"})
+        self.assertEqual(ledger.read_publish_state(self.box.home).attempted, {})
 
 
 if __name__ == "__main__":
