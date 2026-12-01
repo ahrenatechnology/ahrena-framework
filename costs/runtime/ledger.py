@@ -29,7 +29,7 @@ import re
 import subprocess
 import tempfile
 from collections.abc import Callable, Iterator, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from types import MappingProxyType
@@ -287,7 +287,7 @@ class PublishState:
 
     published: Mapping[str, float]
     rate_limited_until: float
-    attempted: Mapping[str, float] = MappingProxyType({})
+    attempted: Mapping[str, float] = field(default_factory=lambda: MappingProxyType({}))
     pending: frozenset[str] = frozenset()
 
 
