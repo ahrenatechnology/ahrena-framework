@@ -27,6 +27,7 @@ import json
 import re
 import shutil
 import subprocess
+from urllib.parse import quote
 from dataclasses import dataclass, field
 from decimal import Decimal
 
@@ -240,8 +241,23 @@ class Outcome:
     removed: list[int] = field(default_factory=list)
 
 
+RATE_LIMIT_COOLDOWN_SECONDS = 900
+RATE_LIMIT = re.compile(r"rate limit|too many requests|\(HTTP 429\)", re.IGNORECASE)
+
+
 class GhError(RuntimeError):
     """`gh` is missing, not authenticated, offline, or refused the call."""
+
+
+class RateLimitError(GhError):
+    """GitHub refused the call because a quota is spent; the caller should stay off GitHub for a while."""
+
+    cooldown_seconds = RATE_LIMIT_COOLDOWN_SECONDS
+
+
+def rate_limited(stderr: str) -> bool:
+    """Whether what `gh` printed says a primary or secondary rate limit was hit, on GraphQL or REST."""
+    return RATE_LIMIT.search(stderr) is not None
 
 
 def gh_installed() -> bool:
@@ -258,13 +274,17 @@ def gh(arguments: list[str], payload: dict | None = None) -> str:
     except (OSError, subprocess.SubprocessError) as error:
         raise GhError(f"gh did not run: {error}") from error
     if result.returncode != 0:
-        raise GhError(f"gh {arguments[0]} failed: {result.stderr.strip()[:300]}")
+        failure = GhError if not rate_limited(result.stderr) else RateLimitError
+        raise failure(f"gh {arguments[0]} failed: {result.stderr.strip()[:300]}")
     return result.stdout
 
 
 def open_pull_request(repository: str, branch: str) -> int | None:
     """The number of the open pull request of a branch, or None when there is none."""
-    out = gh(["pr", "list", "--repo", repository, "--head", branch, "--state", "open", "--json", "number", "--limit", "1"])
+    if not REPOSITORY.match(repository):
+        raise GhError(f"'{repository}' is not an owner/name repository")
+    owner = repository.partition("/")[0]
+    out = gh(["api", f"repos/{repository}/pulls?head={owner}:{quote(branch, safe='')}&state=open"])
     found = json.loads(out or "[]")
     return int(found[0]["number"]) if found else None
 

@@ -85,8 +85,9 @@ The ledger is a directory outside every repository, so it is never committed and
 ```text
 sessions/SESSION-ID.json   one record per session, replaced whole on each write
 config.json                configuration, optional
+publish-state.json         when each branch was last published, and the rate-limit cool-down
 errors.log                 what the hook caught instead of failing
-locks/                     one lock per session, so two firings run in turn
+locks/                     one lock per session, and one for the publish state, so firings run in turn
 ```
 
 A session's record is one file, written by replacement. Recording the same session again rewrites the same record, so the hook firing many times for one session converges instead of adding up.
@@ -98,6 +99,7 @@ A session's record is one file, written by replacement. Recording the same sessi
 | `hourly_rate` | `AHRENA_COSTS_HOURLY_RATE` | none |
 | `hourly_rate_currency`, `USD` or `BRL` | `AHRENA_COSTS_HOURLY_RATE_CURRENCY` | none |
 | `publish` | `AHRENA_COSTS_PUBLISH`, `0` to turn it off | on |
+| `publish_interval_seconds` | `AHRENA_COSTS_PUBLISH_INTERVAL_SECONDS` | 900 |
 
 A rate that is zero, negative or not a number is treated as not configured.
 
@@ -122,7 +124,11 @@ Installing the plugin installs the hook. `.claude-plugin/plugin.json` points Cla
 
 `SessionEnd` gives a hook 1.5 seconds, and a plugin cannot raise that. So the hook process hands its input to a detached worker and exits at once; the worker does the reading and the publishing. Every error in either process is caught and written to `errors.log`, and the exit code is always 0.
 
-Publishing from the hook is best-effort. It happens only for a branch the session spent tokens on since its last record, or for every branch of the session at `SessionEnd`; only when `gh` is installed; and only when that branch has an open pull request. Offline, or before the pull request exists, the hook only records. The next pass that can publish merges every pass the ledger holds for that branch, so nothing recorded earlier is lost.
+Publishing from the hook is best-effort. It happens only for a branch the session spent tokens on since its last record and whose comment was last published more than the publish interval ago, or for every branch of the session at `SessionEnd`, whatever the interval; only when `gh` is installed; and only when that branch has an open pull request. Offline, inside the interval, or before the pull request exists, the hook only records. The next pass that can publish merges every pass the ledger holds for that branch, so nothing recorded earlier is lost.
+
+**The publish interval.** Recording is local and happens every turn; publishing is not. Each publish stores its time per branch in `publish-state.json`, beside the sessions, because several sessions on one machine share the branches and the GitHub quota. A `Stop` that finds the branch published less than the interval ago records the turn and calls `gh` not at all. The interval is 900 seconds (15 minutes) and is set by `publish_interval_seconds` in `config.json` or by `AHRENA_COSTS_PUBLISH_INTERVAL_SECONDS`, which wins. Finding the branch's open pull request uses the REST API, not GraphQL, so it does not draw on the GraphQL quota that `gh pr` commands share.
+
+**The rate-limit cool-down.** When `gh` fails because a quota is spent (GraphQL or REST, primary or secondary), the hook writes one line to `errors.log`, stores a cool-down of 15 minutes in `publish-state.json` and makes no `gh` call, and writes no line, until it ends, `SessionEnd` included. The first publish after the cool-down merges every pass the ledger holds for its branch, so the passes recorded meanwhile are carried by it.
 
 To record a transcript after the fact, into a ledger of your choosing and without touching any pull request:
 

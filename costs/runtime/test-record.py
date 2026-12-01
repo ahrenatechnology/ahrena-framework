@@ -296,12 +296,6 @@ class PublishInterval(unittest.TestCase):
         for value in ("soon", "0", "-5"):
             self.assertEqual(self.config(AHRENA_COSTS_PUBLISH_INTERVAL_SECONDS=value).publish_interval_seconds, 900, value)
 
-    def test_the_documentation_names_the_variable_and_the_cool_down(self) -> None:
-        text = (HERE.parent / "docs" / "cost-ledger.md").read_text(encoding="utf-8")
-        self.assertIn("AHRENA_COSTS_PUBLISH_INTERVAL_SECONDS", text)
-        self.assertIn("publish_interval_seconds", text)
-        self.assertIn("cool-down", text)
-
     def test_publish_times_and_the_cool_down_are_stored_in_the_ledger_and_do_not_erase_each_other(self) -> None:
         """#372/AC-2"""
         self.assertEqual(ledger.read_publish_state(self.root), ledger.PublishState({}, 0.0))
@@ -316,6 +310,14 @@ class PublishInterval(unittest.TestCase):
     def test_a_state_file_that_does_not_parse_reads_as_empty(self) -> None:
         (self.root / "publish-state.json").write_text("{not json")
         self.assertEqual(ledger.read_publish_state(self.root), ledger.PublishState({}, 0.0))
+
+
+class Documented(unittest.TestCase):
+    def test_the_documentation_names_the_variable_and_the_cool_down(self) -> None:
+        """#372/AC-4"""
+        text = (HERE.parent / "docs" / "cost-ledger.md").read_text(encoding="utf-8")
+        for needed in ("AHRENA_COSTS_PUBLISH_INTERVAL_SECONDS", "publish_interval_seconds", "cool-down"):
+            self.assertIn(needed, text)
 
 
 if __name__ == "__main__":

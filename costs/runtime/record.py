@@ -7,11 +7,15 @@ hook input on stdin as JSON and uses three of its fields: `session_id`, `transcr
 the session's record in the ledger. Running it again over the same transcript writes the same
 record, so firing on every turn and again at the end converges.
 
-Then, best-effort, it publishes: for each branch the session spent tokens on since the last
-record, and for every branch of the session at `SessionEnd`, if `gh` is installed and
-authenticated and the branch has an open pull request, every pass the ledger holds for that
-branch is merged into the pull request's cost comment. Offline
-it only records, and the next pass that can publish carries the earlier ones with it.
+Then, best-effort, it publishes, at a bounded rate. At `Stop`, a branch the session spent
+tokens on since the last record is published only when its comment was last published more
+than the publish interval ago (15 minutes unless configured); at `SessionEnd`, every branch of
+the session is published whatever the interval. Publishing needs `gh` installed and
+authenticated and a branch with an open pull request, and then every pass the ledger holds for
+that branch is merged into the pull request's cost comment. Offline, inside the interval, or
+while GitHub's rate limit lasts, it only records, and the next pass that can publish carries
+the earlier ones with it. When `gh` fails because a quota is spent, the hook writes one line to
+`errors.log`, stores a cool-down in the ledger and calls GitHub no more, nor logs, until it ends.
 
 It never hurts the session it runs in. The hook process hands the work to a detached worker
 and exits at once, because `SessionEnd` gives a hook 1.5 seconds. Every error, in either
@@ -31,6 +35,7 @@ import argparse
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -108,7 +113,11 @@ def session_pass(record_: dict, key: tuple[str, str]) -> dict | None:
 
 
 def publish_changed(root: Path, changed: list[tuple[str, str]], config: ledger.Config) -> None:
-    """Publish every ledger pass of each changed branch that has an open pull request."""
+    """Publish every ledger pass of each changed branch that has an open pull request.
+
+    A branch published is stored as such. A rate-limit failure stores the cool-down, is logged
+    once, and ends the run: the branches left are published by a later one.
+    """
     records = ledger.all_records(root)
     context = comment.Context(money.load_prices(), config.brl_per_usd)
     for key in changed:
@@ -119,8 +128,23 @@ def publish_changed(root: Path, changed: list[tuple[str, str]], config: ledger.C
             passes = [p for p in (session_pass(r, key) for r in records) if p]
             context.branch = key[1]
             comment.publish(comment.Target(key[0], pull_request), passes, context)
+            ledger.record_publish(root, key, time.time())
+        except comment.RateLimitError as error:
+            until = time.time() + error.cooldown_seconds
+            ledger.record_rate_limit(root, until)
+            ledger.log_error(root, f"publish paused until {ledger.iso(until)}: {error}")
+            return
         except (comment.GhError, ValueError, KeyError) as error:
             ledger.log_error(root, f"publish skipped for {key[0]} {key[1]}: {error}")
+
+
+def due_branches(root: Path, changed: list[tuple[str, str]], config: ledger.Config, closing: bool) -> list[tuple[str, str]]:
+    """The changed branches to publish now: none during a cool-down, all at `SessionEnd`, else those past the interval."""
+    now = time.time()
+    state = ledger.read_publish_state(root)
+    if state.rate_limited_until > now:
+        return []
+    return [key for key in changed if closing or ledger.publish_due(state, key, now, config.publish_interval_seconds)]
 
 
 def work(options: argparse.Namespace, event: dict) -> None:
@@ -132,7 +156,9 @@ def work(options: argparse.Namespace, event: dict) -> None:
         closing = event.get("hook_event_name") == "SessionEnd"
         changed = [key for key, tokens in after.items() if closing or before.get(key) != tokens]
         if changed and config.publish and not options.no_publish and comment.gh_installed():
-            publish_changed(root, changed, config)
+            due = due_branches(root, changed, config, closing)
+            if due:
+                publish_changed(root, due, config)
 
 
 def detach(argv: list[str], stdin_text: str) -> None:

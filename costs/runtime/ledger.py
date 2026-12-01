@@ -5,6 +5,7 @@ worktrees:
 
     <home>/sessions/<session-id>.json   one record per session, replaced whole on each write
     <home>/config.json                  optional configuration
+    <home>/publish-state.json           when each branch's comment was last published, and until when to stay off GitHub
     <home>/errors.log                   what the hook caught instead of failing
 
 `<home>` is `$AHRENA_COSTS_HOME`, else `$XDG_STATE_HOME/ahrena-costs`, else
@@ -27,10 +28,11 @@ import os
 import re
 import subprocess
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+from types import MappingProxyType
 
 try:
     import fcntl
@@ -41,6 +43,7 @@ from usage import Reading, Segment, span
 
 SCHEMA = 1
 DEFAULT_IDLE_SECONDS = 300
+DEFAULT_PUBLISH_INTERVAL_SECONDS = 900
 LOG_LIMIT_BYTES = 1_000_000
 SESSION_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 REMOTE = re.compile(r"[:/](?P<owner>[^/:]+)/(?P<name>[^/]+?)(?:\.git)?/?$")
@@ -82,6 +85,7 @@ class Config:
     hourly_rate: float | None = None
     hourly_rate_currency: str | None = None
     publish: bool = True
+    publish_interval_seconds: float = DEFAULT_PUBLISH_INTERVAL_SECONDS
 
 
 def positive(value: object) -> float | None:
@@ -110,6 +114,8 @@ def load_config(root: Path) -> Config:
         hourly_rate=positive(env.get("AHRENA_COSTS_HOURLY_RATE") or stored.get("hourly_rate")),
         hourly_rate_currency=currency if currency in ("USD", "BRL") else None,
         publish=publish not in ("0", "false", "no", ""),
+        publish_interval_seconds=positive(env.get("AHRENA_COSTS_PUBLISH_INTERVAL_SECONDS") or stored.get("publish_interval_seconds"))
+        or DEFAULT_PUBLISH_INTERVAL_SECONDS,
     )
 
 
@@ -250,6 +256,17 @@ def all_records(root: Path) -> list[dict]:
 
 
 @contextlib.contextmanager
+def locked(root: Path, name: str) -> Iterator[None]:
+    """Hold the lock file `locks/<name>.lock` until the block ends; firings that ask for it run in turn."""
+    locks = root / "locks"
+    locks.mkdir(parents=True, exist_ok=True)
+    with (locks / f"{name}.lock").open("w") as handle:
+        if fcntl is not None:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
+
+
+@contextlib.contextmanager
 def session_lock(root: Path, session_id: str) -> Iterator[None]:
     """Hold the session's lock, so two firings of the hook for one session run in turn.
 
@@ -257,9 +274,66 @@ def session_lock(root: Path, session_id: str) -> Iterator[None]:
     the later firing reads at least as much of the transcript as the earlier one.
     """
     session_path(root, session_id)
-    locks = root / "locks"
-    locks.mkdir(parents=True, exist_ok=True)
-    with (locks / f"{session_id}.lock").open("w") as handle:
-        if fcntl is not None:
-            fcntl.flock(handle, fcntl.LOCK_EX)
+    with locked(root, session_id):
         yield
+
+
+@dataclass(frozen=True)
+class PublishState:
+    """What the hook remembers between firings, across sessions: when each branch was last
+    published (seconds since the epoch, by `<repository>@<branch>`) and until when GitHub
+    said to wait."""
+
+    published: Mapping[str, float]
+    rate_limited_until: float
+
+
+PUBLISH_STATE = "publish-state.json"
+STATE_LOCK = "publish-state"
+
+
+def publish_key(key: tuple[str, str]) -> str:
+    return f"{key[0]}@{key[1]}"
+
+
+def read_publish_state(root: Path) -> PublishState:
+    """The stored state; a missing, unreadable or malformed file is an empty state."""
+    try:
+        loaded = json.loads((root / PUBLISH_STATE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        loaded = {}
+    stored = loaded if isinstance(loaded, dict) else {}
+    times = stored.get("published")
+    until = stored.get("rate_limited_until")
+    return PublishState(
+        published=MappingProxyType({k: float(v) for k, v in times.items() if isinstance(v, (int, float))} if isinstance(times, dict) else {}),
+        rate_limited_until=float(until) if isinstance(until, (int, float)) else 0.0,
+    )
+
+
+def replace_publish_state(root: Path, change: Callable[[PublishState], PublishState]) -> None:
+    """Read, change and atomically replace the state, under a lock every session shares."""
+    root.mkdir(parents=True, exist_ok=True)
+    with locked(root, STATE_LOCK):
+        state = change(read_publish_state(root))
+        handle, temporary = tempfile.mkstemp(dir=root, prefix=".tmp-", suffix=".json")
+        with os.fdopen(handle, "w", encoding="utf-8") as out:
+            json.dump({"published": dict(state.published), "rate_limited_until": state.rate_limited_until}, out, indent=2, sort_keys=True)
+            out.write("\n")
+        os.replace(temporary, root / PUBLISH_STATE)
+
+
+def record_publish(root: Path, key: tuple[str, str], moment: float) -> None:
+    """Store that the branch's comment was published at `moment`."""
+    replace_publish_state(root, lambda state: PublishState(MappingProxyType({**state.published, publish_key(key): moment}), state.rate_limited_until))
+
+
+def record_rate_limit(root: Path, until: float) -> None:
+    """Store that GitHub is not to be called before `until`."""
+    replace_publish_state(root, lambda state: PublishState(state.published, until))
+
+
+def publish_due(state: PublishState, key: tuple[str, str], now: float, interval: float) -> bool:
+    """Whether the branch has gone at least `interval` seconds without a publish."""
+    last = state.published.get(publish_key(key))
+    return last is None or now - last >= interval
