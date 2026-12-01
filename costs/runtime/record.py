@@ -224,6 +224,7 @@ def main(argv: list[str]) -> int:
             work(options, hook_input(options, stdin_text))
         else:
             detach(argv, stdin_text)
+    # #373: the hook's contract is that it always exits 0; every error is logged to errors.log, never raised.
     except BaseException as error:  # noqa: BLE001
         if isinstance(error, SystemExit) and error.code in (0, None):
             return 0
