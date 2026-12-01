@@ -7,6 +7,7 @@ written by hand and a ledger in a temporary directory. No network, no `gh`, no r
 
 The criteria of #157 (carried from barte-ai-services/barte-forge#37) these cases cover:
 #157/AC-1 #157/AC-2 #157/AC-3 #157/AC-6 #157/AC-7 #157/AC-10
+and of #372, the half that needs no forge: #372/AC-2 #372/AC-4
 
 Run: python3 costs/runtime/test-record.py
 """
@@ -16,10 +17,12 @@ from __future__ import annotations
 import ast
 import importlib.util
 import json
+import os
 import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -262,6 +265,57 @@ class NeverHurts(Case):
             self.assertIn("${CLAUDE_PLUGIN_ROOT}/runtime/record.py", command)
         manifest = json.loads((HERE.parent / ".claude-plugin" / "plugin.json").read_text())
         self.assertEqual(manifest["hooks"], "./runtime/hooks.json")
+
+
+class PublishInterval(unittest.TestCase):
+    """#372/AC-4: how long a branch's comment is left alone, and the state that remembers it."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def config(self, stored: dict | None = None, **env: str) -> "ledger.Config":
+        if stored is not None:
+            (self.root / "config.json").write_text(json.dumps(stored))
+        with mock.patch.dict(os.environ, env, clear=False):
+            return ledger.load_config(self.root)
+
+    def test_the_default_is_fifteen_minutes(self) -> None:
+        with mock.patch.dict(os.environ, clear=False):
+            os.environ.pop("AHRENA_COSTS_PUBLISH_INTERVAL_SECONDS", None)
+            self.assertEqual(ledger.load_config(self.root).publish_interval_seconds, 900)
+
+    def test_the_stored_configuration_and_the_environment_set_it_and_the_environment_wins(self) -> None:
+        self.assertEqual(self.config({"publish_interval_seconds": 120}, AHRENA_COSTS_PUBLISH_INTERVAL_SECONDS="").publish_interval_seconds, 120)
+        self.assertEqual(self.config(AHRENA_COSTS_PUBLISH_INTERVAL_SECONDS="30").publish_interval_seconds, 30)
+
+    def test_a_value_that_is_not_a_positive_number_leaves_the_default(self) -> None:
+        for value in ("soon", "0", "-5"):
+            self.assertEqual(self.config(AHRENA_COSTS_PUBLISH_INTERVAL_SECONDS=value).publish_interval_seconds, 900, value)
+
+    def test_the_documentation_names_the_variable_and_the_cool_down(self) -> None:
+        text = (HERE.parent / "docs" / "cost-ledger.md").read_text(encoding="utf-8")
+        self.assertIn("AHRENA_COSTS_PUBLISH_INTERVAL_SECONDS", text)
+        self.assertIn("publish_interval_seconds", text)
+        self.assertIn("cool-down", text)
+
+    def test_publish_times_and_the_cool_down_are_stored_in_the_ledger_and_do_not_erase_each_other(self) -> None:
+        """#372/AC-2"""
+        self.assertEqual(ledger.read_publish_state(self.root), ledger.PublishState({}, 0.0))
+        ledger.record_publish(self.root, ("acme/widgets", "feat/1-a"), 1000.0)
+        ledger.record_rate_limit(self.root, 5000.0)
+        ledger.record_publish(self.root, ("acme/widgets", "feat/2-b"), 2000.0)
+        state = ledger.read_publish_state(self.root)
+        self.assertEqual(state.published, {"acme/widgets@feat/1-a": 1000.0, "acme/widgets@feat/2-b": 2000.0})
+        self.assertEqual(state.rate_limited_until, 5000.0)
+        self.assertEqual([p.name for p in self.root.iterdir() if p.name.startswith(".tmp-")], [])
+
+    def test_a_state_file_that_does_not_parse_reads_as_empty(self) -> None:
+        (self.root / "publish-state.json").write_text("{not json")
+        self.assertEqual(ledger.read_publish_state(self.root), ledger.PublishState({}, 0.0))
 
 
 if __name__ == "__main__":
