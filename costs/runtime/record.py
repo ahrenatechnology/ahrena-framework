@@ -8,14 +8,16 @@ the session's record in the ledger. Running it again over the same transcript wr
 record, so firing on every turn and again at the end converges.
 
 Then, best-effort, it publishes, at a bounded rate. At `Stop`, a branch the session spent
-tokens on since the last record is published only when its comment was last published more
-than the publish interval ago (15 minutes unless configured); at `SessionEnd`, every branch of
-the session is published whatever the interval. Publishing needs `gh` installed and
-authenticated and a branch with an open pull request, and then every pass the ledger holds for
-that branch is merged into the pull request's cost comment. Offline, inside the interval, or
-while GitHub's rate limit lasts, it only records, and the next pass that can publish carries
-the earlier ones with it. When `gh` fails because a quota is spent, the hook writes one line to
-`errors.log`, stores a cool-down in the ledger and calls GitHub no more, nor logs, until it ends.
+tokens on since the last record is published only when `gh` was last called for it more than
+the publish interval ago (15 minutes unless configured), whatever that call came to; at
+`SessionEnd`, every branch of the session is published whatever the interval. Publishing
+needs `gh` installed and authenticated and a branch with an open pull request, and then every
+pass the ledger holds for that branch is merged into the pull request's cost comment. A
+branch skipped, inside the interval or during a rate-limit cool-down, is stored as pending,
+and any later run that may publish publishes the pending branches along with its own, so no
+recorded pass is lost. When `gh` fails because a quota is spent, the hook writes one line to
+`errors.log`, stores a cool-down in the ledger and calls GitHub no more, nor logs, until it
+ends; any other failure is logged at most once per interval per branch.
 
 It never hurts the session it runs in. The hook process hands the work to a detached worker
 and exits at once, because `SessionEnd` gives a hook 1.5 seconds. Every error, in either
@@ -112,18 +114,22 @@ def session_pass(record_: dict, key: tuple[str, str]) -> dict | None:
     }
 
 
-def publish_changed(root: Path, changed: list[tuple[str, str]], config: ledger.Config) -> None:
-    """Publish every ledger pass of each changed branch that has an open pull request.
+def publish_changed(root: Path, keys: list[tuple[str, str]], config: ledger.Config, state: ledger.PublishState) -> None:
+    """Publish every ledger pass of each branch that has an open pull request.
 
-    A branch published is stored as such. A rate-limit failure stores the cool-down, is logged
-    once, and ends the run: the branches left are published by a later one.
+    Every call for a branch is stored as an attempt, so the next one waits out the interval
+    whatever came of it. A branch published, or with no open pull request, is no longer pending;
+    one that failed stays pending. A failure other than a rate limit is logged unless the branch
+    was attempted less than an interval ago. A rate-limit failure stores the cool-down, is
+    logged once, leaves the branches not yet published pending and ends the run.
     """
     records = ledger.all_records(root)
     context = comment.Context(money.load_prices(), config.brl_per_usd)
-    for key in changed:
+    for index, key in enumerate(keys):
         try:
             pull_request = comment.open_pull_request(*key)
             if pull_request is None:
+                ledger.record_attempt(root, key, time.time(), pending=False)
                 continue
             passes = [p for p in (session_pass(r, key) for r in records) if p]
             context.branch = key[1]
@@ -132,19 +138,37 @@ def publish_changed(root: Path, changed: list[tuple[str, str]], config: ledger.C
         except comment.RateLimitError as error:
             until = time.time() + error.cooldown_seconds
             ledger.record_rate_limit(root, until)
+            ledger.mark_pending(root, keys[index:])
             ledger.log_error(root, f"publish paused until {ledger.iso(until)}: {error}")
             return
         except (comment.GhError, ValueError, KeyError) as error:
-            ledger.log_error(root, f"publish skipped for {key[0]} {key[1]}: {error}")
+            now = time.time()
+            if ledger.publish_due(state, key, now, config.publish_interval_seconds):
+                ledger.log_error(root, f"publish skipped for {key[0]} {key[1]}: {error}")
+            ledger.record_attempt(root, key, now)
 
 
-def due_branches(root: Path, changed: list[tuple[str, str]], config: ledger.Config, closing: bool) -> list[tuple[str, str]]:
-    """The changed branches to publish now: none during a cool-down, all at `SessionEnd`, else those past the interval."""
+def publish_run(root: Path, changed: list[tuple[str, str]], config: ledger.Config, closing: bool) -> None:
+    """Decide, from the stored state, which branches this run may publish, and publish them.
+
+    During a cool-down it calls nothing and leaves the changed branches pending. Otherwise it
+    publishes the changed branches that are past the interval (all of them at `SessionEnd`),
+    together with the pending branches of earlier runs that are past theirs, and leaves pending
+    the changed branches that are still inside the interval.
+    """
     now = time.time()
     state = ledger.read_publish_state(root)
     if state.rate_limited_until > now:
-        return []
-    return [key for key in changed if closing or ledger.publish_due(state, key, now, config.publish_interval_seconds)]
+        ledger.mark_pending(root, changed)
+        return
+    interval = config.publish_interval_seconds
+    due = [key for key in changed if closing or ledger.publish_due(state, key, now, interval)]
+    waiting = [key for key in changed if key not in due]
+    carried = [key for key in map(ledger.split_key, sorted(state.pending)) if key not in changed and ledger.publish_due(state, key, now, interval)]
+    if waiting:
+        ledger.mark_pending(root, waiting)
+    if due or carried:
+        publish_changed(root, due + carried, config, state)
 
 
 def work(options: argparse.Namespace, event: dict) -> None:
@@ -155,10 +179,8 @@ def work(options: argparse.Namespace, event: dict) -> None:
         before, after = branch_tokens(previous), branch_tokens(current)
         closing = event.get("hook_event_name") == "SessionEnd"
         changed = [key for key, tokens in after.items() if closing or before.get(key) != tokens]
-        if changed and config.publish and not options.no_publish and comment.gh_installed():
-            due = due_branches(root, changed, config, closing)
-            if due:
-                publish_changed(root, due, config)
+        if config.publish and not options.no_publish and comment.gh_installed():
+            publish_run(root, changed, config, closing)
 
 
 def detach(argv: list[str], stdin_text: str) -> None:

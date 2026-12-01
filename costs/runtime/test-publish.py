@@ -388,6 +388,13 @@ class Bounded(Hooked):
     def age_publish(self, seconds: float) -> None:
         ledger.record_publish(self.box.home, (REPO, BRANCH), time.time() - seconds)
 
+    def age_everything(self, seconds: float) -> None:
+        """Move every stored publish and attempt time back, leaving what is pending as it is."""
+        def older(state: "ledger.PublishState") -> "ledger.PublishState":
+            return ledger.replace(state, published={k: v - seconds for k, v in state.published.items()},
+                                  attempted={k: v - seconds for k, v in state.attempted.items()})
+        ledger.replace_publish_state(self.box.home, older)
+
     def two_pull_requests(self) -> None:
         self.box.set_forge(pulls={REPO: {BRANCH: [{"number": 5, "state": "OPEN"}], OTHER: [{"number": 6, "state": "OPEN"}]}})
 
@@ -519,7 +526,7 @@ class Bounded(Hooked):
         self.turn(2, "s1")
         self.assertEqual(self.pending(), {f"{REPO}@{BRANCH}"})
         self.assertIn("| `claude-opus-5-5` | 1.000 |", self.comment_of(5))
-        self.age_publish(2000)
+        self.age_everything(2000)
         self.turn(1, "s2", OTHER)
         self.assertIn("| `claude-opus-5-5` | 2.000 |", self.comment_of(5))
         self.assertEqual(self.pending(), set())
