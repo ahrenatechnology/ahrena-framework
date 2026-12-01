@@ -44,6 +44,7 @@ import money  # noqa: E402
 import usage  # noqa: E402
 
 REPO = "acme/widgets"
+OTHER = "feat/38-other"
 TABLE = money.PriceTable({"m": {"input": "4", "output": "20", "cache_write_5m": "5", "cache_write_1h": "8", "cache_read": "0.20"}}, {}, {})
 
 
@@ -231,6 +232,10 @@ class Hooked(unittest.TestCase):
     def passes(self) -> list[str]:
         return [p["id"] for p in comment.parse_payload(self.comments()[0]["body"])["passes"]]
 
+    def age_attempt(self, seconds: float) -> None:
+        """Make the last `gh` call of the branch `seconds` old, so the interval has passed."""
+        ledger.record_attempt(self.box.home, (REPO, "feat/37-cost"), time.time() - seconds)
+
     def writes(self) -> int:
         return sum(1 for call in self.box.forge().get("calls", []) if "--method" in call)
 
@@ -287,6 +292,7 @@ class Publishers(Hooked):
         self.assertEqual(self.comments(), [])
         self.box.set_forge(fail=False)
         self.open_pull_request()
+        self.age_attempt(2000)
         self.session("late", "11")
         self.assertEqual(self.passes(), ["session:early", "session:offline", "session:late"])
 
@@ -361,9 +367,9 @@ class RateLimit(unittest.TestCase):
 class Bounded(Hooked):
     """#372: recording stays per turn, publishing is bounded by an interval and a cool-down."""
 
-    def turn(self, responses: int, session: str = "s1", **env: str) -> None:
+    def turn(self, responses: int, session: str = "s1", branch: str = BRANCH, **env: str) -> None:
         """The session's transcript after `responses` responses of 1000 input tokens each, recorded as a `Stop`."""
-        t = support.Transcript(cwd=str(self.clone), branch=BRANCH).prompt("2026-10-09T10:00:00.000Z")
+        t = support.Transcript(cwd=str(self.clone), branch=branch).prompt("2026-10-09T10:00:00.000Z")
         for n in range(responses):
             t.response(f"2026-10-09T10:0{n + 1}:00.000Z", f"{session}-m{n}", {"input": 1000})
         result = self.box.record(t.write(self.root / "projects" / f"{session}.jsonl"), session, **env)
@@ -381,6 +387,15 @@ class Bounded(Hooked):
 
     def age_publish(self, seconds: float) -> None:
         ledger.record_publish(self.box.home, (REPO, BRANCH), time.time() - seconds)
+
+    def two_pull_requests(self) -> None:
+        self.box.set_forge(pulls={REPO: {BRANCH: [{"number": 5, "state": "OPEN"}], OTHER: [{"number": 6, "state": "OPEN"}]}})
+
+    def comment_of(self, pull_request: int) -> str:
+        return next(c["body"] for c in self.comments() if c["pr"] == pull_request)
+
+    def pending(self) -> set[str]:
+        return set(ledger.read_publish_state(self.box.home).pending)
 
     def test_a_turn_inside_the_interval_is_recorded_and_calls_gh_not_at_all(self) -> None:
         """#372/AC-1"""
@@ -462,6 +477,71 @@ class Bounded(Hooked):
         self.assertNotIn(["pr", "list"], [call[:2] for call in issued])
         self.assertIn(["api", f"repos/{REPO}/pulls?head=acme:feat%2F37-cost&state=open"], issued)
         self.assertEqual(self.passes(), ["session:s1"])
+
+    def test_a_branch_with_no_open_pull_request_waits_out_the_interval_before_the_next_gh_call(self) -> None:
+        """#372/AC-1: the attempt starts the interval, not only the success."""
+        self.turn(1)
+        self.turn(2)
+        self.assertEqual(len(self.calls()), 1)
+        self.assertEqual(self.errors(), [])
+
+    def test_a_failed_attempt_waits_out_the_interval_and_is_logged_once_per_interval(self) -> None:
+        """#372/AC-1, #372/AC-5"""
+        self.open_pull_request(BRANCH)
+        self.box.set_forge(fail=True)
+        self.turn(1)
+        self.turn(2)
+        self.assertEqual((len(self.calls()), len(self.errors())), (1, 1))
+        self.turn(3, EVENT="SessionEnd")
+        self.assertEqual((len(self.calls()), len(self.errors())), (2, 1))
+        self.age_attempt(2000)
+        self.turn(4)
+        self.assertEqual((len(self.calls()), len(self.errors())), (3, 2))
+
+    def test_a_branch_skipped_inside_a_cool_down_is_published_by_an_unrelated_session_after_it(self) -> None:
+        """#372/AC-5: s1 ends inside a cool-down; s2, on another branch, publishes s1's latest total."""
+        self.two_pull_requests()
+        ledger.record_rate_limit(self.box.home, time.time() + 900)
+        self.turn(1, "s1")
+        self.turn(3, "s1", EVENT="SessionEnd")
+        self.assertEqual((self.calls(), self.comments()), ([], []))
+        self.assertEqual(self.pending(), {f"{REPO}@{BRANCH}"})
+        ledger.record_rate_limit(self.box.home, time.time() - 1)
+        self.turn(1, "s2", OTHER)
+        self.assertIn("| `claude-opus-5-5` | 3.000 |", self.comment_of(5))
+        self.assertIn("| `claude-opus-5-5` | 1.000 |", self.comment_of(6))
+        self.assertEqual(self.pending(), set())
+
+    def test_a_branch_skipped_inside_the_interval_with_new_tokens_is_published_by_a_later_run_though_its_session_never_ends(self) -> None:
+        """#372/AC-2: a session that dies without SessionEnd is not lost."""
+        self.two_pull_requests()
+        self.turn(1, "s1")
+        self.turn(2, "s1")
+        self.assertEqual(self.pending(), {f"{REPO}@{BRANCH}"})
+        self.assertIn("| `claude-opus-5-5` | 1.000 |", self.comment_of(5))
+        self.age_publish(2000)
+        self.turn(1, "s2", OTHER)
+        self.assertIn("| `claude-opus-5-5` | 2.000 |", self.comment_of(5))
+        self.assertEqual(self.pending(), set())
+
+    def test_a_pending_branch_still_inside_its_interval_is_left_for_a_later_run(self) -> None:
+        """#372/AC-2"""
+        self.two_pull_requests()
+        self.turn(1, "s1")
+        self.turn(2, "s1")
+        before = len(self.calls())
+        self.turn(1, "s2", OTHER)
+        pulls = [c for c in self.calls()[before:] if "pulls?" in c[1]]
+        self.assertEqual([c[1] for c in pulls], [f"repos/{REPO}/pulls?head=acme:" + "feat%2F38-other&state=open"])
+        self.assertEqual(self.pending(), {f"{REPO}@{BRANCH}"})
+
+    def test_a_pending_branch_is_cleared_when_it_is_published(self) -> None:
+        """#372/AC-2"""
+        key = (REPO, BRANCH)
+        ledger.mark_pending(self.box.home, [key])
+        self.assertEqual(self.pending(), {f"{REPO}@{BRANCH}"})
+        ledger.record_publish(self.box.home, key, 1000.0)
+        self.assertEqual(self.pending(), set())
 
 
 if __name__ == "__main__":
