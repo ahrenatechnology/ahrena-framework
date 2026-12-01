@@ -7,11 +7,18 @@ hook input on stdin as JSON and uses three of its fields: `session_id`, `transcr
 the session's record in the ledger. Running it again over the same transcript writes the same
 record, so firing on every turn and again at the end converges.
 
-Then, best-effort, it publishes: for each branch the session spent tokens on since the last
-record, and for every branch of the session at `SessionEnd`, if `gh` is installed and
-authenticated and the branch has an open pull request, every pass the ledger holds for that
-branch is merged into the pull request's cost comment. Offline
-it only records, and the next pass that can publish carries the earlier ones with it.
+Then, best-effort, it publishes, at a bounded rate. At `Stop`, a branch the session spent
+tokens on since the last record is published only when `gh` was last called for it more than
+the publish interval ago (15 minutes unless configured), whatever that call came to, a rate-limited one included; at
+`SessionEnd`, every branch of the session is published whatever the interval. Publishing
+needs `gh` installed and authenticated and a branch with an open pull request whose branch is in the
+repository itself (one from a fork is not found), and then every
+pass the ledger holds for that branch is merged into the pull request's cost comment. A
+branch skipped, inside the interval or during a rate-limit cool-down, is stored as pending,
+and any later run that may publish publishes the pending branches along with its own, so no
+recorded pass is lost. When `gh` fails because a quota is spent, the hook writes one line to
+`errors.log`, stores a cool-down in the ledger and calls GitHub no more, nor logs, until it
+ends; any other failure is logged at most once per interval per branch.
 
 It never hurts the session it runs in. The hook process hands the work to a detached worker
 and exits at once, because `SessionEnd` gives a hook 1.5 seconds. Every error, in either
@@ -31,7 +38,10 @@ import argparse
 import json
 import subprocess
 import sys
+import time
+from dataclasses import replace
 from pathlib import Path
+from types import MappingProxyType
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -107,20 +117,78 @@ def session_pass(record_: dict, key: tuple[str, str]) -> dict | None:
     }
 
 
-def publish_changed(root: Path, changed: list[tuple[str, str]], config: ledger.Config) -> None:
-    """Publish every ledger pass of each changed branch that has an open pull request."""
+def publish_changed(root: Path, keys: list[tuple[str, str]], config: ledger.Config, state: ledger.PublishState) -> None:
+    """Publish every ledger pass of each branch that has an open pull request.
+
+    The caller has claimed the branches, stamping each as attempted before the first call, and
+    every call is stored as an attempt again when it ends, so the next one waits out the interval
+    whatever came of it. A branch published, or with no open pull request, is no longer pending;
+    one that failed stays pending. A failure other than a rate limit is logged unless the branch
+    was attempted less than an interval ago. A rate-limit failure stores the cool-down and the
+    attempt for the branch it was calling, is logged once, hands back the claim on the branches
+    not yet called, leaves the branches not yet published pending and ends the run.
+    """
     records = ledger.all_records(root)
     context = comment.Context(money.load_prices(), config.brl_per_usd)
-    for key in changed:
+    for index, key in enumerate(keys):
         try:
             pull_request = comment.open_pull_request(*key)
             if pull_request is None:
+                ledger.record_attempt(root, key, time.time(), pending=False)
                 continue
             passes = [p for p in (session_pass(r, key) for r in records) if p]
             context.branch = key[1]
             comment.publish(comment.Target(key[0], pull_request), passes, context)
+            ledger.record_publish(root, key, time.time())
+        except comment.RateLimitError as error:
+            until = time.time() + error.cooldown_seconds
+            ledger.record_rate_limit(root, until)
+            ledger.record_attempt(root, key, time.time())
+            ledger.release_claim(root, keys[index + 1:], state)
+            ledger.mark_pending(root, keys[index:])
+            ledger.log_error(root, f"publish paused until {ledger.iso(until)}: {error}")
+            return
         except (comment.GhError, ValueError, KeyError) as error:
-            ledger.log_error(root, f"publish skipped for {key[0]} {key[1]}: {error}")
+            now = time.time()
+            if ledger.publish_due(state, key, now, config.publish_interval_seconds):
+                ledger.log_error(root, f"publish skipped for {key[0]} {key[1]}: {error}")
+            ledger.record_attempt(root, key, now)
+
+
+def claim_publish(root: Path, changed: list[tuple[str, str]], config: ledger.Config, closing: bool) -> tuple[list[tuple[str, str]], ledger.PublishState]:
+    """Decide, in one locked read-modify-write, which branches this run calls `gh` for, and stamp them.
+
+    During a cool-down it claims nothing and leaves the changed branches pending. Otherwise it
+    claims the changed branches that are past the interval (all of them at `SessionEnd`), and the
+    pending branches of earlier runs that are past theirs, stamping each as attempted before any
+    call is made, so a run that starts after this one sees them as attempted and skips them. The
+    changed branches still inside the interval are left pending. Returns the claimed branches and
+    the state as it was before the claim.
+    """
+    now, interval = time.time(), config.publish_interval_seconds
+    claimed: list[tuple[str, str]] = []
+    before: list[ledger.PublishState] = []
+
+    def claim(state: ledger.PublishState) -> ledger.PublishState:
+        before.append(state)
+        if state.rate_limited_until > now:
+            return replace(state, pending=state.pending | {ledger.publish_key(k) for k in changed})
+        due = [key for key in changed if closing or ledger.publish_due(state, key, now, interval)]
+        carried = [key for key in map(ledger.split_key, sorted(state.pending)) if key not in changed and ledger.publish_due(state, key, now, interval)]
+        claimed.extend(due + carried)
+        names = {ledger.publish_key(key) for key in claimed}
+        waiting = {ledger.publish_key(key) for key in changed if key not in due}
+        return replace(state, pending=state.pending | waiting | names, attempted=MappingProxyType({**state.attempted, **{n: now for n in names}}))
+
+    ledger.replace_publish_state(root, claim)
+    return claimed, before[0]
+
+
+def publish_run(root: Path, changed: list[tuple[str, str]], config: ledger.Config, closing: bool) -> None:
+    """Claim the branches this run may publish, then publish them."""
+    keys, state = claim_publish(root, changed, config, closing)
+    if keys:
+        publish_changed(root, keys, config, state)
 
 
 def work(options: argparse.Namespace, event: dict) -> None:
@@ -131,8 +199,8 @@ def work(options: argparse.Namespace, event: dict) -> None:
         before, after = branch_tokens(previous), branch_tokens(current)
         closing = event.get("hook_event_name") == "SessionEnd"
         changed = [key for key, tokens in after.items() if closing or before.get(key) != tokens]
-        if changed and config.publish and not options.no_publish and comment.gh_installed():
-            publish_changed(root, changed, config)
+        if config.publish and not options.no_publish and comment.gh_installed():
+            publish_run(root, changed, config, closing)
 
 
 def detach(argv: list[str], stdin_text: str) -> None:
@@ -156,6 +224,7 @@ def main(argv: list[str]) -> int:
             work(options, hook_input(options, stdin_text))
         else:
             detach(argv, stdin_text)
+    # #373: the hook's contract is that it always exits 0; every error is logged to errors.log, never raised.
     except BaseException as error:  # noqa: BLE001
         if isinstance(error, SystemExit) and error.code in (0, None):
             return 0

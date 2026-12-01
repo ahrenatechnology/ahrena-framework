@@ -5,7 +5,8 @@ fields the reader uses, and with text planted where a real one holds a prompt, a
 tool call and a file, so a test can prove none of it reaches the ledger or a comment.
 
 The stub `gh` is a script placed first on PATH. It keeps pull requests and comments in a JSON
-file and answers the calls `comment.py` and `report.py` make, so no suite touches the network.
+file and answers the calls `comment.py` and `report.py` make, so no suite touches the network. When its
+`rate_limit` entry holds a text, every call fails with that text, the way `gh` fails past the quota.
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ HERE = Path(__file__).resolve().parent
 SECRETS = ("PROMPT-SECRET", "RESPONSE-SECRET", "TOOL-INPUT-SECRET", "TOOL-OUTPUT-SECRET", "FILE-CONTENT-SECRET")
 
 STUB = r'''#!/usr/bin/env python3
-import json, os, sys
+import json, os, sys, urllib.parse
 path = os.environ["GH_STUB_STATE"]
 state = json.load(open(path))
 args = sys.argv[1:]
@@ -34,6 +35,15 @@ def flag(name):
     return args[args.index(name) + 1] if name in args else None
 if state.get("fail"):
     save(); sys.stderr.write("gh: not authenticated\n"); sys.exit(1)
+if state.get("rate_limit"):
+    save(); sys.stderr.write(state["rate_limit"] + "\n"); sys.exit(1)
+if args[0] == "api" and "/pulls?" in args[1]:
+    route, _, query = args[1].partition("?")
+    wanted = urllib.parse.parse_qs(query)
+    pulls = state.get("pulls", {}).get("/".join(route.split("/")[1:3]), {}).get(wanted["head"][0].partition(":")[2], [])
+    if wanted.get("state") == ["open"]:
+        pulls = [p for p in pulls if p.get("state", "OPEN") == "OPEN"]
+    save(); print(json.dumps(pulls)); sys.exit(0)
 if args[:2] == ["pr", "list"]:
     pulls = state.get("pulls", {}).get(flag("--repo"), {}).get(flag("--head"), [])
     if flag("--state") == "open":

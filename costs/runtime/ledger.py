@@ -5,6 +5,7 @@ worktrees:
 
     <home>/sessions/<session-id>.json   one record per session, replaced whole on each write
     <home>/config.json                  optional configuration
+    <home>/publish-state.json           when `gh` was last called for each branch, when its comment was published, the branches still to publish, and until when to stay off GitHub
     <home>/errors.log                   what the hook caught instead of failing
 
 `<home>` is `$AHRENA_COSTS_HOME`, else `$XDG_STATE_HOME/ahrena-costs`, else
@@ -27,10 +28,11 @@ import os
 import re
 import subprocess
 import tempfile
-from collections.abc import Iterator
-from dataclasses import dataclass
+from collections.abc import Callable, Iterator, Mapping
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
+from types import MappingProxyType
 
 try:
     import fcntl
@@ -41,6 +43,7 @@ from usage import Reading, Segment, span
 
 SCHEMA = 1
 DEFAULT_IDLE_SECONDS = 300
+DEFAULT_PUBLISH_INTERVAL_SECONDS = 900
 LOG_LIMIT_BYTES = 1_000_000
 SESSION_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 REMOTE = re.compile(r"[:/](?P<owner>[^/:]+)/(?P<name>[^/]+?)(?:\.git)?/?$")
@@ -82,6 +85,7 @@ class Config:
     hourly_rate: float | None = None
     hourly_rate_currency: str | None = None
     publish: bool = True
+    publish_interval_seconds: float = DEFAULT_PUBLISH_INTERVAL_SECONDS
 
 
 def positive(value: object) -> float | None:
@@ -110,6 +114,8 @@ def load_config(root: Path) -> Config:
         hourly_rate=positive(env.get("AHRENA_COSTS_HOURLY_RATE") or stored.get("hourly_rate")),
         hourly_rate_currency=currency if currency in ("USD", "BRL") else None,
         publish=publish not in ("0", "false", "no", ""),
+        publish_interval_seconds=positive(env.get("AHRENA_COSTS_PUBLISH_INTERVAL_SECONDS") or stored.get("publish_interval_seconds"))
+        or DEFAULT_PUBLISH_INTERVAL_SECONDS,
     )
 
 
@@ -250,6 +256,17 @@ def all_records(root: Path) -> list[dict]:
 
 
 @contextlib.contextmanager
+def locked(root: Path, name: str) -> Iterator[None]:
+    """Hold the lock file `locks/<name>.lock` until the block ends; firings that ask for it run in turn."""
+    locks = root / "locks"
+    locks.mkdir(parents=True, exist_ok=True)
+    with (locks / f"{name}.lock").open("w") as handle:
+        if fcntl is not None:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
+
+
+@contextlib.contextmanager
 def session_lock(root: Path, session_id: str) -> Iterator[None]:
     """Hold the session's lock, so two firings of the hook for one session run in turn.
 
@@ -257,9 +274,134 @@ def session_lock(root: Path, session_id: str) -> Iterator[None]:
     the later firing reads at least as much of the transcript as the earlier one.
     """
     session_path(root, session_id)
-    locks = root / "locks"
-    locks.mkdir(parents=True, exist_ok=True)
-    with (locks / f"{session_id}.lock").open("w") as handle:
-        if fcntl is not None:
-            fcntl.flock(handle, fcntl.LOCK_EX)
+    with locked(root, session_id):
         yield
+
+
+@dataclass(frozen=True)
+class PublishState:
+    """What the hook remembers between firings, across sessions, by `<repository>@<branch>`:
+    when each branch's comment was last published and when `gh` was last called for it (both
+    in seconds since the epoch), until when GitHub said to wait, and the branches whose
+    recorded passes still wait for a publish."""
+
+    published: Mapping[str, float]
+    rate_limited_until: float
+    attempted: Mapping[str, float] = field(default_factory=lambda: MappingProxyType({}))
+    pending: frozenset[str] = frozenset()
+
+
+PUBLISH_STATE = "publish-state.json"
+STATE_LOCK = "publish-state"
+
+
+def publish_key(key: tuple[str, str]) -> str:
+    return f"{key[0]}@{key[1]}"
+
+
+def split_key(stored: str) -> tuple[str, str]:
+    """The `(repository, branch)` of a stored key; a repository holds no `@`."""
+    repository, _, branch = stored.partition("@")
+    return repository, branch
+
+
+def numbers(stored: object) -> Mapping[str, float]:
+    if not isinstance(stored, dict):
+        return MappingProxyType({})
+    return MappingProxyType({k: float(v) for k, v in stored.items() if isinstance(v, (int, float))})
+
+
+def read_publish_state(root: Path) -> PublishState:
+    """The stored state; a missing, unreadable or malformed file is an empty state."""
+    try:
+        loaded = json.loads((root / PUBLISH_STATE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        loaded = {}
+    stored = loaded if isinstance(loaded, dict) else {}
+    until = stored.get("rate_limited_until")
+    pending = stored.get("pending")
+    return PublishState(
+        published=numbers(stored.get("published")),
+        rate_limited_until=float(until) if isinstance(until, (int, float)) else 0.0,
+        attempted=numbers(stored.get("attempted")),
+        pending=frozenset(p for p in pending if isinstance(p, str)) if isinstance(pending, list) else frozenset(),
+    )
+
+
+def replace_publish_state(root: Path, change: Callable[[PublishState], PublishState]) -> None:
+    """Read, change and atomically replace the state, under a lock every session shares."""
+    root.mkdir(parents=True, exist_ok=True)
+    with locked(root, STATE_LOCK):
+        state = change(read_publish_state(root))
+        stored = {
+            "published": dict(state.published),
+            "rate_limited_until": state.rate_limited_until,
+            "attempted": dict(state.attempted),
+            "pending": sorted(state.pending),
+        }
+        handle, temporary = tempfile.mkstemp(dir=root, prefix=".tmp-", suffix=".json")
+        with os.fdopen(handle, "w", encoding="utf-8") as out:
+            json.dump(stored, out, indent=2, sort_keys=True)
+            out.write("\n")
+        os.replace(temporary, root / PUBLISH_STATE)
+
+
+def record_publish(root: Path, key: tuple[str, str], moment: float) -> None:
+    """Store that the branch's comment was published at `moment`: an attempt, and no longer pending."""
+    name = publish_key(key)
+    replace_publish_state(root, lambda state: replace(
+        state,
+        published=MappingProxyType({**state.published, name: moment}),
+        attempted=MappingProxyType({**state.attempted, name: moment}),
+        pending=state.pending - {name},
+    ))
+
+
+def record_attempt(root: Path, key: tuple[str, str], moment: float, pending: bool = True) -> None:
+    """Store that `gh` was called for the branch at `moment`, whatever came of it.
+
+    The branch stays pending unless `pending` is False, which is for a branch with nothing to publish to.
+    """
+    name = publish_key(key)
+    replace_publish_state(root, lambda state: replace(
+        state,
+        attempted=MappingProxyType({**state.attempted, name: moment}),
+        pending=state.pending - {name} if not pending else state.pending | {name},
+    ))
+
+
+def mark_pending(root: Path, keys: list[tuple[str, str]]) -> None:
+    """Store that these branches were skipped with passes still to publish."""
+    names = frozenset(publish_key(key) for key in keys)
+    replace_publish_state(root, lambda state: replace(state, pending=state.pending | names))
+
+
+def record_rate_limit(root: Path, until: float) -> None:
+    """Store that GitHub is not to be called before `until`."""
+    replace_publish_state(root, lambda state: replace(state, rate_limited_until=until))
+
+
+def release_claim(root: Path, keys: list[tuple[str, str]], before: PublishState) -> None:
+    """Hand back the claim on branches `gh` was never called for: their attempt times are what they were before the claim."""
+    def hand_back(state: PublishState) -> PublishState:
+        attempted = dict(state.attempted)
+        for name in map(publish_key, keys):
+            if name in before.attempted:
+                attempted[name] = before.attempted[name]
+            else:
+                attempted.pop(name, None)
+        return replace(state, attempted=MappingProxyType(attempted))
+    replace_publish_state(root, hand_back)
+
+
+def last_call(state: PublishState, key: tuple[str, str]) -> float | None:
+    """When `gh` was last called for the branch: its last attempt, or its last publish if that is the later."""
+    name = publish_key(key)
+    moments = [m for m in (state.attempted.get(name), state.published.get(name)) if m is not None]
+    return max(moments, default=None)
+
+
+def publish_due(state: PublishState, key: tuple[str, str], now: float, interval: float) -> bool:
+    """Whether the branch has gone at least `interval` seconds without a call to `gh`."""
+    last = last_call(state, key)
+    return last is None or now - last >= interval

@@ -9,6 +9,7 @@ stub first on PATH. No case touches the network.
 The criteria of #157 (carried from barte-ai-services/barte-forge#37) these cases cover:
 #157/AC-6 #157/AC-8 #157/AC-9 #157/AC-10
 and of #161 (carried from barte-ai-services/barte-forge#41): #161/AC-1 to #161/AC-4
+and of #372: #372/AC-1 to #372/AC-7
 
 Run: python3 costs/runtime/test-publish.py
 """
@@ -19,6 +20,7 @@ import importlib.util
 import json
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -37,10 +39,13 @@ def load(name: str, path: Path):
 
 support = load("support", HERE / "test-support.py")
 import comment  # noqa: E402
+import ledger  # noqa: E402
 import money  # noqa: E402
+import record  # noqa: E402
 import usage  # noqa: E402
 
 REPO = "acme/widgets"
+OTHER = "feat/38-other"
 TABLE = money.PriceTable({"m": {"input": "4", "output": "20", "cache_write_5m": "5", "cache_write_1h": "8", "cache_read": "0.20"}}, {}, {})
 
 
@@ -192,8 +197,8 @@ class Execution(unittest.TestCase):
             usage.read_execution(self.path, {})
 
 
-class Publishers(unittest.TestCase):
-    """#157/AC-8, #157/AC-9, #157/AC-10: both publishers, end to end, against a stub forge."""
+class Hooked(unittest.TestCase):
+    """A sandbox with a stub forge, a working copy and the helpers that run both publishers."""
 
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
@@ -228,8 +233,16 @@ class Publishers(unittest.TestCase):
     def passes(self) -> list[str]:
         return [p["id"] for p in comment.parse_payload(self.comments()[0]["body"])["passes"]]
 
+    def age_attempt(self, seconds: float) -> None:
+        """Make the last `gh` call of the branch `seconds` old, so the interval has passed."""
+        ledger.record_attempt(self.box.home, (REPO, "feat/37-cost"), time.time() - seconds)
+
     def writes(self) -> int:
         return sum(1 for call in self.box.forge().get("calls", []) if "--method" in call)
+
+
+class Publishers(Hooked):
+    """#157/AC-8, #157/AC-9, #157/AC-10: both publishers, end to end, against a stub forge."""
 
     def test_ci_creates_the_comment_then_publishing_the_same_run_changes_nothing(self) -> None:
         first = self.ci("900-1")
@@ -280,6 +293,7 @@ class Publishers(unittest.TestCase):
         self.assertEqual(self.comments(), [])
         self.box.set_forge(fail=False)
         self.open_pull_request()
+        self.age_attempt(2000)
         self.session("late", "11")
         self.assertEqual(self.passes(), ["session:early", "session:offline", "session:late"])
 
@@ -334,6 +348,253 @@ class Publishers(unittest.TestCase):
         allowed = {"id", "kind", "runner", "run", "started_at", "ended_at", "active_seconds", "tokens", "reported_cost_usd", "source", "output_lower_bound"}
         for entry in comment.parse_payload(body)["passes"]:
             self.assertLessEqual(set(entry), allowed)
+
+
+BRANCH = "feat/37-cost"
+RATE_LIMIT = "GraphQL: API rate limit already exceeded for user ID 1. (graphql)"
+
+
+class RateLimit(unittest.TestCase):
+    """#372/AC-5: a rate-limit failure of `gh` is told apart from any other."""
+
+    def test_the_texts_gh_prints_past_the_quota_are_recognised(self) -> None:
+        for text in (RATE_LIMIT, "gh: API rate limit exceeded for user ID 1. (HTTP 403)", "You have exceeded a secondary rate limit. (HTTP 403)",
+                     "gh: too many requests (HTTP 429)"):
+            self.assertTrue(comment.rate_limited(text), text)
+        for text in ("gh: not authenticated", "gh: Not Found (HTTP 404)", "gh: Resource not accessible by integration (HTTP 403)", ""):
+            self.assertFalse(comment.rate_limited(text), text)
+
+
+class Bounded(Hooked):
+    """#372: recording stays per turn, publishing is bounded by an interval and a cool-down."""
+
+    def turn(self, responses: int, session: str = "s1", branch: str = BRANCH, **env: str) -> None:
+        """The session's transcript after `responses` responses of 1000 input tokens each, recorded as a `Stop`."""
+        t = support.Transcript(cwd=str(self.clone), branch=branch).prompt("2026-10-09T10:00:00.000Z")
+        for n in range(responses):
+            t.response(f"2026-10-09T10:0{n + 1}:00.000Z", f"{session}-m{n}", {"input": 1000})
+        result = self.box.record(t.write(self.root / "projects" / f"{session}.jsonl"), session, **env)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+
+    def calls(self) -> list[list[str]]:
+        return self.box.forge().get("calls", [])
+
+    def recorded_input(self, session: str = "s1") -> int:
+        return sum(m["input"] for s in self.box.session(session)["segments"] for m in s["tokens"].values())
+
+    def errors(self) -> list[str]:
+        log = self.box.home / "errors.log"
+        return log.read_text().splitlines() if log.exists() else []
+
+    def age_publish(self, seconds: float) -> None:
+        ledger.record_publish(self.box.home, (REPO, BRANCH), time.time() - seconds)
+
+    def age_everything(self, seconds: float) -> None:
+        """Move every stored publish and attempt time back, leaving what is pending as it is."""
+        def older(state: "ledger.PublishState") -> "ledger.PublishState":
+            return ledger.replace(state, published={k: v - seconds for k, v in state.published.items()},
+                                  attempted={k: v - seconds for k, v in state.attempted.items()})
+        ledger.replace_publish_state(self.box.home, older)
+
+    def two_pull_requests(self) -> None:
+        self.box.set_forge(pulls={REPO: {BRANCH: [{"number": 5, "state": "OPEN"}], OTHER: [{"number": 6, "state": "OPEN"}]}})
+
+    def comment_of(self, pull_request: int) -> str:
+        return next(c["body"] for c in self.comments() if c["pr"] == pull_request)
+
+    def pending(self) -> set[str]:
+        return set(ledger.read_publish_state(self.box.home).pending)
+
+    def test_a_turn_inside_the_interval_is_recorded_and_calls_gh_not_at_all(self) -> None:
+        """#372/AC-1"""
+        self.open_pull_request(BRANCH)
+        self.turn(1)
+        before = len(self.calls())
+        self.turn(2)
+        self.assertEqual(self.recorded_input(), 2000)
+        self.assertEqual(len(self.calls()), before)
+
+    def test_two_consecutive_stops_inside_the_interval_publish_once(self) -> None:
+        """#372/AC-7: before the fix every turn published, so the second Stop wrote the comment again."""
+        self.open_pull_request(BRANCH)
+        self.turn(1)
+        self.turn(2)
+        self.assertEqual(self.writes(), 1)
+        self.assertIn("| `claude-opus-5-5` | 1.000 |", self.comments()[0]["body"])
+
+    def test_once_the_interval_has_passed_the_branch_is_published_and_the_time_stored(self) -> None:
+        """#372/AC-2"""
+        self.open_pull_request(BRANCH)
+        self.turn(1)
+        self.age_publish(2000)
+        started = time.time()
+        self.turn(2)
+        self.assertEqual((self.writes(), len(self.comments())), (2, 1))
+        self.assertIn("| `claude-opus-5-5` | 2.000 |", self.comments()[0]["body"])
+        self.assertGreaterEqual(ledger.read_publish_state(self.box.home).published[f"{REPO}@{BRANCH}"], started)
+
+    def test_the_interval_is_the_configured_one(self) -> None:
+        """#372/AC-2, #372/AC-4"""
+        self.open_pull_request(BRANCH)
+        self.turn(1)
+        self.age_publish(120)
+        self.turn(2)
+        self.assertEqual(self.writes(), 1)
+        self.age_publish(120)
+        self.turn(3, AHRENA_COSTS_PUBLISH_INTERVAL_SECONDS="60")
+        self.assertEqual(self.writes(), 2)
+
+    def test_session_end_publishes_inside_the_interval(self) -> None:
+        """#372/AC-3"""
+        self.open_pull_request(BRANCH)
+        self.turn(1)
+        self.turn(2, EVENT="SessionEnd")
+        self.assertEqual(self.writes(), 2)
+        self.assertIn("| `claude-opus-5-5` | 2.000 |", self.comments()[0]["body"])
+
+    def test_after_a_rate_limit_nothing_calls_gh_and_nothing_is_logged_until_the_cool_down_ends(self) -> None:
+        """#372/AC-5"""
+        self.open_pull_request(BRANCH)
+        self.box.set_forge(rate_limit=RATE_LIMIT)
+        self.turn(1, "s1")
+        self.assertEqual(len(self.errors()), 1)
+        self.assertGreater(ledger.read_publish_state(self.box.home).rate_limited_until, time.time())
+        self.box.set_forge(rate_limit="")
+        before = len(self.calls())
+        self.turn(1, "s2")
+        self.turn(2, "s2", EVENT="SessionEnd")
+        self.assertEqual((len(self.calls()), len(self.errors())), (before, 1))
+        self.assertEqual(self.comments(), [])
+
+    def test_after_the_cool_down_the_next_publish_carries_the_passes_it_skipped(self) -> None:
+        """#372/AC-5"""
+        self.open_pull_request(BRANCH)
+        self.box.set_forge(rate_limit=RATE_LIMIT)
+        self.turn(1, "s1")
+        self.box.set_forge(rate_limit="")
+        self.turn(1, "s2")
+        ledger.record_rate_limit(self.box.home, time.time() - 1)
+        self.age_attempt(2000)
+        self.turn(1, "s3")
+        self.assertEqual(self.passes(), ["session:s1", "session:s2", "session:s3"])
+
+    def test_a_branch_pull_request_is_found_through_rest_not_graphql(self) -> None:
+        """#372/AC-6"""
+        self.open_pull_request(BRANCH)
+        self.turn(1)
+        issued = [call for call in self.calls() if call[0] in ("pr", "api")]
+        self.assertNotIn(["pr", "list"], [call[:2] for call in issued])
+        self.assertIn(["api", f"repos/{REPO}/pulls?head=acme:feat%2F37-cost&state=open"], issued)
+        self.assertEqual(self.passes(), ["session:s1"])
+
+    def test_a_branch_with_no_open_pull_request_waits_out_the_interval_before_the_next_gh_call(self) -> None:
+        """#372/AC-1: the attempt starts the interval, not only the success."""
+        self.turn(1)
+        self.turn(2)
+        self.assertEqual(len(self.calls()), 1)
+        self.assertEqual(self.errors(), [])
+
+    def test_a_failed_attempt_waits_out_the_interval_and_is_logged_once_per_interval(self) -> None:
+        """#372/AC-1, #372/AC-5"""
+        self.open_pull_request(BRANCH)
+        self.box.set_forge(fail=True)
+        self.turn(1)
+        self.turn(2)
+        self.assertEqual((len(self.calls()), len(self.errors())), (1, 1))
+        self.turn(3, EVENT="SessionEnd")
+        self.assertEqual((len(self.calls()), len(self.errors())), (2, 1))
+        self.age_attempt(2000)
+        self.turn(4)
+        self.assertEqual((len(self.calls()), len(self.errors())), (3, 2))
+
+    def test_a_branch_skipped_inside_a_cool_down_is_published_by_an_unrelated_session_after_it(self) -> None:
+        """#372/AC-5: s1 ends inside a cool-down; s2, on another branch, publishes s1's latest total."""
+        self.two_pull_requests()
+        ledger.record_rate_limit(self.box.home, time.time() + 900)
+        self.turn(1, "s1")
+        self.turn(3, "s1", EVENT="SessionEnd")
+        self.assertEqual((self.calls(), self.comments()), ([], []))
+        self.assertEqual(self.pending(), {f"{REPO}@{BRANCH}"})
+        ledger.record_rate_limit(self.box.home, time.time() - 1)
+        self.turn(1, "s2", OTHER)
+        self.assertIn("| `claude-opus-5-5` | 3.000 |", self.comment_of(5))
+        self.assertIn("| `claude-opus-5-5` | 1.000 |", self.comment_of(6))
+        self.assertEqual(self.pending(), set())
+
+    def test_a_branch_skipped_inside_the_interval_with_new_tokens_is_published_by_a_later_run_though_its_session_never_ends(self) -> None:
+        """#372/AC-2: a session that dies without SessionEnd is not lost."""
+        self.two_pull_requests()
+        self.turn(1, "s1")
+        self.turn(2, "s1")
+        self.assertEqual(self.pending(), {f"{REPO}@{BRANCH}"})
+        self.assertIn("| `claude-opus-5-5` | 1.000 |", self.comment_of(5))
+        self.age_everything(2000)
+        self.turn(1, "s2", OTHER)
+        self.assertIn("| `claude-opus-5-5` | 2.000 |", self.comment_of(5))
+        self.assertEqual(self.pending(), set())
+
+    def test_a_pending_branch_still_inside_its_interval_is_left_for_a_later_run(self) -> None:
+        """#372/AC-2"""
+        self.two_pull_requests()
+        self.turn(1, "s1")
+        self.turn(2, "s1")
+        before = len(self.calls())
+        self.turn(1, "s2", OTHER)
+        pulls = [c for c in self.calls()[before:] if "pulls?" in c[1]]
+        self.assertEqual([c[1] for c in pulls], [f"repos/{REPO}/pulls?head=acme:" + "feat%2F38-other&state=open"])
+        self.assertEqual(self.pending(), {f"{REPO}@{BRANCH}"})
+
+    def test_a_pending_branch_is_cleared_when_it_is_published(self) -> None:
+        """#372/AC-2"""
+        key = (REPO, BRANCH)
+        ledger.mark_pending(self.box.home, [key])
+        self.assertEqual(self.pending(), {f"{REPO}@{BRANCH}"})
+        ledger.record_publish(self.box.home, key, 1000.0)
+        self.assertEqual(self.pending(), set())
+
+    def test_a_rate_limited_branch_is_not_called_again_when_the_cool_down_ends_inside_its_interval(self) -> None:
+        """#372/AC-1, #372/AC-5: the call that hit the limit is an attempt, so a long interval outlasts the cool-down."""
+        long_interval = {"AHRENA_COSTS_PUBLISH_INTERVAL_SECONDS": "3600"}
+        self.open_pull_request(BRANCH)
+        self.box.set_forge(rate_limit=RATE_LIMIT)
+        self.turn(1, "s1", **long_interval)
+        self.box.set_forge(rate_limit="")
+        ledger.record_rate_limit(self.box.home, time.time() - 1)
+        before = len(self.calls())
+        self.turn(2, "s1", **long_interval)
+        self.assertEqual(len(self.calls()), before)
+        self.assertEqual(self.pending(), {f"{REPO}@{BRANCH}"})
+
+    def test_a_branch_the_rate_limit_stopped_before_calling_is_not_charged_an_attempt(self) -> None:
+        """#372/AC-5: only a branch `gh` was called for starts its interval."""
+        self.two_pull_requests()
+        ledger.mark_pending(self.box.home, [(REPO, OTHER)])
+        self.box.set_forge(rate_limit=RATE_LIMIT)
+        self.turn(1, "s1")
+        self.assertEqual(len(self.calls()), 1)
+        state = ledger.read_publish_state(self.box.home)
+        self.assertEqual(set(state.attempted), {f"{REPO}@{BRANCH}"})
+        self.assertEqual(self.pending(), {f"{REPO}@{BRANCH}", f"{REPO}@{OTHER}"})
+
+    def test_a_branch_a_run_has_claimed_is_not_called_by_a_run_that_starts_after_the_claim(self) -> None:
+        """#372/AC-1: two overlapping sessions do not both call `gh` for one branch."""
+        self.open_pull_request(BRANCH)
+        key = (REPO, BRANCH)
+        keys, _ = record.claim_publish(self.box.home, [key], ledger.load_config(self.box.home), closing=False)
+        self.assertEqual(keys, [key])
+        self.assertIn(f"{REPO}@{BRANCH}", ledger.read_publish_state(self.box.home).attempted)
+        self.turn(1, "s2")
+        self.assertEqual(self.calls(), [])
+        self.assertEqual(self.pending(), {f"{REPO}@{BRANCH}"})
+
+    def test_a_claim_made_inside_a_cool_down_takes_no_branch(self) -> None:
+        """#372/AC-5: the cool-down is read in the same locked step that claims."""
+        key = (REPO, BRANCH)
+        ledger.record_rate_limit(self.box.home, time.time() + 900)
+        keys, _ = record.claim_publish(self.box.home, [key], ledger.load_config(self.box.home), closing=True)
+        self.assertEqual(keys, [])
+        self.assertEqual(self.pending(), {f"{REPO}@{BRANCH}"})
+        self.assertEqual(ledger.read_publish_state(self.box.home).attempted, {})
 
 
 if __name__ == "__main__":
