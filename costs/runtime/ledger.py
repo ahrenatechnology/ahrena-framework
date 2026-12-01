@@ -381,6 +381,19 @@ def record_rate_limit(root: Path, until: float) -> None:
     replace_publish_state(root, lambda state: replace(state, rate_limited_until=until))
 
 
+def release_claim(root: Path, keys: list[tuple[str, str]], before: PublishState) -> None:
+    """Hand back the claim on branches `gh` was never called for: their attempt times are what they were before the claim."""
+    def hand_back(state: PublishState) -> PublishState:
+        attempted = dict(state.attempted)
+        for name in map(publish_key, keys):
+            if name in before.attempted:
+                attempted[name] = before.attempted[name]
+            else:
+                attempted.pop(name, None)
+        return replace(state, attempted=MappingProxyType(attempted))
+    replace_publish_state(root, hand_back)
+
+
 def last_call(state: PublishState, key: tuple[str, str]) -> float | None:
     """When `gh` was last called for the branch: its last attempt, or its last publish if that is the later."""
     name = publish_key(key)

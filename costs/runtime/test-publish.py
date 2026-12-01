@@ -474,6 +474,7 @@ class Bounded(Hooked):
         self.box.set_forge(rate_limit="")
         self.turn(1, "s2")
         ledger.record_rate_limit(self.box.home, time.time() - 1)
+        self.age_attempt(2000)
         self.turn(1, "s3")
         self.assertEqual(self.passes(), ["session:s1", "session:s2", "session:s3"])
 

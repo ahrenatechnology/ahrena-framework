@@ -9,9 +9,10 @@ record, so firing on every turn and again at the end converges.
 
 Then, best-effort, it publishes, at a bounded rate. At `Stop`, a branch the session spent
 tokens on since the last record is published only when `gh` was last called for it more than
-the publish interval ago (15 minutes unless configured), whatever that call came to; at
+the publish interval ago (15 minutes unless configured), whatever that call came to, a rate-limited one included; at
 `SessionEnd`, every branch of the session is published whatever the interval. Publishing
-needs `gh` installed and authenticated and a branch with an open pull request, and then every
+needs `gh` installed and authenticated and a branch with an open pull request whose branch is in the
+repository itself (one from a fork is not found), and then every
 pass the ledger holds for that branch is merged into the pull request's cost comment. A
 branch skipped, inside the interval or during a rate-limit cool-down, is stored as pending,
 and any later run that may publish publishes the pending branches along with its own, so no
@@ -38,7 +39,9 @@ import json
 import subprocess
 import sys
 import time
+from dataclasses import replace
 from pathlib import Path
+from types import MappingProxyType
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -117,11 +120,13 @@ def session_pass(record_: dict, key: tuple[str, str]) -> dict | None:
 def publish_changed(root: Path, keys: list[tuple[str, str]], config: ledger.Config, state: ledger.PublishState) -> None:
     """Publish every ledger pass of each branch that has an open pull request.
 
-    Every call for a branch is stored as an attempt, so the next one waits out the interval
+    The caller has claimed the branches, stamping each as attempted before the first call, and
+    every call is stored as an attempt again when it ends, so the next one waits out the interval
     whatever came of it. A branch published, or with no open pull request, is no longer pending;
     one that failed stays pending. A failure other than a rate limit is logged unless the branch
-    was attempted less than an interval ago. A rate-limit failure stores the cool-down, is
-    logged once, leaves the branches not yet published pending and ends the run.
+    was attempted less than an interval ago. A rate-limit failure stores the cool-down and the
+    attempt for the branch it was calling, is logged once, hands back the claim on the branches
+    not yet called, leaves the branches not yet published pending and ends the run.
     """
     records = ledger.all_records(root)
     context = comment.Context(money.load_prices(), config.brl_per_usd)
@@ -138,6 +143,8 @@ def publish_changed(root: Path, keys: list[tuple[str, str]], config: ledger.Conf
         except comment.RateLimitError as error:
             until = time.time() + error.cooldown_seconds
             ledger.record_rate_limit(root, until)
+            ledger.record_attempt(root, key, time.time())
+            ledger.release_claim(root, keys[index + 1:], state)
             ledger.mark_pending(root, keys[index:])
             ledger.log_error(root, f"publish paused until {ledger.iso(until)}: {error}")
             return
@@ -148,27 +155,40 @@ def publish_changed(root: Path, keys: list[tuple[str, str]], config: ledger.Conf
             ledger.record_attempt(root, key, now)
 
 
-def publish_run(root: Path, changed: list[tuple[str, str]], config: ledger.Config, closing: bool) -> None:
-    """Decide, from the stored state, which branches this run may publish, and publish them.
+def claim_publish(root: Path, changed: list[tuple[str, str]], config: ledger.Config, closing: bool) -> tuple[list[tuple[str, str]], ledger.PublishState]:
+    """Decide, in one locked read-modify-write, which branches this run calls `gh` for, and stamp them.
 
-    During a cool-down it calls nothing and leaves the changed branches pending. Otherwise it
-    publishes the changed branches that are past the interval (all of them at `SessionEnd`),
-    together with the pending branches of earlier runs that are past theirs, and leaves pending
-    the changed branches that are still inside the interval.
+    During a cool-down it claims nothing and leaves the changed branches pending. Otherwise it
+    claims the changed branches that are past the interval (all of them at `SessionEnd`), and the
+    pending branches of earlier runs that are past theirs, stamping each as attempted before any
+    call is made, so a run that starts after this one sees them as attempted and skips them. The
+    changed branches still inside the interval are left pending. Returns the claimed branches and
+    the state as it was before the claim.
     """
-    now = time.time()
-    state = ledger.read_publish_state(root)
-    if state.rate_limited_until > now:
-        ledger.mark_pending(root, changed)
-        return
-    interval = config.publish_interval_seconds
-    due = [key for key in changed if closing or ledger.publish_due(state, key, now, interval)]
-    waiting = [key for key in changed if key not in due]
-    carried = [key for key in map(ledger.split_key, sorted(state.pending)) if key not in changed and ledger.publish_due(state, key, now, interval)]
-    if waiting:
-        ledger.mark_pending(root, waiting)
-    if due or carried:
-        publish_changed(root, due + carried, config, state)
+    now, interval = time.time(), config.publish_interval_seconds
+    claimed: list[tuple[str, str]] = []
+    before: list[ledger.PublishState] = []
+
+    def claim(state: ledger.PublishState) -> ledger.PublishState:
+        before.append(state)
+        if state.rate_limited_until > now:
+            return replace(state, pending=state.pending | {ledger.publish_key(k) for k in changed})
+        due = [key for key in changed if closing or ledger.publish_due(state, key, now, interval)]
+        carried = [key for key in map(ledger.split_key, sorted(state.pending)) if key not in changed and ledger.publish_due(state, key, now, interval)]
+        claimed.extend(due + carried)
+        names = {ledger.publish_key(key) for key in claimed}
+        waiting = {ledger.publish_key(key) for key in changed if key not in due}
+        return replace(state, pending=state.pending | waiting | names, attempted=MappingProxyType({**state.attempted, **{n: now for n in names}}))
+
+    ledger.replace_publish_state(root, claim)
+    return claimed, before[0]
+
+
+def publish_run(root: Path, changed: list[tuple[str, str]], config: ledger.Config, closing: bool) -> None:
+    """Claim the branches this run may publish, then publish them."""
+    keys, state = claim_publish(root, changed, config, closing)
+    if keys:
+        publish_changed(root, keys, config, state)
 
 
 def work(options: argparse.Namespace, event: dict) -> None:

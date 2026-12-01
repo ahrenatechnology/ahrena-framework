@@ -280,7 +280,7 @@ def gh(arguments: list[str], payload: dict | None = None) -> str:
 
 
 def open_pull_request(repository: str, branch: str) -> int | None:
-    """The number of the open pull request of a branch, or None when there is none."""
+    """The number of the open pull request whose branch is in the repository, or None when there is none (a fork's is not found)."""
     if not REPOSITORY.match(repository):
         raise GhError(f"'{repository}' is not an owner/name repository")
     owner = repository.partition("/")[0]
