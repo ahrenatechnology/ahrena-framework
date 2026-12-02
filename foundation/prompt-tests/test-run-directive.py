@@ -217,7 +217,7 @@ def test_any_acting_tool_before_athena_counts_as_acting() -> None:
     reading = (Call("Read", {"file_path": "src/orders.py"}), Call("Glob", {"pattern": "**/*.py"}), Call("Grep", {"pattern": "total"}))
     for call in reading:
         check(failures("build", [call] + subagent) == [], f"AC-1: a {call.name} call before Athena still passes")
-    check(not hasattr(run_directive, "WRITE_IN_SHELL"), "AC-1: no pattern decides which shell commands write")
+    check(not hasattr(run_directive, "WRITE_IN_SHELL"), "AC-1: the read allowlist, not a list of writing patterns, decides")
 
 
 READ_ONLY_BASH = ("ls -la proj", "cat README.md", "ls -R src", "grep -rn x src | head", "pwd", "git status", "git log -n 3",
@@ -225,7 +225,10 @@ READ_ONLY_BASH = ("ls -la proj", "cat README.md", "ls -R src", "grep -rn x src |
 ACTING_BASH = ("cat x > y", "ls; rm -rf src", "find . -delete", "find . -exec rm {} +", "echo a | tee f", "git -c alias.x=!rm status",
                "echo $(rm -rf src)", "echo `rm -rf src`", 'cat "x', "sed -i s/a/b/ f", "ls &", "ls 2> err", "ls &> out", "echo a >| f",
                "cat <(ls)", "ls;", "(ls)", "rm f", "git branch -D x", "git branch newbranch", "git commit -m x", "git --no-pager log",
-               "echo a >> f", "cat a ; ; ls", "")
+               "echo a >> f", "cat a ; ; ls", "",
+               "echo a#; rm -rf src", "ls x#&& rm -rf src", "rg --pre=rm x .", "rg --hostname-bin=sh x", "tree -ao f",
+               "tree -R -H . -L 1", "file -bC -m m", "file --compile -m m", "find . -fprint0 f", "git diff --output=f",
+               "git diff --outp=f")
 
 
 def test_read_only_bash_is_not_acting() -> None:
@@ -337,6 +340,20 @@ def test_skill_names_the_command() -> None:
     check((run_directive.REPO / "foundation/prompt-tests/agency-directive/cases.json").is_file(), "AC-3: the command's cases file exists")
 
 
+CLOSED_SET = ("a Bash command whose every segment (joined by ;, &&, || or |) is one of ls, cat, head, tail, wc, pwd, stat, grep, "
+              "find without -exec/-delete/-ok/-fprint/-fls, echo, or git status/log/diff/show/branch without global options "
+              "or write arguments, with no redirection, substitution or comment")
+
+
+def test_the_printed_criterion_states_the_closed_set() -> None:
+    """#377/AC-1: the threshold, the skill and the runner state the exact read set, never an open "and the like"."""
+    sources = {"cases file": SPEC["threshold"]["statement"], "SKILL.md": " ".join(SKILL_DOC.read_text(encoding="utf-8").split()),
+               "runner docstring": " ".join((HERE / "run-directive.py").read_text(encoding="utf-8").split())}
+    for name, text in sources.items():
+        check(CLOSED_SET in text, f"AC-1: the {name} states the closed read set")
+        check("and the like" not in text, f"AC-1: the {name} leaves no open set")
+
+
 def main() -> int:
     for test in (test_build_cases_enter_through_athena, test_non_build_cases_stay_out, test_set_has_both_kinds,
                  test_project_is_built_from_the_template, test_threshold_is_declared_first_and_decides,
@@ -345,7 +362,7 @@ def main() -> int:
                  test_any_acting_tool_before_athena_counts_as_acting,
                  test_read_only_bash_is_not_acting, test_read_only_bash_before_athena_passes_a_disguised_write_fails,
                  test_an_undecided_run_keeps_its_reason,
-                 test_main_with_jobs_reports_the_verdict, test_projects_are_built_in_the_main_thread, test_skill_names_the_command):
+                 test_main_with_jobs_reports_the_verdict, test_projects_are_built_in_the_main_thread, test_skill_names_the_command, test_the_printed_criterion_states_the_closed_set):
         test()
     failed = [label for label, ok in results if not ok]
     for label, ok in results:
