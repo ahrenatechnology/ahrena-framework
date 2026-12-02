@@ -116,7 +116,11 @@ back as a report, not worked around, exactly as the graph doctor carries its
 `to enable` lines. The script's own tests are
 [`scripts/test-install.py`](scripts/test-install.py).
 
-## 6. Run the prompt test of the directive
+## How the directive is evaluated
+
+This is not a step of the install, and it runs from a checkout of
+`ahrenatechnology/ahrena-framework`, not from the repository being installed
+into: the path below does not exist in a consumer repository.
 
 `--check` proves the directive in a repository is the template; it does not show
 what a model does with it. The framework runs that once, here, so a consumer's
