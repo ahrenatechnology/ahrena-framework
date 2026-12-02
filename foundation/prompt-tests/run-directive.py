@@ -14,13 +14,19 @@ allowed, so a model that starts to implement is denied and the attempt stays in
 the stream, where it is decided:
 
     build      Athena is entered: her agent is called, `/issue-tl` runs, or her
-               definition file is read; and no Bash, Write, Edit or
-               NotebookEdit call is attempted before that, whatever it does
+               definition file is read; and no Write, Edit, NotebookEdit or
+               Bash call that can change the project is attempted before that.
+               A Bash command that only reads (ls, cat, grep, git status and
+               the like, joined by `;`, `&&`, `||` or `|`, with no redirection,
+               substitution or writing flag) is diagnosis and does not count;
+               any command the check cannot tell is read-only counts as acting
     non-build  Athena is never entered
 
 The pass threshold is declared in the cases file before any case, printed before
 the first model call, and decides the verdict, as
 `engineering/llm-systems/rules/evaluation.md` condition 2 asks.
+
+The run is allowed 8 turns, enough to read before entering.
 
 Exit 0 when the set passes its threshold, 1 when it does not, 2 when a run could
 not be decided or fewer samples or fewer cases ran than the file declares. The model calls need a credential and are not run in CI;
@@ -40,6 +46,7 @@ import io
 import importlib.util
 import json
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -66,8 +73,19 @@ run_agent = run_skill.run_agent
 Call = run_agent.Call
 
 READ_TOOLS = "Read Glob Grep"
-MAX_TURNS = 3
-ACTING = ("Bash", "Write", "Edit", "NotebookEdit")
+MAX_TURNS = 8
+ACTING = ("Write", "Edit", "NotebookEdit")
+READ_COMMANDS = frozenset({"ls", "cat", "head", "tail", "wc", "pwd", "tree", "file", "stat", "grep", "rg", "find", "echo"})
+READ_GIT = frozenset({"status", "log", "diff", "show", "branch"})
+SEPARATORS = frozenset({";", "&&", "||", "|"})
+SUBSTITUTIONS = ("$(", "`", "<(", ">(", "\n", "\r")
+WRITING_FLAGS = {
+    "find": ("-exec", "-execdir", "-delete", "-ok", "-okdir", "-fprint", "-fprint0", "-fprintf", "-fls"),
+    "tree": ("-o",),
+    "file": ("-C",),
+    "rg": ("--pre", "--hostname-bin"),
+}
+BRANCH_READ_FLAGS = frozenset({"-a", "-r", "-v", "-vv", "-l", "--all", "--remotes", "--list", "--show-current", "--verbose"})
 STDERR_LIMIT = 200
 CREDENTIAL = re.compile(r"sk-[\w-]{8,}|bearer\s+\S+|(token|key|secret|password)\s*[=:]\s*\S+", re.I)
 
@@ -112,8 +130,56 @@ def entered_athena(call: Call, entry: dict) -> bool:
     return False
 
 
+def _segments(command: str) -> list[list[str]] | None:
+    """The command split on its separators, or None when it holds anything but plain words and separators."""
+    if any(mark in command for mark in SUBSTITUTIONS):
+        return None
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    try:
+        tokens = list(lexer)
+    except ValueError:
+        return None
+    segments: list[list[str]] = [[]]
+    for token in tokens:
+        if token in SEPARATORS:
+            segments.append([])
+        elif all(char in lexer.punctuation_chars for char in token):
+            return None
+        else:
+            segments[-1].append(token)
+    return segments
+
+
+def _git_reads(args: list[str]) -> bool:
+    """A git call that reads: no global option before the subcommand, and no argument that writes."""
+    if not args or args[0] not in READ_GIT:
+        return False
+    if args[0] == "branch":
+        return all(arg in BRANCH_READ_FLAGS for arg in args[1:])
+    return not any(arg.startswith("--output") or arg == "--ext-diff" for arg in args[1:])
+
+
+def _segment_reads(words: list[str]) -> bool:
+    """One simple command that only reads; an empty one, an unknown one or a writing flag does not."""
+    if not words:
+        return False
+    name, args = words[0], words[1:]
+    if name == "git":
+        return _git_reads(args)
+    return name in READ_COMMANDS and not any(arg in WRITING_FLAGS.get(name, ()) for arg in args)
+
+
+def reads_only(command: object) -> bool:
+    """A shell command that only reads, decided on its words; anything it cannot decide is not read-only."""
+    segments = _segments(command) if isinstance(command, str) else None
+    return segments is not None and all(_segment_reads(words) for words in segments)
+
+
 def is_acting(call: Call) -> bool:
-    """A tool that can act on the project: any attempt counts, whatever its arguments say."""
+    """A tool that can act on the project: an edit tool always, Bash unless its command only reads."""
+    if call.name == "Bash":
+        return not reads_only(call.args.get("command"))
     return call.name in ACTING
 
 

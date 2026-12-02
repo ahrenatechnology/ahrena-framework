@@ -127,7 +127,10 @@ what a model does with it. The framework runs that once, here, so a consumer's
 pull request does not have to: the set in `foundation/prompt-tests/agency-directive/`
 builds the directive from this script's own template, gives it to a model as the
 project's instruction file, and decides that build requests enter through Athena
-and that questions and file reads do not. It states its pass threshold in its
+and that questions and file reads do not. Reading before entering is allowed:
+a Bash command that only reads (`ls`, `cat`, `grep`, `git status` and the like)
+does not count as acting, while an edit tool or any other Bash command does, and
+each sample has 8 turns. It states its pass threshold in its
 cases file and prints it before the first case runs. The citable result is the
 run report attached to the most recent pull request that changed the directive
 or `foundation/prompt-tests/agency-directive/`, which the run writes with
