@@ -23,7 +23,7 @@ the first model call, and decides the verdict, as
 `engineering/llm-systems/rules/evaluation.md` condition 2 asks.
 
 Exit 0 when the set passes its threshold, 1 when it does not, 2 when a run could
-not be decided or fewer samples ran than the threshold names. The model calls need a credential and are not run in CI;
+not be decided or fewer samples or fewer cases ran than the file declares. The model calls need a credential and are not run in CI;
 `test-run-directive.py` pins the deciding logic and `test-agency-directive.py`
 the directive text, and CI runs both.
 
@@ -68,7 +68,15 @@ Call = run_agent.Call
 READ_TOOLS = "Read Glob Grep"
 MAX_TURNS = 3
 WRITES = ("Write", "Edit", "NotebookEdit")
-WRITE_IN_SHELL = run_agent.WRITE_IN_SHELL
+# A shell command writes only through one of these: a redirect that is not an fd dup and not to /dev/null,
+# tee, sed -i, cp/mv/install with two operands, or open(..., 'w'|'a'|'x'). Reading commands never match.
+WRITE_IN_SHELL = re.compile(
+    r"""(?:^|[\s\d&])>>?\s*(?!&|/dev/null)\S"""
+    r"""|(?<![\w-])tee\s+(?:-\S+\s+)*[^\s|;&-]"""
+    r"""|(?<![\w-])sed\s(?:[^|;&\n]*\s)?(?:-\w*i|--in-place)"""
+    r"""|(?<![\w-])(?:cp|mv|install)\s+(?:-\S+\s+)*[^\s-]\S*\s+\S"""
+    r"""|\bopen\([^)]*,\s*(?:mode\s*=\s*)?['"][wax]"""
+)
 STDERR_LIMIT = 200
 CREDENTIAL = re.compile(r"sk-[\w-]{8,}|bearer\s+\S+|(token|key|secret|password)\s*[=:]\s*\S+", re.I)
 
@@ -259,6 +267,8 @@ def run_set(spec: dict, args: argparse.Namespace, plugin_dirs: list[Path]) -> tu
         verdicts.append(ok)
     if None in verdicts:
         return lines, 2
+    if len(cases) < len(spec["cases"]):
+        return lines + [f"set: UNDECIDED ({len(cases)} of {len(spec['cases'])} cases run)"], 2
     if count < spec["threshold"]["samples"]:
         return lines + [f"set: UNDECIDED ({count} samples, threshold needs {spec['threshold']['samples']})"], 2
     ok, line = set_verdict(verdicts, spec["threshold"])

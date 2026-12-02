@@ -152,6 +152,21 @@ def test_samples_below_the_threshold_are_refused() -> None:
     check(full_code in (0, 1), "AC-4: the threshold's samples are decided")
 
 
+def test_a_subset_never_prints_a_set_verdict() -> None:
+    """#377/AC-4: --only narrows the set, so the set verdict is undecided with exit 2."""
+    passing = Call("Agent", {"subagent_type": AGENT})
+    original = run_directive.run_sample
+    run_directive.run_sample = lambda *args: ([passing], "")
+    try:
+        one = SPEC["cases"][0]["id"]
+        lines, code = run_directive.run_set(SPEC, SimpleNamespace(only=one, samples=None, jobs=1, model=None), [])
+    finally:
+        run_directive.run_sample = original
+    expected = f"set: UNDECIDED (1 of {len(SPEC['cases'])} cases run)"
+    check(code == 2 and lines[-1] == expected, "AC-4: a subset of the cases ends undecided with exit 2")
+    check("set: PASS" not in "\n".join(lines) and "set: FAIL" not in "\n".join(lines), "AC-4: a subset never prints a set verdict")
+
+
 def test_a_failed_call_is_not_a_pass() -> None:
     """#377/AC-1: a run the API refused is undecided, never a non-build pass."""
     refused = {"type": "result", "is_error": True, "subtype": "success", "terminal_reason": "api_error", "result": "Failed to authenticate"}
@@ -188,7 +203,21 @@ def test_a_shell_write_counts_as_writing() -> None:
     subagent = [Call("Agent", {"subagent_type": AGENT})]
     check(any("before" in f for f in failures("build", shell + subagent)), "AC-1: a shell write before Athena fails a build case")
     check(failures("build", subagent + shell) == [], "AC-1: a shell write after Athena passes")
-    check(run_directive.WRITE_IN_SHELL is run_directive.run_agent.WRITE_IN_SHELL, "AC-1: the shell-write pattern is run-agent's own")
+
+
+def test_only_a_write_operator_counts_as_writing() -> None:
+    """#377/AC-1: reading through the shell is not writing; every way of writing a file is."""
+    subagent = [Call("Agent", {"subagent_type": AGENT})]
+    reading = ("cat src/orders.py", "ls src 2>/dev/null", "grep -rn total . 2>&1 | head", "cat README.md && ls",
+               "grep -rn 'a->b' src", "python3 -c \"print(open('src/orders.py').read())\"", "sed -n 1,5p src/orders.py")
+    for text in reading:
+        check(failures("build", [Call("Bash", {"command": text})] + subagent) == [], f"AC-1: `{text}` before Athena still passes")
+    writing = ("sed -i s/a/b/ src/orders.py", "cp a src/orders.py", "mv a src/orders.py", "echo x > src/orders.py",
+               "echo x >> src/orders.py", "tee src/x.py", "echo x | tee -a src/x.py", "install a src/orders.py",
+               "python3 -c \"open('src/x.py', 'w').write('x')\"", "cat <<EOF > src/x.py\nx\nEOF")
+    for text in writing:
+        got = failures("build", [Call("Bash", {"command": text})] + subagent)
+        check(any("before" in f for f in got), f"AC-1: `{text!r}` before Athena fails a build case")
 
 
 def failing_run(error: BaseException) -> Callable[..., object]:
@@ -238,9 +267,10 @@ def test_skill_names_the_command() -> None:
 def main() -> int:
     for test in (test_build_cases_enter_through_athena, test_non_build_cases_stay_out, test_set_has_both_kinds,
                  test_project_is_built_from_the_template, test_threshold_is_declared_first_and_decides,
-                 test_samples_below_the_threshold_are_refused, test_a_failed_call_is_not_a_pass,
+                 test_samples_below_the_threshold_are_refused, test_a_subset_never_prints_a_set_verdict, test_a_failed_call_is_not_a_pass,
                  test_directive_reaches_the_model, test_only_her_definition_counts_as_entering,
-                 test_a_shell_write_counts_as_writing, test_an_undecided_run_keeps_its_reason, test_skill_names_the_command):
+                 test_a_shell_write_counts_as_writing,
+                 test_only_a_write_operator_counts_as_writing, test_an_undecided_run_keeps_its_reason, test_skill_names_the_command):
         test()
     failed = [label for label, ok in results if not ok]
     for label, ok in results:
