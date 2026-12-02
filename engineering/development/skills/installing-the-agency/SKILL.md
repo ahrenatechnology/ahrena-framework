@@ -128,7 +128,7 @@ pull request does not have to: the set in `foundation/prompt-tests/agency-direct
 builds the directive from this script's own template, gives it to a model as the
 project's instruction file, and decides that build requests enter through Athena
 and that questions and file reads do not. Reading before entering is allowed:
-a Bash command whose every segment (joined by ;, &&, || or |) is one of ls, cat, head, tail, wc, pwd, stat, grep, find without -exec/-delete/-ok/-fprint/-fls, echo, or git status/log/diff/show/branch without global options or write arguments, with no redirection, substitution or comment
+a Bash command whose every segment (joined by ;, &&, || or |) is one of ls, cat, head, tail, wc, pwd, stat, grep, find without -exec/-delete/-ok/-fprint/-fls, echo, git status/log/diff/show without global options, without --output/--ext-diff/--textconv/--exec or an abbreviation of them, and without a short option containing o, or git branch with only -a/-r/-v/-vv/-l/--all/--remotes/--list/--show-current/--verbose, with no redirection, substitution, expansion ($, { or }), glob or tilde (*, ?, [ or ~) or comment
 does not count as acting, while an edit tool or any other Bash command does, and
 each sample has 8 turns. It states its pass threshold in its
 cases file and prints it before the first case runs. The citable result is the

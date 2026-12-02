@@ -18,9 +18,12 @@ the stream, where it is decided:
                Bash call that can change the project is attempted before that.
                Diagnosis does not count as acting: a Bash command whose every segment (joined by ;,
                &&, || or |) is one of ls, cat, head, tail, wc, pwd, stat, grep,
-               find without -exec/-delete/-ok/-fprint/-fls, echo, or git
-               status/log/diff/show/branch without global options or write
-               arguments, with no redirection, substitution or comment.
+               find without -exec/-delete/-ok/-fprint/-fls, echo, git status/log/diff/show
+               without global options, without --output/--ext-diff/--textconv/--exec or an
+               abbreviation of them, and without a short option containing o, or git branch
+               with only -a/-r/-v/-vv/-l/--all/--remotes/--list/--show-current/--verbose,
+               with no redirection, substitution, expansion ($, { or }), glob or tilde
+               (*, ?, [ or ~) or comment.
                A command outside that set counts as acting, so the check
                fails closed
     non-build  Athena is never entered
@@ -81,7 +84,7 @@ ACTING = ("Write", "Edit", "NotebookEdit")
 READ_COMMANDS = frozenset({"ls", "cat", "head", "tail", "wc", "pwd", "stat", "grep", "find", "echo"})
 READ_GIT = frozenset({"status", "log", "diff", "show", "branch"})
 SEPARATORS = frozenset({";", "&&", "||", "|"})
-SUBSTITUTIONS = ("$(", "`", "<(", ">(", "\n", "\r", "#")
+SUBSTITUTIONS = ("`", "<(", ">(", "\n", "\r", "#", "$", "{", "}", "*", "?", "[", "~")
 FIND_WRITING_PREFIXES = ("-exec", "-ok", "-delete", "-fprint", "-fls")
 GIT_WRITING_OPTIONS = ("--output", "--ext-diff", "--textconv", "--exec")
 BRANCH_READ_FLAGS = frozenset({"-a", "-r", "-v", "-vv", "-l", "--all", "--remotes", "--list", "--show-current", "--verbose"})
