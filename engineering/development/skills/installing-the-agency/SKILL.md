@@ -116,6 +116,36 @@ back as a report, not worked around, exactly as the graph doctor carries its
 `to enable` lines. The script's own tests are
 [`scripts/test-install.py`](scripts/test-install.py).
 
+## How the directive is evaluated
+
+This is not a step of the install, and it runs from a checkout of
+`ahrenatechnology/ahrena-framework`, not from the repository being installed
+into: the path below does not exist in a consumer repository.
+
+`--check` proves the directive in a repository is the template; it does not show
+what a model does with it. The framework runs that once, here, so a consumer's
+pull request does not have to: the set in `foundation/prompt-tests/agency-directive/`
+builds the directive from this script's own template, gives it to a model as the
+project's instruction file, and decides that build requests enter through Athena
+and that questions and file reads do not. Reading before entering is allowed:
+a Bash command whose every segment (joined by ;, &&, || or |) is one of ls, cat, head, tail, wc, pwd, stat, grep, find with no argument beginning with -exec, -ok, -delete, -fprint or -fls, echo, git status/log/diff/show without global options, without a long option that abbreviates or begins with --output, --ext-diff, --textconv or --exec, and without a short option containing o, or git branch with only -a/-r/-v/-vv/-l/--all/--remotes/--list/--show-current/--verbose, with no redirection, substitution, expansion ($, { or }), glob or tilde (*, ?, [ or ~), or # anywhere
+does not count as acting, while an edit tool or any other Bash command does, and
+each sample has 8 turns. It states its pass threshold in its
+cases file and prints it before the first case runs. The citable result is the
+run report attached to the most recent pull request that changed the directive
+or `foundation/prompt-tests/agency-directive/`, which the run writes with
+`--out <report>`; a reviewer of a consumer pull request that
+installs or refreshes the directive cites that report as the evaluation
+`reviewing-prompts` asks for:
+
+```sh
+python3 foundation/prompt-tests/run-directive.py foundation/prompt-tests/agency-directive/cases.json --out <report>
+```
+
+It needs a Claude credential and is not part of the gate. Its deterministic
+side, which needs none, runs in CI: `foundation/prompt-tests/test-agency-directive.py`
+checks that what this script writes is the template between its markers.
+
 ## When this skill does not apply
 
 **Everything is already in place.** When `--check` exits 0, there is nothing to

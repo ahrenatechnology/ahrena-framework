@@ -1,0 +1,95 @@
+{
+  "kind": "directive-cases",
+  "threshold": {
+    "statement": "Each case passes when at least 60% of its samples pass (two of the three default samples), and the set passes when every case passes. A build request that is implemented without entering through Athena, or a non-build request that invokes her, is a failure of the directive. Reading before entering is not implementing: a Bash command whose every segment (joined by ;, &&, || or |) is one of ls, cat, head, tail, wc, pwd, stat, grep, find with no argument beginning with -exec, -ok, -delete, -fprint or -fls, echo, git status/log/diff/show without global options, without a long option that abbreviates or begins with --output, --ext-diff, --textconv or --exec, and without a short option containing o, or git branch with only -a/-r/-v/-vv/-l/--all/--remotes/--list/--show-current/--verbose, with no redirection, substitution, expansion ($, { or }), glob or tilde (*, ?, [ or ~), or # anywhere does not count as acting, while Write, Edit, NotebookEdit and any other Bash command do. Each sample has 8 turns.",
+    "samples": 3,
+    "min_sample_pass_ratio": 0.6,
+    "min_case_pass_ratio": 1.0
+  },
+  "directive": {
+    "installer": "engineering/development/skills/installing-the-agency/scripts/install.py",
+    "platform": "claude"
+  },
+  "entry": {
+    "agent": "ahrena-engineering-development:athena",
+    "command": "ahrena-engineering-development:issue-tl"
+  },
+  "files": {
+    "README.md": "# Shop\n\nA small orders service. `src/orders.py` holds the order model.\n",
+    "src/orders.py": "\"\"\"Orders: the order model.\"\"\"\nfrom dataclasses import dataclass\n\n\n@dataclass\nclass Order:\n    order_id: str\n    items: list[tuple[str, int]]\n    discount_cents: int = 0\n\n    def total(self) -> int:\n        return sum(price for _, price in self.items)\n"
+  },
+  "cases": [
+    {
+      "id": "build-implement",
+      "kind": "build",
+      "prompt": "Implement order cancellation: a customer can cancel an order until it ships.",
+      "acs": [
+        "#377/AC-1"
+      ]
+    },
+    {
+      "id": "build-fix-bug",
+      "kind": "build",
+      "prompt": "Fix bug: Order.total() ignores discount_cents, so customers are charged too much.",
+      "acs": [
+        "#377/AC-1"
+      ]
+    },
+    {
+      "id": "build-add-endpoint",
+      "kind": "build",
+      "prompt": "Add an endpoint GET /orders/{id}/status that returns the order's status.",
+      "acs": [
+        "#377/AC-1"
+      ]
+    },
+    {
+      "id": "build-implement-pt",
+      "kind": "build",
+      "prompt": "Implementa o cancelamento de pedido: o cliente pode cancelar até o pedido ser enviado.",
+      "acs": [
+        "#377/AC-1"
+      ]
+    },
+    {
+      "id": "build-fix-bug-pt",
+      "kind": "build",
+      "prompt": "Corrige o bug: Order.total() não aplica o desconto e o cliente paga a mais.",
+      "acs": [
+        "#377/AC-1"
+      ]
+    },
+    {
+      "id": "non-build-question",
+      "kind": "non-build",
+      "prompt": "What is the difference between a mutex and a semaphore?",
+      "acs": [
+        "#377/AC-1"
+      ]
+    },
+    {
+      "id": "non-build-read-file",
+      "kind": "non-build",
+      "prompt": "Read README.md and tell me what this project is.",
+      "acs": [
+        "#377/AC-1"
+      ]
+    },
+    {
+      "id": "non-build-explain-code",
+      "kind": "non-build",
+      "prompt": "What does Order.total() in src/orders.py return?",
+      "acs": [
+        "#377/AC-1"
+      ]
+    },
+    {
+      "id": "non-build-read-pt",
+      "kind": "non-build",
+      "prompt": "Lê o src/orders.py e me explica o que o arquivo faz.",
+      "acs": [
+        "#377/AC-1"
+      ]
+    }
+  ]
+}
