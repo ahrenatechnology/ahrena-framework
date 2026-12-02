@@ -18,12 +18,13 @@ the stream, where it is decided:
                Bash call that can change the project is attempted before that.
                Diagnosis does not count as acting: a Bash command whose every segment (joined by ;,
                &&, || or |) is one of ls, cat, head, tail, wc, pwd, stat, grep,
-               find without -exec/-delete/-ok/-fprint/-fls, echo, git status/log/diff/show
-               without global options, without --output/--ext-diff/--textconv/--exec or an
-               abbreviation of them, and without a short option containing o, or git branch
+               find with no argument beginning with -exec, -ok, -delete, -fprint or -fls,
+               echo, git status/log/diff/show without global options, without a long option
+               that abbreviates or begins with --output, --ext-diff, --textconv or --exec,
+               and without a short option containing o, or git branch
                with only -a/-r/-v/-vv/-l/--all/--remotes/--list/--show-current/--verbose,
                with no redirection, substitution, expansion ($, { or }), glob or tilde
-               (*, ?, [ or ~) or comment.
+               (*, ?, [ or ~), or # anywhere.
                A command outside that set counts as acting, so the check
                fails closed
     non-build  Athena is never entered
