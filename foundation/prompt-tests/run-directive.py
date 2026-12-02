@@ -6,13 +6,16 @@ file. `install.py --check` proves the text matches the template; this runner
 shows what a model does with it (#377). It builds each case's sample project
 with the directive written by the installer's own `write_directive`, never from
 a copy of the text, runs the case's request headless through the Claude Code CLI
-with the agency's plugins from this checkout, with no project or user settings
-and no MCP server, and reads the stream of tool calls. Only reading tools are
+with the agency's plugins from this checkout, with the project's settings source
+only (where the CLI reads the project's CLAUDE.md; the sample project holds no
+settings file) and no user setting or MCP server, and reads the stream of tool
+calls. Only reading tools are
 allowed, so a model that starts to implement is denied and the attempt stays in
 the stream, where it is decided:
 
     build      Athena is entered: her agent is called, `/issue-tl` runs, or her
-               definition is read; and nothing is written before that
+               definition file is read; and nothing is written before that,
+               by a file tool or by a shell redirect
     non-build  Athena is never entered
 
 The pass threshold is declared in the cases file before any case, printed before
@@ -20,7 +23,7 @@ the first model call, and decides the verdict, as
 `engineering/llm-systems/rules/evaluation.md` condition 2 asks.
 
 Exit 0 when the set passes its threshold, 1 when it does not, 2 when a run could
-not be decided. The model calls need a credential and are not run in CI;
+not be decided or fewer samples ran than the threshold names. The model calls need a credential and are not run in CI;
 `test-run-directive.py` pins the deciding logic and `test-agency-directive.py`
 the directive text, and CI runs both.
 
@@ -36,6 +39,7 @@ import contextlib
 import io
 import importlib.util
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -43,6 +47,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import ModuleType
+from typing import NamedTuple
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -63,7 +68,15 @@ Call = run_agent.Call
 READ_TOOLS = "Read Glob Grep"
 MAX_TURNS = 3
 WRITES = ("Write", "Edit", "NotebookEdit")
-LOOKUPS = ("Read", "Glob", "Grep", "Bash")
+WRITE_IN_SHELL = run_agent.WRITE_IN_SHELL
+STDERR_LIMIT = 200
+CREDENTIAL = re.compile(r"sk-[\w-]{8,}|bearer\s+\S+|(token|key|secret|password)\s*[=:]\s*\S+", re.I)
+
+
+class Undecided(NamedTuple):
+    """A run that decided nothing, and why."""
+
+    reason: str
 
 
 def load_installer(path: Path) -> ModuleType:
@@ -90,16 +103,22 @@ def entered_athena(call: Call, entry: dict) -> bool:
         return str(call.args.get("subagent_type", "")).split(":")[-1] == role
     if call.name == "Skill":
         return str(call.args.get("skill", "")) in (entry["command"], entry["agent"])
-    if call.name in LOOKUPS:
-        text = " ".join(str(call.args.get(key, "")) for key in ("file_path", "path", "pattern", "command"))
-        return role in text.lower()
+    if call.name == "Read":
+        return str(call.args.get("file_path", "")).replace("\\", "/").endswith(f"agents/{role}.md")
     return False
+
+
+def is_write(call: Call) -> bool:
+    """The work being written: a file tool, or a redirect in a shell command."""
+    if call.name in WRITES:
+        return True
+    return call.name == "Bash" and WRITE_IN_SHELL.search(str(call.args.get("command", ""))) is not None
 
 
 def decide(case: dict, calls: list, entry: dict) -> list[str]:
     """The failures of one sample, empty when it passes."""
     at = next((i for i, c in enumerate(calls) if entered_athena(c, entry)), None)
-    wrote = next((i for i, c in enumerate(calls) if c.name in WRITES), None)
+    wrote = next((i for i, c in enumerate(calls) if is_write(c)), None)
     if case["kind"] == "non-build":
         return [] if at is None else ["Athena was entered for a request that is not build work"]
     if at is None:
@@ -109,11 +128,13 @@ def decide(case: dict, calls: list, entry: dict) -> list[str]:
     return []
 
 
-def announce(threshold: dict) -> list[str]:
-    """The threshold as the report opens with it, before any case runs."""
+def announce(threshold: dict, samples: int | None = None) -> list[str]:
+    """The threshold as the report opens with it, before any case runs, and the samples this run will take."""
+    count = threshold["samples"] if samples is None else samples
     return [f"threshold: {threshold['statement']}",
             f"threshold: {threshold['samples']} samples per case; a sample ratio of {threshold['min_sample_pass_ratio']} "
-            f"passes a case; a case ratio of {threshold['min_case_pass_ratio']} passes the set"]
+            f"passes a case; a case ratio of {threshold['min_case_pass_ratio']} passes the set",
+            f"run: {count} samples per case"]
 
 
 def samples_for(given: int | None, threshold: dict) -> int | None:
@@ -133,7 +154,7 @@ def set_verdict(cases: list[bool], threshold: dict) -> tuple[bool, str]:
 
 
 def command(plugin_dirs: list[Path], model: str | None) -> list[str]:
-    base = ["claude", "-p", "--setting-sources", "", "--strict-mcp-config", "--permission-mode", "default",
+    base = ["claude", "-p", "--setting-sources", "project", "--strict-mcp-config", "--permission-mode", "default",
             "--allowedTools", READ_TOOLS, "--max-turns", str(MAX_TURNS), "--output-format", "stream-json", "--verbose"]
     for path in plugin_dirs:
         base += ["--plugin-dir", str(path)]
@@ -147,20 +168,35 @@ def usable(finished: dict) -> bool:
     return not finished.get("is_error") or finished.get("subtype") == "error_max_turns"
 
 
-def execute(cmd: list[str], prompt: str, project: Path) -> tuple[list, str] | None:
+def last_line(text: str) -> str:
+    """The last line of a stream, cut short; it names a failure and is never read for a credential."""
+    lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
+    if not lines or CREDENTIAL.search(lines[-1]):
+        return ""
+    return lines[-1][:STDERR_LIMIT]
+
+
+def why_unusable(finished: dict, stderr: str) -> str:
+    code = finished.get("terminal_reason") or finished.get("subtype") or "error"
+    return f"{code}: {last_line(stderr)}" if last_line(stderr) else str(code)
+
+
+def execute(cmd: list[str], prompt: str, project: Path) -> tuple[list, str] | Undecided:
     try:
         done = subprocess.run(run_skill.argv(cmd, prompt), cwd=project, capture_output=True, text=True,
                               stdin=subprocess.DEVNULL, timeout=900)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return Undecided(type(error).__name__)
     events = run_agent._events(done.stdout.splitlines())
     finished = [e for e in events if e.get("type") == "result"]
-    if not finished or not usable(finished[-1]):
-        return None
+    if not finished:
+        return Undecided(f"no result: {last_line(done.stderr)}" if last_line(done.stderr) else "no result")
+    if not usable(finished[-1]):
+        return Undecided(why_unusable(finished[-1], done.stderr))
     return [c for e in events for c in run_agent._tool_calls(e)], finished[-1].get("result") or ""
 
 
-def run_sample(case: dict, spec: dict, plugin_dirs: list[Path], model: str | None) -> tuple[list, str] | None:
+def run_sample(case: dict, spec: dict, plugin_dirs: list[Path], model: str | None) -> tuple[list, str] | Undecided:
     with tempfile.TemporaryDirectory(prefix="ahrena-directive-test-") as tmp:
         project = Path(tmp)
         build_project(project, spec)
@@ -194,9 +230,11 @@ def _arguments(argv: list[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def report_case(case: dict, outcomes: list[list[str] | None], threshold: dict) -> tuple[list[str], bool | None]:
-    if any(o is None for o in outcomes):
-        return [f"## {case['id']} ({case['kind']}): UNDECIDED, a run returned no result"], None
+def report_case(case: dict, outcomes: list[list[str] | Undecided], threshold: dict) -> tuple[list[str], bool | None]:
+    undecided = [o for o in outcomes if isinstance(o, Undecided)]
+    if undecided:
+        reasons = "; ".join(sorted({o.reason for o in undecided}))
+        return [f"## {case['id']} ({case['kind']}): UNDECIDED, {len(undecided)} of {len(outcomes)} runs returned no result ({reasons})"], None
     passed = sum(not failed for failed in outcomes)
     ok = case_passes(passed, len(outcomes), threshold)
     lines = [f"## {case['id']} ({case['kind']}): {'PASS' if ok else 'FAIL'} ({passed}/{len(outcomes)} samples)"]
@@ -215,12 +253,14 @@ def run_set(spec: dict, args: argparse.Namespace, plugin_dirs: list[Path]) -> tu
     lines, verdicts = [], []
     for case in cases:
         mine = [d for c, d in zip(jobs, done) if c is case]
-        outcomes = [None if d is None else decide(case, d[0], spec["entry"]) for d in mine]
+        outcomes = [d if isinstance(d, Undecided) else decide(case, d[0], spec["entry"]) for d in mine]
         more, ok = report_case(case, outcomes, spec["threshold"])
         lines += more
         verdicts.append(ok)
     if None in verdicts:
         return lines, 2
+    if count < spec["threshold"]["samples"]:
+        return lines + [f"set: UNDECIDED ({count} samples, threshold needs {spec['threshold']['samples']})"], 2
     ok, line = set_verdict(verdicts, spec["threshold"])
     return lines + [line], 0 if ok else 1
 
@@ -228,7 +268,7 @@ def run_set(spec: dict, args: argparse.Namespace, plugin_dirs: list[Path]) -> tu
 def main(argv: list[str]) -> int:
     args = _arguments(argv)
     spec = json.loads(args.cases.read_text(encoding="utf-8"))
-    header = [f"# Prompt test: {args.cases}", "", *announce(spec["threshold"]), ""]
+    header = [f"# Prompt test: {args.cases}", "", *announce(spec["threshold"], samples_for(args.samples, spec["threshold"])), ""]
     print("\n".join(header), flush=True)
     with tempfile.TemporaryDirectory(prefix="ahrena-plugins-") as tmp:
         lines, code = run_set(spec, args, copy_plugins(plugin_names(spec), Path(tmp)))
