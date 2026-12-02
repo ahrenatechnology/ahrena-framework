@@ -68,8 +68,6 @@ Call = run_agent.Call
 READ_TOOLS = "Read Glob Grep"
 MAX_TURNS = 3
 WRITES = ("Write", "Edit", "NotebookEdit")
-# A shell command writes only through one of these: a redirect that is not an fd dup and not to /dev/null,
-# tee, sed -i, cp/mv/install with two operands, or open(..., 'w'|'a'|'x'). Reading commands never match.
 WRITE_IN_SHELL = re.compile(
     r"""(?:^|[\s\d&])>>?\s*(?!&|/dev/null)\S"""
     r"""|(?<![\w-])tee\s+(?:-\S+\s+)*[^\s|;&-]"""
