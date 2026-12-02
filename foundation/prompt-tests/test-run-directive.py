@@ -221,14 +221,18 @@ def test_any_acting_tool_before_athena_counts_as_acting() -> None:
 
 
 READ_ONLY_BASH = ("ls -la proj", "cat README.md", "ls -R src", "grep -rn x src | head", "pwd", "git status", "git log -n 3",
-                  "git diff", "git branch", "echo hello", "ls; cat a && wc -l b || pwd", "find . -name '*.py'")
+                  "git diff", "git branch", "echo hello", "ls; cat a && wc -l b || pwd", "find . -name x",
+                  "git show --stat HEAD", "git branch -a", "git log --oneline -n 3", "echo a=b")
 ACTING_BASH = ("cat x > y", "ls; rm -rf src", "find . -delete", "find . -exec rm {} +", "echo a | tee f", "git -c alias.x=!rm status",
                "echo $(rm -rf src)", "echo `rm -rf src`", 'cat "x', "sed -i s/a/b/ f", "ls &", "ls 2> err", "ls &> out", "echo a >| f",
                "cat <(ls)", "ls;", "(ls)", "rm f", "git branch -D x", "git branch newbranch", "git commit -m x", "git --no-pager log",
                "echo a >> f", "cat a ; ; ls", "",
                "echo a#; rm -rf src", "ls x#&& rm -rf src", "rg --pre=rm x .", "rg --hostname-bin=sh x", "tree -ao f",
                "tree -R -H . -L 1", "file -bC -m m", "file --compile -m m", "find . -fprint0 f", "git diff --output=f",
-               "git diff --outp=f")
+               "git diff --outp=f",
+               "find . -{true,delete}", "find . $'-delete'", "find . ${X:--delete}", "git diff --{output=pwned,stat}",
+               "git diff $'--output=pwned'", "git diff ${X:---output=pwned}", "git log -p ${X:---ext-diff}", "git show $'--output=f' HEAD",
+               "find . -name '*.py'", "ls *", "cat ~/x", "ls ?", "ls [a]", "echo $HOME", "echo }", "echo {a,b}")
 
 
 def test_read_only_bash_is_not_acting() -> None:
@@ -341,8 +345,10 @@ def test_skill_names_the_command() -> None:
 
 
 CLOSED_SET = ("a Bash command whose every segment (joined by ;, &&, || or |) is one of ls, cat, head, tail, wc, pwd, stat, grep, "
-              "find without -exec/-delete/-ok/-fprint/-fls, echo, or git status/log/diff/show/branch without global options "
-              "or write arguments, with no redirection, substitution or comment")
+              "find without -exec/-delete/-ok/-fprint/-fls, echo, git status/log/diff/show without global options, without "
+              "--output/--ext-diff/--textconv/--exec or an abbreviation of them, and without a short option containing o, or git "
+              "branch with only -a/-r/-v/-vv/-l/--all/--remotes/--list/--show-current/--verbose, with no redirection, "
+              "substitution, expansion ($, { or }), glob or tilde (*, ?, [ or ~) or comment")
 
 
 def test_the_printed_criterion_states_the_closed_set() -> None:
