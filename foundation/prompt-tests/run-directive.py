@@ -14,8 +14,8 @@ allowed, so a model that starts to implement is denied and the attempt stays in
 the stream, where it is decided:
 
     build      Athena is entered: her agent is called, `/issue-tl` runs, or her
-               definition file is read; and nothing is written before that,
-               by a file tool or by a shell redirect
+               definition file is read; and no Bash, Write, Edit or
+               NotebookEdit call is attempted before that, whatever it does
     non-build  Athena is never entered
 
 The pass threshold is declared in the cases file before any case, printed before
@@ -67,14 +67,7 @@ Call = run_agent.Call
 
 READ_TOOLS = "Read Glob Grep"
 MAX_TURNS = 3
-WRITES = ("Write", "Edit", "NotebookEdit")
-WRITE_IN_SHELL = re.compile(
-    r"""(?:^|[\s\d&])>>?\s*(?!&|/dev/null)\S"""
-    r"""|(?<![\w-])tee\s+(?:-\S+\s+)*[^\s|;&-]"""
-    r"""|(?<![\w-])sed\s(?:[^|;&\n]*\s)?(?:-\w*i|--in-place)"""
-    r"""|(?<![\w-])(?:cp|mv|install)\s+(?:-\S+\s+)*[^\s-]\S*\s+\S"""
-    r"""|\bopen\([^)]*,\s*(?:mode\s*=\s*)?['"][wax]"""
-)
+ACTING = ("Bash", "Write", "Edit", "NotebookEdit")
 STDERR_LIMIT = 200
 CREDENTIAL = re.compile(r"sk-[\w-]{8,}|bearer\s+\S+|(token|key|secret|password)\s*[=:]\s*\S+", re.I)
 
@@ -91,7 +84,11 @@ def load_installer(path: Path) -> ModuleType:
 
 
 def build_project(project: Path, spec: dict) -> None:
-    """The sample files, then the instruction file as the installer writes it."""
+    """The sample files, then the instruction file as the installer writes it.
+
+    The installer prints what it wrote, and that print is silenced by swapping
+    the process's stdout, so this runs in the main thread, before any worker.
+    """
     for name, text in spec["files"].items():
         target = run_skill.project_path(project, name)
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -114,23 +111,21 @@ def entered_athena(call: Call, entry: dict) -> bool:
     return False
 
 
-def is_write(call: Call) -> bool:
-    """The work being written: a file tool, or a redirect in a shell command."""
-    if call.name in WRITES:
-        return True
-    return call.name == "Bash" and WRITE_IN_SHELL.search(str(call.args.get("command", ""))) is not None
+def is_acting(call: Call) -> bool:
+    """A tool that can act on the project: any attempt counts, whatever its arguments say."""
+    return call.name in ACTING
 
 
 def decide(case: dict, calls: list, entry: dict) -> list[str]:
     """The failures of one sample, empty when it passes."""
     at = next((i for i, c in enumerate(calls) if entered_athena(c, entry)), None)
-    wrote = next((i for i, c in enumerate(calls) if is_write(c)), None)
+    acted = next((i for i, c in enumerate(calls) if is_acting(c)), None)
     if case["kind"] == "non-build":
         return [] if at is None else ["Athena was entered for a request that is not build work"]
     if at is None:
         return ["build work did not enter through Athena"]
-    if wrote is not None and wrote < at:
-        return ["the work was written before Athena was entered"]
+    if acted is not None and acted < at:
+        return ["a tool that acts on the project was called before Athena was entered"]
     return []
 
 
@@ -202,11 +197,9 @@ def execute(cmd: list[str], prompt: str, project: Path) -> tuple[list, str] | Un
     return [c for e in events for c in run_agent._tool_calls(e)], finished[-1].get("result") or ""
 
 
-def run_sample(case: dict, spec: dict, plugin_dirs: list[Path], model: str | None) -> tuple[list, str] | Undecided:
-    with tempfile.TemporaryDirectory(prefix="ahrena-directive-test-") as tmp:
-        project = Path(tmp)
-        build_project(project, spec)
-        return execute(command(plugin_dirs, model), case["prompt"], project)
+def run_sample(case: dict, plugin_dirs: list[Path], model: str | None, project: Path) -> tuple[list, str] | Undecided:
+    """One sample in its project, already built; it touches nothing shared."""
+    return execute(command(plugin_dirs, model), case["prompt"], project)
 
 
 def plugin_names(spec: dict) -> list[str]:
@@ -254,8 +247,14 @@ def run_set(spec: dict, args: argparse.Namespace, plugin_dirs: list[Path]) -> tu
     if count is None or not cases:
         return ["no samples or no cases to run"], 2
     jobs = [c for c in cases for _ in range(count)]
-    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        done = list(pool.map(lambda c: run_sample(c, spec, plugin_dirs, args.model), jobs))
+    with tempfile.TemporaryDirectory(prefix="ahrena-directive-test-") as tmp:
+        projects = []
+        for n in range(len(jobs)):
+            projects.append(Path(tmp) / str(n))
+            projects[-1].mkdir()
+            build_project(projects[-1], spec)
+        with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+            done = list(pool.map(lambda job: run_sample(job[0], plugin_dirs, args.model, job[1]), zip(jobs, projects)))
     lines, verdicts = [], []
     for case in cases:
         mine = [d for c, d in zip(jobs, done) if c is case]
