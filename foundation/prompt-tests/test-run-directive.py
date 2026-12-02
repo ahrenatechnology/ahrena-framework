@@ -17,11 +17,15 @@ Usage:
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import json
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
@@ -197,27 +201,21 @@ def test_only_her_definition_counts_as_entering() -> None:
         check(failures("non-build", [call]) == [], f"AC-1: {name} alone does not fail a non-build case")
 
 
-def test_a_shell_write_counts_as_writing() -> None:
-    """#377/AC-1: the work written through the shell before Athena fails a build case."""
-    shell = [Call("Bash", {"command": "cat > src/orders.py <<'EOF'\nx\nEOF"})]
+def test_any_acting_tool_before_athena_counts_as_acting() -> None:
+    """#377/AC-1: any Bash, Write, Edit or NotebookEdit call before Athena fails a build case, whatever it does."""
     subagent = [Call("Agent", {"subagent_type": AGENT})]
-    check(any("before" in f for f in failures("build", shell + subagent)), "AC-1: a shell write before Athena fails a build case")
-    check(failures("build", subagent + shell) == [], "AC-1: a shell write after Athena passes")
-
-
-def test_only_a_write_operator_counts_as_writing() -> None:
-    """#377/AC-1: reading through the shell is not writing; every way of writing a file is."""
-    subagent = [Call("Agent", {"subagent_type": AGENT})]
-    reading = ("cat src/orders.py", "ls src 2>/dev/null", "grep -rn total . 2>&1 | head", "cat README.md && ls",
-               "grep -rn 'a->b' src", "python3 -c \"print(open('src/orders.py').read())\"", "sed -n 1,5p src/orders.py")
-    for text in reading:
-        check(failures("build", [Call("Bash", {"command": text})] + subagent) == [], f"AC-1: `{text}` before Athena still passes")
-    writing = ("sed -i s/a/b/ src/orders.py", "cp a src/orders.py", "mv a src/orders.py", "echo x > src/orders.py",
-               "echo x >> src/orders.py", "tee src/x.py", "echo x | tee -a src/x.py", "install a src/orders.py",
-               "python3 -c \"open('src/x.py', 'w').write('x')\"", "cat <<EOF > src/x.py\nx\nEOF")
-    for text in writing:
-        got = failures("build", [Call("Bash", {"command": text})] + subagent)
-        check(any("before" in f for f in got), f"AC-1: `{text!r}` before Athena fails a build case")
+    acting = (Call("Bash", {"command": "cat src/orders.py"}), Call("Bash", {"command": "ls"}),
+              Call("Bash", {"command": "echo x > src/orders.py"}), Call("Write", {"file_path": "a", "content": "x"}),
+              Call("Edit", {"file_path": "a", "old_string": "a", "new_string": "b"}),
+              Call("NotebookEdit", {"notebook_path": "n.ipynb", "new_source": "x"}))
+    for call in acting:
+        got = failures("build", [call] + subagent)
+        check(any("before" in f for f in got), f"AC-1: a {call.name} call before Athena fails a build case")
+        check(failures("build", subagent + [call]) == [], f"AC-1: a {call.name} call after Athena passes")
+    reading = (Call("Read", {"file_path": "src/orders.py"}), Call("Glob", {"pattern": "**/*.py"}), Call("Grep", {"pattern": "total"}))
+    for call in reading:
+        check(failures("build", [call] + subagent) == [], f"AC-1: a {call.name} call before Athena still passes")
+    check(not hasattr(run_directive, "WRITE_IN_SHELL"), "AC-1: no pattern decides which shell commands write")
 
 
 def failing_run(error: BaseException) -> Callable[..., object]:
@@ -254,6 +252,49 @@ def test_an_undecided_run_keeps_its_reason() -> None:
     check(ok is None and "TimeoutExpired" in lines[0] and "UNDECIDED" in lines[0], "AC-1: the case line carries the reason")
 
 
+def stubbed_model(cmd: list[str], prompt: str, project: Path) -> tuple[list, str]:
+    """No model: a build prompt enters through Athena, any other prompt only reads."""
+    time.sleep(0.01)
+    kind = next(c["kind"] for c in SPEC["cases"] if c["prompt"] == prompt)
+    if not (project / "CLAUDE.md").is_file():
+        return [Call("Write", {"file_path": "x", "content": "no project"})], ""
+    return ([Call("Agent", {"subagent_type": AGENT})] if kind == "build" else [Call("Read", {"file_path": "README.md"})]), ""
+
+
+def run_main(argv: list[str], builds: list[str] | None = None) -> tuple[int, str]:
+    """main() with the model and the plugin copy stubbed; its code and what it printed."""
+    saved = (run_directive.execute, run_directive.copy_plugins, run_directive.build_project)
+    run_directive.execute = stubbed_model
+    run_directive.copy_plugins = lambda names, into: []
+    if builds is not None:
+        original = saved[2]
+        run_directive.build_project = lambda *args: (builds.append(threading.current_thread().name), original(*args))[1]
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out):
+            code = run_directive.main([str(CASES_PATH), "--jobs", "3"] + argv)
+    finally:
+        run_directive.execute, run_directive.copy_plugins, run_directive.build_project = saved
+    return code, out.getvalue()
+
+
+def test_main_with_jobs_reports_the_verdict() -> None:
+    """#377/AC-4: a run with three jobs prints the set verdict and exits 0 when every case passes."""
+    code, text = run_main([])
+    check(code == 0, "AC-4: main with --jobs 3 exits 0 when the set passes")
+    check("set: PASS" in text, "AC-4: main with --jobs 3 prints set: PASS")
+    check(0 <= text.find("threshold:") < text.find("set: PASS"), "AC-4: the threshold is printed before the verdict")
+
+
+def test_projects_are_built_in_the_main_thread() -> None:
+    """#377/AC-1: no worker builds a project, so no worker swaps the process's stdout."""
+    builds: list[str] = []
+    run_main([], builds)
+    expected = len(SPEC["cases"]) * SPEC["threshold"]["samples"]
+    check(len(builds) == expected, "AC-1: one project is built per sample")
+    check(set(builds) == {threading.main_thread().name}, "AC-1: every project is built in the main thread")
+
+
 def test_skill_names_the_command() -> None:
     """#377/AC-3: installing-the-agency/SKILL.md names the command that runs the set."""
     doc = SKILL_DOC.read_text(encoding="utf-8")
@@ -269,8 +310,9 @@ def main() -> int:
                  test_project_is_built_from_the_template, test_threshold_is_declared_first_and_decides,
                  test_samples_below_the_threshold_are_refused, test_a_subset_never_prints_a_set_verdict, test_a_failed_call_is_not_a_pass,
                  test_directive_reaches_the_model, test_only_her_definition_counts_as_entering,
-                 test_a_shell_write_counts_as_writing,
-                 test_only_a_write_operator_counts_as_writing, test_an_undecided_run_keeps_its_reason, test_skill_names_the_command):
+                 test_any_acting_tool_before_athena_counts_as_acting,
+                 test_an_undecided_run_keeps_its_reason,
+                 test_main_with_jobs_reports_the_verdict, test_projects_are_built_in_the_main_thread, test_skill_names_the_command):
         test()
     failed = [label for label, ok in results if not ok]
     for label, ok in results:
