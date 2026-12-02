@@ -116,6 +116,26 @@ back as a report, not worked around, exactly as the graph doctor carries its
 `to enable` lines. The script's own tests are
 [`scripts/test-install.py`](scripts/test-install.py).
 
+## 6. Run the prompt test of the directive
+
+`--check` proves the directive in a repository is the template; it does not show
+what a model does with it. The framework runs that once, here, so a consumer's
+pull request does not have to: the set in `foundation/prompt-tests/agency-directive/`
+builds the directive from this script's own template, gives it to a model as the
+project's instruction file, and decides that build requests enter through Athena
+and that questions and file reads do not. It states its pass threshold in its
+cases file and prints it before the first case runs. A reviewer of a consumer
+pull request that installs or refreshes the directive cites this run as the
+evaluation `reviewing-prompts` asks for:
+
+```sh
+python3 foundation/prompt-tests/run-directive.py foundation/prompt-tests/agency-directive/cases.json
+```
+
+It needs a Claude credential and is not part of the gate. Its deterministic
+side, which needs none, runs in CI: `foundation/prompt-tests/test-agency-directive.py`
+checks that what this script writes is the template between its markers.
+
 ## When this skill does not apply
 
 **Everything is already in place.** When `--check` exits 0, there is nothing to

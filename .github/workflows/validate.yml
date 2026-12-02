@@ -74,6 +74,12 @@ jobs:
       - name: Test the humanize command and the skill's triggers
         run: python3 foundation/prompt-tests/test-rewriting-ai-prose.py
 
+      - name: Test the agency directive the installer writes
+        run: python3 foundation/prompt-tests/test-agency-directive.py
+
+      - name: Test the agency directive prompt test's deciding logic
+        run: python3 foundation/prompt-tests/test-run-directive.py
+
       - name: Test the structure hook
         run: python3 engineering/fundamentals/hooks/test-check-structure.py
 
