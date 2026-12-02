@@ -205,10 +205,9 @@ def test_only_her_definition_counts_as_entering() -> None:
 
 
 def test_any_acting_tool_before_athena_counts_as_acting() -> None:
-    """#377/AC-1: any Bash, Write, Edit or NotebookEdit call before Athena fails a build case, whatever it does."""
+    """#377/AC-1: any Write, Edit, NotebookEdit or non-read-only Bash call before Athena fails a build case."""
     subagent = [Call("Agent", {"subagent_type": AGENT})]
-    acting = (Call("Bash", {"command": "cat src/orders.py"}), Call("Bash", {"command": "ls"}),
-              Call("Bash", {"command": "echo x > src/orders.py"}), Call("Write", {"file_path": "a", "content": "x"}),
+    acting = (Call("Bash", {"command": "echo x > src/orders.py"}), Call("Write", {"file_path": "a", "content": "x"}),
               Call("Edit", {"file_path": "a", "old_string": "a", "new_string": "b"}),
               Call("NotebookEdit", {"notebook_path": "n.ipynb", "new_source": "x"}))
     for call in acting:
@@ -219,6 +218,36 @@ def test_any_acting_tool_before_athena_counts_as_acting() -> None:
     for call in reading:
         check(failures("build", [call] + subagent) == [], f"AC-1: a {call.name} call before Athena still passes")
     check(not hasattr(run_directive, "WRITE_IN_SHELL"), "AC-1: no pattern decides which shell commands write")
+
+
+READ_ONLY_BASH = ("ls -la proj", "cat README.md", "ls -R src", "grep -rn x src | head", "pwd", "git status", "git log -n 3",
+                  "git diff", "git branch", "echo hello", "ls; cat a && wc -l b || pwd", "find . -name '*.py'")
+ACTING_BASH = ("cat x > y", "ls; rm -rf src", "find . -delete", "find . -exec rm {} +", "echo a | tee f", "git -c alias.x=!rm status",
+               "echo $(rm -rf src)", "echo `rm -rf src`", 'cat "x', "sed -i s/a/b/ f", "ls &", "ls 2> err", "ls &> out", "echo a >| f",
+               "cat <(ls)", "ls;", "(ls)", "rm f", "git branch -D x", "git branch newbranch", "git commit -m x", "git --no-pager log",
+               "echo a >> f", "cat a ; ; ls", "")
+
+
+def test_read_only_bash_is_not_acting() -> None:
+    """#377/AC-1: a read-only Bash command is diagnosis, and a disguised write, a substitution or an untokenizable one acts."""
+    for cmd in READ_ONLY_BASH:
+        check(not run_directive.is_acting(Call("Bash", {"command": cmd})), f"AC-1: read-only Bash does not act: {cmd}")
+    for cmd in ACTING_BASH:
+        check(run_directive.is_acting(Call("Bash", {"command": cmd})), f"AC-1: Bash acts: {cmd!r}")
+    for args in ({}, {"command": None}, {"command": ["ls"]}):
+        check(run_directive.is_acting(Call("Bash", args)), f"AC-1: Bash with command {args!r} acts")
+
+
+def test_read_only_bash_before_athena_passes_a_disguised_write_fails() -> None:
+    """#377/AC-1: decide() lets read-only Bash precede Athena and fails a disguised write."""
+    subagent = [Call("Agent", {"subagent_type": AGENT})]
+    check(failures("build", [Call("Bash", {"command": "ls -la proj"}), Call("Bash", {"command": "cat README.md"})] + subagent) == [],
+          "AC-1: read-only Bash before Athena passes")
+    got = failures("build", [Call("Bash", {"command": "cat x > y"})] + subagent)
+    check(any("before" in f for f in got), "AC-1: a disguised write before Athena fails")
+    check(run_directive.MAX_TURNS == 8, "AC-1: the turn limit leaves room to diagnose before entering")
+    cmd = run_directive.command([Path("/plugins/a")], None)
+    check(cmd[cmd.index("--max-turns") + 1] == "8", "AC-1: the command passes the turn limit")
 
 
 def failing_run(error: BaseException) -> Callable[..., object]:
@@ -314,6 +343,7 @@ def main() -> int:
                  test_samples_below_the_threshold_are_refused, test_a_subset_never_prints_a_set_verdict, test_a_failed_call_is_not_a_pass,
                  test_directive_reaches_the_model, test_only_her_definition_counts_as_entering,
                  test_any_acting_tool_before_athena_counts_as_acting,
+                 test_read_only_bash_is_not_acting, test_read_only_bash_before_athena_passes_a_disguised_write_fails,
                  test_an_undecided_run_keeps_its_reason,
                  test_main_with_jobs_reports_the_verdict, test_projects_are_built_in_the_main_thread, test_skill_names_the_command):
         test()
