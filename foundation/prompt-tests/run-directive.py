@@ -16,10 +16,13 @@ the stream, where it is decided:
     build      Athena is entered: her agent is called, `/issue-tl` runs, or her
                definition file is read; and no Write, Edit, NotebookEdit or
                Bash call that can change the project is attempted before that.
-               A Bash command that only reads (ls, cat, grep, git status and
-               the like, joined by `;`, `&&`, `||` or `|`, with no redirection,
-               substitution or writing flag) is diagnosis and does not count;
-               any command the check cannot tell is read-only counts as acting
+               Diagnosis does not count as acting: a Bash command whose every segment (joined by ;,
+               &&, || or |) is one of ls, cat, head, tail, wc, pwd, stat, grep,
+               find without -exec/-delete/-ok/-fprint/-fls, echo, or git
+               status/log/diff/show/branch without global options or write
+               arguments, with no redirection, substitution or comment.
+               A command outside that set counts as acting, so the check
+               fails closed
     non-build  Athena is never entered
 
 The pass threshold is declared in the cases file before any case, printed before
@@ -75,16 +78,12 @@ Call = run_agent.Call
 READ_TOOLS = "Read Glob Grep"
 MAX_TURNS = 8
 ACTING = ("Write", "Edit", "NotebookEdit")
-READ_COMMANDS = frozenset({"ls", "cat", "head", "tail", "wc", "pwd", "tree", "file", "stat", "grep", "rg", "find", "echo"})
+READ_COMMANDS = frozenset({"ls", "cat", "head", "tail", "wc", "pwd", "stat", "grep", "find", "echo"})
 READ_GIT = frozenset({"status", "log", "diff", "show", "branch"})
 SEPARATORS = frozenset({";", "&&", "||", "|"})
-SUBSTITUTIONS = ("$(", "`", "<(", ">(", "\n", "\r")
-WRITING_FLAGS = {
-    "find": ("-exec", "-execdir", "-delete", "-ok", "-okdir", "-fprint", "-fprint0", "-fprintf", "-fls"),
-    "tree": ("-o",),
-    "file": ("-C",),
-    "rg": ("--pre", "--hostname-bin"),
-}
+SUBSTITUTIONS = ("$(", "`", "<(", ">(", "\n", "\r", "#")
+FIND_WRITING_PREFIXES = ("-exec", "-ok", "-delete", "-fprint", "-fls")
+GIT_WRITING_OPTIONS = ("--output", "--ext-diff", "--textconv", "--exec")
 BRANCH_READ_FLAGS = frozenset({"-a", "-r", "-v", "-vv", "-l", "--all", "--remotes", "--list", "--show-current", "--verbose"})
 STDERR_LIMIT = 200
 CREDENTIAL = re.compile(r"sk-[\w-]{8,}|bearer\s+\S+|(token|key|secret|password)\s*[=:]\s*\S+", re.I)
@@ -136,6 +135,7 @@ def _segments(command: str) -> list[list[str]] | None:
         return None
     lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
+    lexer.commenters = ""
     try:
         tokens = list(lexer)
     except ValueError:
@@ -151,23 +151,33 @@ def _segments(command: str) -> list[list[str]] | None:
     return segments
 
 
+def _git_writes(arg: str) -> bool:
+    """A git argument that writes or runs a program: a long option that is a prefix of a dangerous one, or a short cluster with -o."""
+    if arg.startswith("--"):
+        name = arg.split("=", 1)[0]
+        return len(name) > 2 and any(option.startswith(name) or name.startswith(option) for option in GIT_WRITING_OPTIONS)
+    return arg.startswith("-") and "o" in arg[1:]
+
+
 def _git_reads(args: list[str]) -> bool:
     """A git call that reads: no global option before the subcommand, and no argument that writes."""
     if not args or args[0] not in READ_GIT:
         return False
     if args[0] == "branch":
         return all(arg in BRANCH_READ_FLAGS for arg in args[1:])
-    return not any(arg.startswith("--output") or arg == "--ext-diff" for arg in args[1:])
+    return not any(_git_writes(arg) for arg in args[1:])
 
 
 def _segment_reads(words: list[str]) -> bool:
-    """One simple command that only reads; an empty one, an unknown one or a writing flag does not."""
+    """One simple command that only reads; an empty one, an unknown one or a writing option does not."""
     if not words:
         return False
     name, args = words[0], words[1:]
     if name == "git":
         return _git_reads(args)
-    return name in READ_COMMANDS and not any(arg in WRITING_FLAGS.get(name, ()) for arg in args)
+    if name == "find":
+        return not any(arg.startswith(FIND_WRITING_PREFIXES) for arg in args)
+    return name in READ_COMMANDS
 
 
 def reads_only(command: object) -> bool:

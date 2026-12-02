@@ -1,7 +1,7 @@
 {
   "kind": "directive-cases",
   "threshold": {
-    "statement": "Each case passes when at least 60% of its samples pass (two of the three default samples), and the set passes when every case passes. A build request that is implemented without entering through Athena, or a non-build request that invokes her, is a failure of the directive. Reading before entering is not implementing: a Bash command that only reads (ls, cat, grep, git status and the like, with no redirection, substitution or writing flag) does not count as acting, while Write, Edit, NotebookEdit and any other Bash command do. Each sample has 8 turns.",
+    "statement": "Each case passes when at least 60% of its samples pass (two of the three default samples), and the set passes when every case passes. A build request that is implemented without entering through Athena, or a non-build request that invokes her, is a failure of the directive. Reading before entering is not implementing: a Bash command whose every segment (joined by ;, &&, || or |) is one of ls, cat, head, tail, wc, pwd, stat, grep, find without -exec/-delete/-ok/-fprint/-fls, echo, or git status/log/diff/show/branch without global options or write arguments, with no redirection, substitution or comment does not count as acting, while Write, Edit, NotebookEdit and any other Bash command do. Each sample has 8 turns.",
     "samples": 3,
     "min_sample_pass_ratio": 0.6,
     "min_case_pass_ratio": 1.0
