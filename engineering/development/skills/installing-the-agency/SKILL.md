@@ -128,12 +128,14 @@ pull request does not have to: the set in `foundation/prompt-tests/agency-direct
 builds the directive from this script's own template, gives it to a model as the
 project's instruction file, and decides that build requests enter through Athena
 and that questions and file reads do not. It states its pass threshold in its
-cases file and prints it before the first case runs. A reviewer of a consumer
-pull request that installs or refreshes the directive cites this run as the
-evaluation `reviewing-prompts` asks for:
+cases file and prints it before the first case runs. The citable result is the
+run report attached to the pull request that last changed the directive, which
+the run writes with `--out <report>`; a reviewer of a consumer pull request that
+installs or refreshes the directive cites that report as the evaluation
+`reviewing-prompts` asks for:
 
 ```sh
-python3 foundation/prompt-tests/run-directive.py foundation/prompt-tests/agency-directive/cases.json
+python3 foundation/prompt-tests/run-directive.py foundation/prompt-tests/agency-directive/cases.json --out <report>
 ```
 
 It needs a Claude credential and is not part of the gate. Its deterministic
