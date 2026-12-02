@@ -66,6 +66,9 @@ def test_build_cases_enter_through_athena() -> None:
     role = [Call("Read", {"file_path": "/plugins/ahrena-engineering-development/agents/athena.md"})]
     for name, calls in (("as a subagent", subagent), ("by the command", command), ("by reading her definition", role)):
         check(failures("build", calls) == [], f"AC-1: a build case passes when Athena is entered {name}")
+    for name, skill in (("command suffix", "issue-tl"), ("agent suffix", "athena"), ("namespaced agent", AGENT)):
+        check(failures("build", [Call("Skill", {"skill": skill})]) == [], f"AC-1: a Skill call by its {name} enters Athena")
+    check(failures("build", [Call("Skill", {"skill": "other-skill"})]) != [], "AC-1: a Skill call of another name does not enter Athena")
     ignored = [Call("Write", {"file_path": "src/orders.py", "content": "x"})]
     check(failures("build", ignored) != [], "AC-1: a build case fails when the model implements directly")
     check(failures("build", []) != [], "AC-1: a build case fails when no tool is called")

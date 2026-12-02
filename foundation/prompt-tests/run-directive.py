@@ -105,7 +105,8 @@ def entered_athena(call: Call, entry: dict) -> bool:
     if call.name in ("Agent", "Task"):
         return str(call.args.get("subagent_type", "")).split(":")[-1] == role
     if call.name == "Skill":
-        return str(call.args.get("skill", "")) in (entry["command"], entry["agent"])
+        names = {role, entry["command"].split(":")[-1]}
+        return str(call.args.get("skill", "")).split(":")[-1] in names
     if call.name == "Read":
         return str(call.args.get("file_path", "")).replace("\\", "/").endswith(f"agents/{role}.md")
     return False
