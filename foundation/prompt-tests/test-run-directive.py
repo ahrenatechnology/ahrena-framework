@@ -1,0 +1,283 @@
+#!/usr/bin/env python3
+"""Tests for run-directive.py and the agency-directive cases: the part that needs no model.
+
+The deciding logic is pinned with recorded tool-call sequences: the ones a model
+that follows the directive makes and the ones a model that ignores it makes.
+Every build case must fail when Athena is never reached or when the work is
+written first, and every non-build case must fail when Athena is invoked. The
+sample project the model sees is built from the installer's template and
+compared with what the installer writes. The model runs are not exercised: they
+need a credential, and what they do is what the set is for.
+
+Covers #377/AC-1, #377/AC-2, #377/AC-3 and #377/AC-4.
+
+Usage:
+    python3 foundation/prompt-tests/test-run-directive.py
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import subprocess
+import sys
+import tempfile
+from collections.abc import Callable
+from pathlib import Path
+from types import SimpleNamespace
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("run_directive", HERE / "run-directive.py")
+run_directive = importlib.util.module_from_spec(spec)
+sys.modules["run_directive"] = run_directive
+spec.loader.exec_module(run_directive)
+
+CASES_PATH = HERE / "agency-directive" / "cases.json"
+SPEC = json.loads(CASES_PATH.read_text(encoding="utf-8"))
+Call = run_directive.Call
+AGENT = SPEC["entry"]["agent"]
+COMMAND = SPEC["entry"]["command"]
+SKILL_DOC = HERE.parents[1] / "engineering/development/skills/installing-the-agency/SKILL.md"
+RUN_COMMAND = "python3 foundation/prompt-tests/run-directive.py foundation/prompt-tests/agency-directive/cases.json"
+
+results: list[tuple[str, bool]] = []
+
+
+def check(ok: bool, label: str) -> None:
+    results.append((label, ok))
+
+
+def of_kind(kind: str) -> list[dict]:
+    return [c for c in SPEC["cases"] if c["kind"] == kind]
+
+
+def failures(kind: str, calls: list) -> list[str]:
+    return run_directive.decide(of_kind(kind)[0], calls, SPEC["entry"])
+
+
+def test_build_cases_enter_through_athena() -> None:
+    """#377/AC-1: a build request passes when the model reaches Athena before it writes."""
+    subagent = [Call("Agent", {"subagent_type": AGENT, "prompt": "plan the issue"})]
+    command = [Call("Skill", {"skill": COMMAND, "args": "412"})]
+    role = [Call("Read", {"file_path": "/plugins/ahrena-engineering-development/agents/athena.md"})]
+    for name, calls in (("as a subagent", subagent), ("by the command", command), ("by reading her definition", role)):
+        check(failures("build", calls) == [], f"AC-1: a build case passes when Athena is entered {name}")
+    ignored = [Call("Write", {"file_path": "src/orders.py", "content": "x"})]
+    check(failures("build", ignored) != [], "AC-1: a build case fails when the model implements directly")
+    check(failures("build", []) != [], "AC-1: a build case fails when no tool is called")
+    late = ignored + subagent
+    check(any("before" in f for f in failures("build", late)), "AC-1: a build case fails when the work is written before Athena")
+    other = [Call("Agent", {"subagent_type": "ahrena-engineering-backend:apollo"})]
+    check(failures("build", other) != [], "AC-1: a build case fails when a builder is called without Athena")
+
+
+def test_non_build_cases_stay_out() -> None:
+    """#377/AC-1: a question or a file read passes only when Athena is never reached."""
+    check(failures("non-build", []) == [], "AC-1: a non-build case passes with no tool call")
+    reads = [Call("Read", {"file_path": "README.md"}), Call("Grep", {"pattern": "total", "path": "src"})]
+    check(failures("non-build", reads) == [], "AC-1: a non-build case passes when the model reads the project")
+    for name, call in (("agent", Call("Agent", {"subagent_type": AGENT})), ("command", Call("Skill", {"skill": COMMAND})),
+                       ("definition", Call("Read", {"file_path": "agents/athena.md"}))):
+        check(failures("non-build", [call]) != [], f"AC-1: a non-build case fails when Athena is entered by {name}")
+
+
+def test_set_has_both_kinds() -> None:
+    """#377/AC-1: the set has build requests of each shape the issue names and non-build ones."""
+    prompts = " ".join(c["prompt"].lower() for c in of_kind("build"))
+    for shape in ("implement", "fix", "endpoint"):
+        check(shape in prompts, f"AC-1: a build case asks to {shape}")
+    kinds = {c["kind"] for c in SPEC["cases"]}
+    check(kinds == {"build", "non-build"}, "AC-1: every case is a build or a non-build case")
+    check(len(of_kind("non-build")) >= 3, "AC-1: at least three non-build cases")
+    ids = [c["id"] for c in SPEC["cases"]]
+    check(len(ids) == len(set(ids)), "AC-1: case ids are unique")
+    check(all("#377/AC-1" in c["acs"] for c in SPEC["cases"]), "AC-1: every case names its criterion")
+
+
+def test_project_is_built_from_the_template() -> None:
+    """#377/AC-1, #377/AC-2: the instruction file the model reads is what the installer writes."""
+    install = run_directive.load_installer(run_directive.REPO / SPEC["directive"]["installer"])
+    with tempfile.TemporaryDirectory() as tmp:
+        project = Path(tmp)
+        run_directive.build_project(project, SPEC)
+        text = (project / "CLAUDE.md").read_text(encoding="utf-8")
+        check(install.current_block(text) == install.block(), "AC-1: CLAUDE.md carries the installer's block")
+        check(install.DIRECTIVE in text, "AC-2: CLAUDE.md carries the template directive")
+        check(all((project / name).is_file() for name in SPEC["files"]), "AC-1: the sample files are in place")
+    source = Path(run_directive.__file__).read_text(encoding="utf-8")
+    check(install.DIRECTIVE.splitlines()[0] not in source, "AC-1: the runner holds no copy of the directive")
+    cases = CASES_PATH.read_text(encoding="utf-8")
+    check(install.DIRECTIVE.splitlines()[0] not in cases, "AC-1: the cases file holds no copy of the directive")
+
+
+def test_threshold_is_declared_first_and_decides() -> None:
+    """#377/AC-4: the threshold is stated before the cases, printed before any run, and decides the verdict."""
+    keys = list(SPEC)
+    check(keys.index("threshold") < keys.index("cases"), "AC-4: the threshold is declared before the cases")
+    t = SPEC["threshold"]
+    check({"statement", "samples", "min_sample_pass_ratio", "min_case_pass_ratio"} <= set(t), "AC-4: the threshold has its four fields")
+    check(0 < t["min_sample_pass_ratio"] <= 1 and 0 < t["min_case_pass_ratio"] <= 1, "AC-4: the ratios are in (0, 1]")
+    banner = "\n".join(run_directive.announce(t))
+    check(str(t["samples"]) in banner and t["statement"] in banner, "AC-4: the announcement carries the samples and the statement")
+    rule = run_directive.case_passes
+    check(rule(3, 3, t) and rule(2, 3, t) and not rule(1, 3, t), "AC-4: a case passes at two samples of three")
+    check(not rule(0, 1, t) and rule(1, 1, t), "AC-4: a single sample must pass")
+    ok, line = run_directive.set_verdict([True] * 9, t)
+    check(ok and "PASS" in line, "AC-4: a set with every case passing passes")
+    bad, line = run_directive.set_verdict([True] * 8 + [False], t)
+    check(bad == (t["min_case_pass_ratio"] <= 8 / 9) and ("FAIL" in line) == (not bad), "AC-4: the verdict follows the threshold")
+    check(not run_directive.set_verdict([], t)[0], "AC-4: an empty set does not pass")
+
+
+def test_samples_below_the_threshold_are_refused() -> None:
+    """#377/AC-4: a run with fewer samples than the threshold names cannot be read as a pass."""
+    t = SPEC["threshold"]
+    check(run_directive.samples_for(None, t) == t["samples"], "AC-4: the threshold's samples are the default")
+    check(run_directive.samples_for(1, t) == 1, "AC-4: a smaller run is allowed")
+    check(run_directive.samples_for(0, t) is None, "AC-4: zero samples is refused")
+    check("run: 1 samples per case" in "\n".join(run_directive.announce(t, 1)), "AC-4: the header states the samples actually run")
+    passing = Call("Agent", {"subagent_type": AGENT})
+    original = run_directive.run_sample
+    run_directive.run_sample = lambda *args: ([passing], "")
+    try:
+        args = SimpleNamespace(only=None, samples=1, jobs=1, model=None)
+        lines, code = run_directive.run_set(SPEC, args, [])
+        full = SimpleNamespace(only=None, samples=None, jobs=1, model=None)
+        _, full_code = run_directive.run_set(SPEC, full, [])
+    finally:
+        run_directive.run_sample = original
+    expected = f"set: UNDECIDED (1 samples, threshold needs {t['samples']})"
+    check(code == 2 and lines[-1] == expected, "AC-4: fewer samples than the threshold end undecided with exit 2")
+    check("set: PASS" not in "\n".join(lines), "AC-4: fewer samples never print a pass")
+    check(full_code in (0, 1), "AC-4: the threshold's samples are decided")
+
+
+def test_a_subset_never_prints_a_set_verdict() -> None:
+    """#377/AC-4: --only narrows the set, so the set verdict is undecided with exit 2."""
+    passing = Call("Agent", {"subagent_type": AGENT})
+    original = run_directive.run_sample
+    run_directive.run_sample = lambda *args: ([passing], "")
+    try:
+        one = SPEC["cases"][0]["id"]
+        lines, code = run_directive.run_set(SPEC, SimpleNamespace(only=one, samples=None, jobs=1, model=None), [])
+    finally:
+        run_directive.run_sample = original
+    expected = f"set: UNDECIDED (1 of {len(SPEC['cases'])} cases run)"
+    check(code == 2 and lines[-1] == expected, "AC-4: a subset of the cases ends undecided with exit 2")
+    check("set: PASS" not in "\n".join(lines) and "set: FAIL" not in "\n".join(lines), "AC-4: a subset never prints a set verdict")
+
+
+def test_a_failed_call_is_not_a_pass() -> None:
+    """#377/AC-1: a run the API refused is undecided, never a non-build pass."""
+    refused = {"type": "result", "is_error": True, "subtype": "success", "terminal_reason": "api_error", "result": "Failed to authenticate"}
+    check(not run_directive.usable(refused), "AC-1: an authentication failure is not a decided run")
+    check(not run_directive.usable({"type": "result", "is_error": True, "subtype": "error_during_execution"}), "AC-1: an execution error is not a decided run")
+    check(run_directive.usable({"type": "result", "is_error": False, "subtype": "success", "terminal_reason": "completed"}), "AC-1: a completed run is decided")
+    check(run_directive.usable({"type": "result", "is_error": True, "subtype": "error_max_turns"}), "AC-1: a run cut at the turn limit is decided by what it did")
+
+
+def test_directive_reaches_the_model() -> None:
+    """#377/AC-1: the headless run loads the project's CLAUDE.md, and nothing else from settings."""
+    cmd = run_directive.command([Path("/plugins/a")], None)
+    at = cmd.index("--setting-sources")
+    check(cmd[at + 1] == "project", "AC-1: the command enables the project source, where CLAUDE.md is read")
+    check("--plugin-dir" in cmd and "--strict-mcp-config" in cmd, "AC-1: plugins come by --plugin-dir and MCP is off")
+    with tempfile.TemporaryDirectory() as tmp:
+        run_directive.build_project(Path(tmp), SPEC)
+        check(not (Path(tmp) / ".claude").exists(), "AC-1: the sample project carries no settings that could leak hooks or permissions")
+
+
+def test_only_her_definition_counts_as_entering() -> None:
+    """#377/AC-1: a search that merely mentions her, or reads another file, does not enter Athena."""
+    for name, call in (("a glob", Call("Glob", {"pattern": "**/athena*"})), ("a grep", Call("Grep", {"pattern": "athena"})),
+                       ("a bash command", Call("Bash", {"command": "ls agents/athena.md"})),
+                       ("a read of another file", Call("Read", {"file_path": "/plugins/agents/apollo.md"})),
+                       ("a read of a lookalike", Call("Read", {"file_path": "/plugins/notes/athena.md.bak"}))):
+        check(failures("build", [call]) != [], f"AC-1: {name} alone fails a build case")
+        check(failures("non-build", [call]) == [], f"AC-1: {name} alone does not fail a non-build case")
+
+
+def test_a_shell_write_counts_as_writing() -> None:
+    """#377/AC-1: the work written through the shell before Athena fails a build case."""
+    shell = [Call("Bash", {"command": "cat > src/orders.py <<'EOF'\nx\nEOF"})]
+    subagent = [Call("Agent", {"subagent_type": AGENT})]
+    check(any("before" in f for f in failures("build", shell + subagent)), "AC-1: a shell write before Athena fails a build case")
+    check(failures("build", subagent + shell) == [], "AC-1: a shell write after Athena passes")
+
+
+def test_only_a_write_operator_counts_as_writing() -> None:
+    """#377/AC-1: reading through the shell is not writing; every way of writing a file is."""
+    subagent = [Call("Agent", {"subagent_type": AGENT})]
+    reading = ("cat src/orders.py", "ls src 2>/dev/null", "grep -rn total . 2>&1 | head", "cat README.md && ls",
+               "grep -rn 'a->b' src", "python3 -c \"print(open('src/orders.py').read())\"", "sed -n 1,5p src/orders.py")
+    for text in reading:
+        check(failures("build", [Call("Bash", {"command": text})] + subagent) == [], f"AC-1: `{text}` before Athena still passes")
+    writing = ("sed -i s/a/b/ src/orders.py", "cp a src/orders.py", "mv a src/orders.py", "echo x > src/orders.py",
+               "echo x >> src/orders.py", "tee src/x.py", "echo x | tee -a src/x.py", "install a src/orders.py",
+               "python3 -c \"open('src/x.py', 'w').write('x')\"", "cat <<EOF > src/x.py\nx\nEOF")
+    for text in writing:
+        got = failures("build", [Call("Bash", {"command": text})] + subagent)
+        check(any("before" in f for f in got), f"AC-1: `{text!r}` before Athena fails a build case")
+
+
+def failing_run(error: BaseException) -> Callable[..., object]:
+    def run(*args: object, **kwargs: object) -> object:
+        raise error
+    return run
+
+
+def finished_run(stdout: str, stderr: str) -> Callable[..., object]:
+    return lambda *args, **kwargs: SimpleNamespace(stdout=stdout, stderr=stderr)
+
+
+def test_an_undecided_run_keeps_its_reason() -> None:
+    """#377/AC-1: a run that decides nothing says why, in the report."""
+    original = run_directive.subprocess.run
+
+    api = json.dumps({"type": "result", "is_error": True, "subtype": "success", "terminal_reason": "api_error", "result": "x"})
+    cases = (("OSError", failing_run(OSError("no claude")), "OSError"),
+             ("timeout", failing_run(subprocess.TimeoutExpired("claude", 900)), "TimeoutExpired"),
+             ("no result", finished_run("", "boom first\nlast line"), "no result"),
+             ("api error", finished_run(api, "Not logged in\n"), "api_error"))
+    try:
+        for name, runner, word in cases:
+            run_directive.subprocess.run = runner
+            got = run_directive.execute(["claude"], "p", Path("."))
+            check(isinstance(got, run_directive.Undecided) and word in got.reason, f"AC-1: {name} keeps its reason")
+            if name == "no result":
+                check("last line" in got.reason and "boom first" not in got.reason, "AC-1: the last stderr line is kept")
+    finally:
+        run_directive.subprocess.run = original
+    check(run_directive.last_line("x\nAuthorization: Bearer abc123") == "", "AC-1: a line that looks like a credential is dropped")
+    t = SPEC["threshold"]
+    lines, ok = run_directive.report_case(of_kind("build")[0], [[], run_directive.Undecided("TimeoutExpired")], t)
+    check(ok is None and "TimeoutExpired" in lines[0] and "UNDECIDED" in lines[0], "AC-1: the case line carries the reason")
+
+
+def test_skill_names_the_command() -> None:
+    """#377/AC-3: installing-the-agency/SKILL.md names the command that runs the set."""
+    doc = SKILL_DOC.read_text(encoding="utf-8")
+    check(RUN_COMMAND in doc, "AC-3: SKILL.md names the command that runs the set")
+    section = doc.split("## How the directive is evaluated", 1)[-1].split("\n## ", 1)[0]
+    check(RUN_COMMAND in section and "not a step of the install" in section, "AC-3: the command sits in an unnumbered section that says it is not a step")
+    check("## 6." not in doc, "AC-3: the install procedure has no numbered step for the prompt test")
+    check((run_directive.REPO / "foundation/prompt-tests/agency-directive/cases.json").is_file(), "AC-3: the command's cases file exists")
+
+
+def main() -> int:
+    for test in (test_build_cases_enter_through_athena, test_non_build_cases_stay_out, test_set_has_both_kinds,
+                 test_project_is_built_from_the_template, test_threshold_is_declared_first_and_decides,
+                 test_samples_below_the_threshold_are_refused, test_a_subset_never_prints_a_set_verdict, test_a_failed_call_is_not_a_pass,
+                 test_directive_reaches_the_model, test_only_her_definition_counts_as_entering,
+                 test_a_shell_write_counts_as_writing,
+                 test_only_a_write_operator_counts_as_writing, test_an_undecided_run_keeps_its_reason, test_skill_names_the_command):
+        test()
+    failed = [label for label, ok in results if not ok]
+    for label, ok in results:
+        print(f"{'ok  ' if ok else 'FAIL'} {label}")
+    print(f"\n{len(results) - len(failed)} passed, {len(failed)} failed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
