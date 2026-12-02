@@ -129,8 +129,9 @@ builds the directive from this script's own template, gives it to a model as the
 project's instruction file, and decides that build requests enter through Athena
 and that questions and file reads do not. It states its pass threshold in its
 cases file and prints it before the first case runs. The citable result is the
-run report attached to the pull request that last changed the directive, which
-the run writes with `--out <report>`; a reviewer of a consumer pull request that
+run report attached to the most recent pull request that changed the directive
+or `foundation/prompt-tests/agency-directive/`, which the run writes with
+`--out <report>`; a reviewer of a consumer pull request that
 installs or refreshes the directive cites that report as the evaluation
 `reviewing-prompts` asks for:
 
