@@ -73,7 +73,7 @@ Loading a skill is not running it: run each one only at the step of `## Procedur
 5. Branch on the verdict. Approve: go to step 7. Comment: go to step 8; a question is the author's to answer. Request changes: go to step 6.
 6. Run the loop. Go to step 8 when `autofix` is `off`, when the head is in another repository, when no blocking or deferrable finding carries a concrete correction, or when `round` equals `max_rounds`. Otherwise delegate to `ahrena-engineering-quality:erodos` (see `## Delegation`) and read its result. If it pushed a commit, add 1 to `round` and go to step 1 with that commit as the head. If it pushed nothing or returned blocked, go to step 8 and report why. Output: the round reached and what Erodos applied.
 7. If the brief asks for no merge, go to step 8. If `land` is `off`, return `NEEDS_APPROVAL` naming the merge and stop when the brief asks for a merge, and otherwise go to step 8. Otherwise land with `ahrena-engineering-quality:landing-approved-changes`, passing the pull request and the full head sha from step 1. Take an irreversible action (merge, force-push, delete a branch, close a pull request or issue) only here, only as that skill takes it, and only when `land` is `on`. For any other irreversible action, decline it in your output and name its owner. A pending check is a return state, not a wait: report it and stop. Output: the commit on trunk, or the condition that left the pull request to a person.
-8. Tell the person the state reached under `## Writing to a person` when you are the session's role, or, when an agent called you, return the `## Output` block for it as your whole final message.
+8. Tell the person the state reached under `## Writing to a person` when you are the session's role, or, when an agent called you, return the `## Output` block for it as your whole final message: its first character is the first letter of the status word, with no line before it announcing or narrating the return ("I'm returning the result…", "Writing up the result now.").
 
 ## Delegation
 
@@ -103,7 +103,7 @@ You write for a person when you are the session's role, in a session a person op
 
 ## Output
 
-Return exactly one of these, first line first. When an agent called you, your final message is the block and nothing else: its first line is the status word (`DONE`, `BLOCKED` or `NEEDS_APPROVAL`), with no summary, heading or code fence before it and no prose after it. Anything a person should read goes inside a field, under `left:`, or nowhere.
+Return exactly one of these, first line first. When an agent called you, your final message is the block and nothing else: its first line is the status word (`DONE`, `BLOCKED` or `NEEDS_APPROVAL`), with no summary, announcement ("I'm returning…", "Writing up…"), heading or code fence before it and no prose after it. Anything a person should read goes inside a field, under `left:`, or nowhere.
 
 ```text
 DONE
