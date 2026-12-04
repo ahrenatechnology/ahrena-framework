@@ -27,7 +27,7 @@ spec.loader.exec_module(pick_runner)
 
 WORKFLOW = (ROOT / ".github/workflows/prompt-tests.yml").read_text()
 
-# Each set in the tree and the runner it was written for.
+# Each set in the tree and the runner it was written for (#382).
 WRITTEN_FOR = {
     "agency-directive": "run-directive.py",
     "database": "run-agent.py",
@@ -37,13 +37,11 @@ WRITTEN_FOR = {
     "rewriting-ai-prose": "run-skill.py",
 }
 
-failures: list[str] = []
+results: list[tuple[str, bool]] = []
 
 
 def check(name: str, ok: bool) -> None:
-    print(("ok   " if ok else "FAIL ") + name)
-    if not ok:
-        failures.append(name)
+    results.append((name, ok))
 
 
 # #382/AC-1: each changed set goes to the runner its shape calls for, and the job fails when a run fails.
@@ -77,8 +75,14 @@ check("reports uploaded", "actions/upload-artifact@" in WORKFLOW and "path: repo
 
 # #382/AC-4: the credential is the org secret; a run without it is skipped and says so.
 check("the org secret is the credential", "secrets.CLAUDE_CODE_OAUTH_TOKEN" in WORKFLOW)
-check("without it the run warns", "if: env.CLAUDE_CODE_OAUTH_TOKEN == ''" in WORKFLOW and "::warning::" in WORKFLOW)
-check("without it nothing runs", WORKFLOW.count("env.CLAUDE_CODE_OAUTH_TOKEN != ''") >= 3)
+check("without it the run warns", "if: steps.cred.outputs.present != 'true'" in WORKFLOW and "::warning::" in WORKFLOW)
+check("without it nothing runs", WORKFLOW.count("steps.cred.outputs.present == 'true'") >= 4)
+check("only the run and the leak check hold the token", WORKFLOW.count("CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.") == 2)
+check("the CLI is pinned", "@anthropic-ai/claude-code@2." in WORKFLOW)
+check("a report holding the token is refused", 'grep -rqF -- "$CLAUDE_CODE_OAUTH_TOKEN" reports/' in WORKFLOW and "retention-days: 7" in WORKFLOW)
 
+for name, ok in results:
+    print(("ok   " if ok else "FAIL ") + name)
+failures = [name for name, ok in results if not ok]
 print(f"{len(failures)} failure(s).")
 sys.exit(1 if failures else 0)
