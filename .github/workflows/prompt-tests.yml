@@ -76,21 +76,7 @@ jobs:
           mkdir -p reports
           status=0
           for set in $SETS; do
-            runner=$(python3 - "$set" <<'PY'
-          import json, sys
-          spec = json.load(open(sys.argv[1]))
-          cases = spec.get("cases", [])
-          first = cases[0] if cases else {}
-          if any("agent" in c for c in cases) or "agent" in spec:
-              print("run-agent.py")
-          elif "skill" in spec or "skill" in first:
-              print("run-skill.py")
-          elif "directive" in spec or "directive" in first:
-              print("run-directive.py")
-          else:
-              print("run.py")
-          PY
-            )
+            runner=$(python3 foundation/prompt-tests/pick-runner.py "$set")
             name=$(basename "$(dirname "$set")")
             echo "::group::$set with $runner"
             python3 "foundation/prompt-tests/$runner" "$set" --out "reports/$name.md" || status=1
