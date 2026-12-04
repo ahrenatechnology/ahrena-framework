@@ -1,0 +1,118 @@
+name: prompt-tests
+
+# The prompt tests call a model, so they run apart from `validate`: only on a
+# pull request that adds or changes a set, and by hand for a named set (#382).
+# Each changed `cases.json` goes to the runner its shape calls for; the job
+# fails when the runner exits non-zero, which is a failed or an undecided case.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "foundation/prompt-tests/**/cases.json"
+  workflow_dispatch:
+    inputs:
+      cases:
+        description: "path of the cases.json to run, e.g. foundation/prompt-tests/argos-review/cases.json"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prompt-tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Pick the sets to run
+        id: sets
+        env:
+          INPUT_CASES: ${{ inputs.cases }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ -n "$INPUT_CASES" ]; then
+            sets="$INPUT_CASES"
+          else
+            sets=$(git diff --name-only --diff-filter=AM "$BASE" "$HEAD" -- 'foundation/prompt-tests/**/cases.json' | tr '\n' ' ')
+          fi
+          echo "sets=$sets" >> "$GITHUB_OUTPUT"
+          echo "sets: ${sets:-none}"
+
+      # The org secret, granted to this repository, is read here only to learn
+      # whether it is present, and handed to the one step that calls the model.
+      # No other step (checkout, setup, the CLI's install scripts) can read it.
+      # A fork's pull request does not receive it, and the run says so.
+      - name: Check the credential
+        id: cred
+        env:
+          TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          if [ -n "$TOKEN" ]; then echo "present=true" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Skip without the credential
+        if: steps.cred.outputs.present != 'true'
+        run: |
+          echo "::warning::CLAUDE_CODE_OAUTH_TOKEN is not available to this run (a fork?). The prompt tests did not run."
+          echo "Prompt tests **skipped**: no credential for this run." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Install the Claude Code CLI
+        if: steps.cred.outputs.present == 'true' && steps.sets.outputs.sets != ''
+        # Pinned: a run must not pick up whatever `latest` is that day.
+        run: npm install -g @anthropic-ai/claude-code@2.1.336 && claude --version
+
+      - name: Run the sets
+        if: steps.cred.outputs.present == 'true' && steps.sets.outputs.sets != ''
+        env:
+          SETS: ${{ steps.sets.outputs.sets }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          mkdir -p reports
+          status=0
+          for set in $SETS; do
+            runner=$(python3 foundation/prompt-tests/pick-runner.py "$set")
+            name=$(basename "$(dirname "$set")")
+            echo "::group::$set with $runner"
+            python3 "foundation/prompt-tests/$runner" "$set" --out "reports/$name.md" || status=1
+            echo "::endgroup::"
+            { echo "### $set ($runner)"; echo; cat "reports/$name.md" 2>/dev/null || echo "no report"; echo; } >> "$GITHUB_STEP_SUMMARY"
+          done
+          exit $status
+
+      # The repository is public and an artifact is not masked like a log is.
+      # A report quotes the agent's output word for word, so it is refused
+      # outright if the credential shows up in it.
+      - name: Refuse a report that holds the credential
+        if: always() && steps.cred.outputs.present == 'true' && steps.sets.outputs.sets != ''
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          if [ -d reports ] && grep -rqF -- "$CLAUDE_CODE_OAUTH_TOKEN" reports/; then
+            rm -rf reports/
+            echo "::error::a report held the credential; the reports were deleted, not uploaded."
+            exit 1
+          fi
+
+      - name: Upload the reports
+        if: always() && steps.cred.outputs.present == 'true' && steps.sets.outputs.sets != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: prompt-test-reports
+          path: reports/
+          retention-days: 7
+          if-no-files-found: ignore

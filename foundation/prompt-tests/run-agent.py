@@ -41,8 +41,8 @@ the agent's result.
 
 Exit 0 when every case passes, 1 when one fails, 2 when a run could not be
 decided (the CLI could not be reached or returned no result). The model calls
-need a credential and are not run in CI; `test-run-agent.py` pins the deciding
-logic, which CI runs (#290).
+need a credential; CI runs them on the pull request that changes a set
+(`prompt-tests.yml`, #382), and `test-run-agent.py` pins the deciding logic (#290).
 
 Usage:
     python3 foundation/prompt-tests/run-agent.py foundation/prompt-tests/layer-builders/cases.json
