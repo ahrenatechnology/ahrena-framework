@@ -35,6 +35,11 @@ places each time.
 | Condition | Why it was not decided |
 |---|---|
 
+## Accepted
+
+| File and line | Rule and condition | Dropped or lowered | Source |
+|---|---|---|---|
+
 ---
 
 ## Filling it
@@ -44,8 +49,9 @@ and step 2 of the procedure can still find it on a re-run. It follows the
 contract in step 1 of the skill: `SHA` is 7 to 40 characters and `verdict=` is
 one of the three words, hyphenated, matching the verdict line below it.
 
-**Drop a section that is empty, except the last one.** A review with no
-deferrable findings omits that heading. `Not decided` is always written; when
+**Drop a section that is empty, except `Not decided`.** A review with no
+deferrable findings omits that heading, and one where no accepted decision
+changed a finding omits `Accepted`. `Not decided` is always written; when
 nothing was skipped its single row reads `none — every routed condition was
 decided`. An absent coverage statement reads as full coverage, which is the
 claim the whole procedure exists to avoid making by accident.
@@ -54,6 +60,14 @@ claim the whole procedure exists to avoid making by accident.
 that cannot name its file and line, its rule and condition number, the state
 observed and the change that resolves it is not published short — it is
 dropped, or rewritten as a question.
+
+**On a re-review, write the origin after the file and line**: `(new)`,
+`(open)` or `(missed)`, as the reviewer set it against the head of the previous
+opinion. A missed finding is on a line that did not change since that head.
+
+**An accepted row names its source**: the ADR path or the issue that accepts
+the state. A decision the pull request calls accepted with no such source
+changes nothing and gets no row here.
 
 **Cite the condition by number.** `rules/kiss.md` condition 1, not
 `rules/kiss.md`. The number is what turns a page into a sentence the author

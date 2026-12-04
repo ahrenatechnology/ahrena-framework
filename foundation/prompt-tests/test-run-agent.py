@@ -15,7 +15,9 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -205,6 +207,52 @@ def test_database_cases_match_the_tree() -> None:
     check(len(resumed) >= 1, "a database case resumes a design with an approval")
 
 
+def test_commits_and_revisions() -> None:
+    case = {
+        "id": "h",
+        "files": {"a.py": "x = 1\n"},
+        "commits": [
+            {"message": "feat: one", "files": {"a.py": "x = 2\n"}, "tag": "previous"},
+            {"message": "feat: two", "files": {"b.py": "y = 1\n"}, "tag": "head"},
+        ],
+    }
+    with tempfile.TemporaryDirectory() as tmp:
+        project = run_agent.build_project(Path(tmp), case)
+        rev = lambda ref: subprocess.run(["git", "rev-parse", ref], cwd=project, capture_output=True, text=True).stdout.strip()
+        brief = run_agent.resolve_brief("base main, previous {rev:previous}, head {rev:head}", project)
+        check(brief == f"base main, previous {rev('previous')}, head {rev('head')}", "a brief's {rev:tag} becomes the tag's full sha")
+        check(rev("change") == rev("head") and rev("main") != rev("previous"), "commits land in order on a branch cut from main")
+        check(rev("main") == rev("origin/main"), "main stays where the initial commit pushed it")
+
+
+ARGOS_CRITERIA = {"#380/AC-1", "#380/AC-2"}
+
+
+def test_argos_review_cases_match_the_tree() -> None:
+    """#380/AC-1 (re-review by marker) and #380/AC-2 (accepted decisions need a source) each have a case."""
+    spec_ = json.loads((HERE / "argos-review" / "cases.json").read_text())
+    for name in spec_["plugins"]:
+        check((REPO / run_agent.plugin_dir(name) / ".claude-plugin" / "plugin.json").is_file(), f"argos cases: plugin {name} exists")
+    for case in spec_["cases"]:
+        check(case["agent"] == "ahrena-engineering-code-review:argos", f"{case['id']}: runs argos")
+        check((REPO / "engineering" / "code-review" / "agents" / "argos.md").is_file(), f"{case['id']}: argos exists")
+        check(case["expect"]["kind"] == "outcome", f"{case['id']}: is an outcome case")
+        tags = {c.get("tag") for c in case.get("commits", [])}
+        used = set(run_agent.REV.findall(case["brief"]))
+        check(used <= tags, f"{case['id']}: every {{rev:tag}} in the brief names a tagged commit")
+        for pattern in case["expect"].get("result_matches", []) + case["expect"].get("result_excludes", []):
+            run_agent.re.compile(pattern)
+    named = {c["criterion"] for c in spec_["cases"]}
+    check(named == ARGOS_CRITERIA, "the argos cases cover #380/AC-1 and #380/AC-2")
+    rereview = next(c for c in spec_["cases"] if c["criterion"] == "#380/AC-1")
+    check("previous:" in rereview["brief"] and "previous" in run_agent.REV.findall(rereview["brief"]),
+          "#380/AC-1: the re-review case hands argos a previous opinion on an earlier head")
+    excludes = " ".join(rereview["expect"]["result_excludes"])
+    check("new" in excludes, "#380/AC-1: a finding on an unchanged line written as new fails the case")
+    sources = [c for c in spec_["cases"] if c["criterion"] == "#380/AC-2"]
+    check(len(sources) >= 2, "#380/AC-2: one case accepts through a source and one leaves the finding standing")
+
+
 if __name__ == "__main__":
     test_conditions()
     test_test_detection()
@@ -215,6 +263,8 @@ if __name__ == "__main__":
     test_plugin_dir()
     test_committed()
     test_database_cases_match_the_tree()
+    test_commits_and_revisions()
+    test_argos_review_cases_match_the_tree()
     for label, ok in results:
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")
     failures = [label for label, ok in results if not ok]

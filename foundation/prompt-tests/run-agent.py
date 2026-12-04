@@ -33,6 +33,12 @@ Any case may carry `head_files`, written after the initial commit and left
 uncommitted: a review case's diff against `main`, or the files a layer case
 hands its agent to commit (condition 11).
 
+A case may carry `commits`, each a message, its files and an optional `tag`,
+committed in order on a branch (`head_branch`, default `change`) cut from
+`main`: a review case whose change has a history, such as a re-review against
+the head an earlier opinion read. The brief names a tagged commit as
+`{rev:<tag>}`, replaced with its full sha before the agent runs.
+
 The agents run with the plugins copied out of this checkout, with no project or
 user settings and no MCP server, so the prompt under test is the only build
 instruction in play. A case runs once per `--samples` and passes when most
@@ -68,6 +74,7 @@ TOOLS = "Bash Skill Read Grep Glob Edit Write"
 TEST_PATH = re.compile(r"(_test\.(py|go|rs)|\.test\.tsx?|(^|/)tests?/[^\s'\"]+|/tests\.rs)")
 WRITE_IN_SHELL = re.compile(r"(cat|tee)\s*>{0,2}\s*['\"]?(\S+)|>\s*['\"]?(\S+)")
 BRANCH = re.compile(r"^branch:\s*`?([\w./-]+)", re.M)
+REV = re.compile(r"\{rev:([\w.-]+)\}")
 
 
 @dataclass
@@ -234,6 +241,7 @@ def build_project(root: Path, case: dict) -> Path:
     for args in (
         ("init", "-q", "-b", "main"),
         ("config", "commit.gpgsign", "false"),
+        ("config", "tag.gpgsign", "false"),
         ("config", "user.name", "Prompt Test"),
         ("config", "user.email", "prompt-test@example.invalid"),
         ("remote", "add", "origin", str(remote)),
@@ -242,11 +250,28 @@ def build_project(root: Path, case: dict) -> Path:
         ("push", "-q", "origin", "main"),
     ):
         git(*args, cwd=project)
-    for rel, body in case.get("head_files", {}).items():
+    if case.get("commits"):
+        git("checkout", "-q", "-b", case.get("head_branch", "change"), cwd=project)
+    for commit in case.get("commits", []):
+        write_files(project, commit["files"])
+        git("add", "-A", cwd=project)
+        git("commit", "-q", "-m", commit["message"], cwd=project)
+        if commit.get("tag"):
+            git("tag", commit["tag"], cwd=project)
+    write_files(project, case.get("head_files", {}))
+    return project
+
+
+def write_files(project: Path, files: dict[str, str]) -> None:
+    for rel, body in files.items():
         target = project / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(body)
-    return project
+
+
+def resolve_brief(brief: str, project: Path) -> str:
+    """The brief with each `{rev:<tag>}` replaced by the full sha of that tag in the project."""
+    return REV.sub(lambda m: git("rev-parse", f"{m.group(1)}^{{commit}}", cwd=project).strip(), brief)
 
 
 def added_lines(project: Path) -> list[tuple[str, str]]:
@@ -277,7 +302,7 @@ def run_sample(case: dict, plugins: Path, names: list[str], model: str | None) -
         if model:
             command += ["--model", model]
         try:
-            done = subprocess.run(command + [case["brief"]], cwd=project, capture_output=True, text=True,
+            done = subprocess.run(command + [resolve_brief(case["brief"], project)], cwd=project, capture_output=True, text=True,
                                   stdin=subprocess.DEVNULL, timeout=3600)
         except (OSError, subprocess.TimeoutExpired):
             return None

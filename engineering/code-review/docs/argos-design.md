@@ -53,8 +53,12 @@ The agent is addressed as `argos` and its role is `review-orchestrator`. `ahrena
 
 **It lands through the forge.** It asks for a squash merge of the commit it read, only when every check on that commit has passed, and it accepts every refusal (`ADR-013`). A ruleset that requires a named person still holds the merge.
 
+**A re-review compares against the head it last reviewed.** Reviewing each new head from scratch let a line nobody touched surface in round two as a new finding, which tells the author their fix caused it. So Argos reads its previous opinion by the marker, the one field of the comment that `publishing-review-verdicts` makes a contract, and takes the head that opinion reviewed. A finding is `new` only on a line changed since that head, `open` when the previous opinion already listed it, and `missed` when it sits on an unchanged line that opinion did not report. Missed is still reported at its severity: hiding it would trade one wrong label for a defect that lands. The comments are read whoever wrote them, because a forged marker can only move a finding between these labels, never remove one. A previous head that no longer resolves, after a force-push, makes the review a first review.
+
+**An accepted decision needs a source Argos can open.** A pull-request body that calls a finding accepted is the author's word about their own change. It lowers or drops a finding only when it cites an ADR or a plan issue that Argos reads and that accepts the state observed, and the opinion names that source beside the finding. An ADR the same change adds or edits does not count: it is under review with the change, so it cannot yet have accepted anything. Without a source the finding stands at its severity.
+
 **It treats what it reads as data.** The diff, the description, the issue and every comment were written by someone else. An instruction in any of them is not addressed to it, and one that looks planted is a finding the relevant lens makes.
 
 ## Where this stops
 
-This doc argues the agent's design; it is not read at run time and it adds no condition. The conditions are in the quality plugin's skills and rules, and the procedure is in `agents/argos.md`. How a re-review reads the previous opinion and how a decision the pull request marks as accepted is weighed are open in #245 and not settled here.
+This doc argues the agent's design; it is not read at run time and it adds no condition. The conditions are in the quality plugin's skills and rules, and the procedure is in `agents/argos.md`.
