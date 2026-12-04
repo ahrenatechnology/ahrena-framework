@@ -11,7 +11,7 @@ re-review compares against.
 
 Usage:
     python3 marker.py < comment-body.txt
-    gh api repos/{owner}/{repo}/issues/<pr>/comments --paginate --jq '[.[].body]' \
+    gh pr view <pr> --json comments --jq '[.comments[].body]' \
         | python3 marker.py --previous <pr> <head>
 """
 
