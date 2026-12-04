@@ -1,0 +1,107 @@
+name: prompt-tests
+
+# The prompt tests call a model, so they run apart from `validate`: only on a
+# pull request that adds or changes a set, and by hand for a named set (#382).
+# Each changed `cases.json` goes to the runner its shape calls for; the job
+# fails when the runner exits non-zero, which is a failed or an undecided case.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "foundation/prompt-tests/**/cases.json"
+  workflow_dispatch:
+    inputs:
+      cases:
+        description: "path of the cases.json to run, e.g. foundation/prompt-tests/argos-review/cases.json"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prompt-tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      # The org secret, granted to this repository. A fork's pull request does
+      # not receive it, and the step below says so instead of passing.
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Pick the sets to run
+        id: sets
+        env:
+          INPUT_CASES: ${{ inputs.cases }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ -n "$INPUT_CASES" ]; then
+            sets="$INPUT_CASES"
+          else
+            sets=$(git diff --name-only --diff-filter=AM "$BASE" "$HEAD" -- 'foundation/prompt-tests/**/cases.json' | tr '\n' ' ')
+          fi
+          echo "sets=$sets" >> "$GITHUB_OUTPUT"
+          echo "sets: ${sets:-none}"
+
+      - name: Skip without the credential
+        if: env.CLAUDE_CODE_OAUTH_TOKEN == ''
+        run: |
+          echo "::warning::CLAUDE_CODE_OAUTH_TOKEN is not available to this run (a fork?). The prompt tests did not run."
+          echo "Prompt tests **skipped**: no credential for this run." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Install the Claude Code CLI
+        if: env.CLAUDE_CODE_OAUTH_TOKEN != '' && steps.sets.outputs.sets != ''
+        run: npm install -g @anthropic-ai/claude-code && claude --version
+
+      - name: Run the sets
+        if: env.CLAUDE_CODE_OAUTH_TOKEN != '' && steps.sets.outputs.sets != ''
+        env:
+          SETS: ${{ steps.sets.outputs.sets }}
+        run: |
+          mkdir -p reports
+          status=0
+          for set in $SETS; do
+            runner=$(python3 - "$set" <<'PY'
+          import json, sys
+          spec = json.load(open(sys.argv[1]))
+          cases = spec.get("cases", [])
+          first = cases[0] if cases else {}
+          if any("agent" in c for c in cases) or "agent" in spec:
+              print("run-agent.py")
+          elif "skill" in spec or "skill" in first:
+              print("run-skill.py")
+          elif "directive" in spec or "directive" in first:
+              print("run-directive.py")
+          else:
+              print("run.py")
+          PY
+            )
+            name=$(basename "$(dirname "$set")")
+            echo "::group::$set with $runner"
+            python3 "foundation/prompt-tests/$runner" "$set" --out "reports/$name.md" || status=1
+            echo "::endgroup::"
+            { echo "### $set ($runner)"; echo; cat "reports/$name.md" 2>/dev/null || echo "no report"; echo; } >> "$GITHUB_STEP_SUMMARY"
+          done
+          exit $status
+
+      - name: Upload the reports
+        if: always() && env.CLAUDE_CODE_OAUTH_TOKEN != '' && steps.sets.outputs.sets != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: prompt-test-reports
+          path: reports/

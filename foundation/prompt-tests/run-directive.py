@@ -36,7 +36,7 @@ the first model call, and decides the verdict, as
 The run is allowed 8 turns, enough to read before entering.
 
 Exit 0 when the set passes its threshold, 1 when it does not, 2 when a run could
-not be decided or fewer samples or fewer cases ran than the file declares. The model calls need a credential and are not run in CI;
+not be decided or fewer samples or fewer cases ran than the file declares. The model calls need a credential; CI runs them on the pull request that changes a set (#382);
 `test-run-directive.py` pins the deciding logic and `test-agency-directive.py`
 the directive text, and CI runs both.
 

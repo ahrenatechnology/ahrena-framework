@@ -33,7 +33,8 @@ when it does not. Phrases may attach a sample text or code from the file.
 
 A case runs `--samples` times and passes when most samples pass. Exit 0 when
 every case passes, 1 when one fails, 2 when a run could not be decided. The
-model calls need a credential and are not run in CI; `test-run-skill.py` pins
+model calls need a credential; CI runs them on the pull request that changes a
+set (`prompt-tests.yml`, #382). `test-run-skill.py` pins
 the deciding logic against golden outputs and mutants of them, and
 `test-rewriting-ai-prose.py` pins the data, and CI runs both.
 
