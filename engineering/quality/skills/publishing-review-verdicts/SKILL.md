@@ -38,7 +38,7 @@ The pull request number, the head commit the review looked at, and the verdict. 
 
 The prose below the marker (the title, the verdict line, the tables) is free for a person and is not part of the contract: a tool reads the marker and nothing else. A marker that does not match, or that has no `verdict=`, is not a verdict; a reader reports it as `unknown`, never as approve. Adding or renaming a field changes the contract, so it is a change to this skill and to `references/marker.py`, and readers learn of it there.
 
-`references/marker.py` is the reference reader: `parse(body)` returns the verdict or `None`, and `python3 references/test-marker.py` is the executable form of the contract, with the accepted and rejected markers a reader can copy as test cases. Authorship is not in the marker: it proves what the review says, not who wrote it.
+`references/marker.py` is the reference reader: `parse(body)` returns the verdict or `None`, `previous(bodies, pr, head)` returns the latest opinion on another head, the one a re-review compares against, and `python3 references/test-marker.py` is the executable form of the contract, with the accepted and rejected markers a reader can copy as test cases. Authorship is not in the marker: it proves what the review says, not who wrote it.
 
 Take the head from step 1 of the review, not from the branch tip now. Keep the full commit sha as well: the marker may abbreviate it, and step 5 needs the whole of it. If a commit landed while the review was running, the marker must name the commit that was actually read, or the comment claims to be about a state nobody looked at.
 

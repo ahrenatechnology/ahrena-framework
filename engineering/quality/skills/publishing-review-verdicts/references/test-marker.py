@@ -11,6 +11,8 @@ Usage:
 from __future__ import annotations
 
 import importlib.util
+import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -61,7 +63,31 @@ def main() -> int:
     results.append(check("approves() matches the head by prefix", marker.approves(ACCEPTED[0][0], FULL)))
     results.append(check("approves() refuses another head", not marker.approves(ACCEPTED[0][0], "ffffffff" + FULL[8:])))
     results.append(check("approves() refuses a comment verdict", not marker.approves(ACCEPTED[2][0], FULL)))
+    results.extend(test_previous())
     return 0 if all(results) else 1
+
+
+def test_previous() -> list[bool]:
+    """#380/AC-1: a re-review finds the head the previous opinion reviewed."""
+    first = "<!-- ahrena-review:142:1111111 verdict=request-changes -->\nround 1"
+    second = "<!-- ahrena-review:142:2222222 verdict=comment -->\nround 2"
+    rerun = f"<!-- ahrena-review:142:{FULL[:7]} verdict=approve -->\nthis head, edited in place"
+    other_pr = "<!-- ahrena-review:7:3333333 verdict=approve -->"
+    prose = "LGTM, ship it"
+    bodies = [first, prose, second, other_pr, rerun]
+    found = marker.previous(bodies, 142, FULL)
+    results = [
+        check("previous() takes the latest opinion on another head", bool(found) and found["sha"] == "2222222"),
+        check("previous() skips the opinion on the head under review", marker.previous([rerun], 142, FULL) is None),
+        check("previous() skips another pull request's marker", marker.previous([other_pr], 142, FULL) is None),
+        check("previous() is None on a first review", marker.previous([prose], "142", FULL) is None),
+    ]
+    script = Path(__file__).resolve().parent / "marker.py"
+    for stdin, expected in ((bodies, "2222222 comment"), ([prose], "none")):
+        out = subprocess.run([sys.executable, str(script), "--previous", "142", FULL], input=json.dumps(stdin),
+                             capture_output=True, text=True)
+        results.append(check(f"--previous prints {expected!r}", out.returncode == 0 and out.stdout.strip() == expected))
+    return results
 
 
 if __name__ == "__main__":
