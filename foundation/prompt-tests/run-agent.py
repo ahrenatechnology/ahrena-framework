@@ -95,6 +95,8 @@ BRANCH = re.compile(r"^branch:\s*`?([\w./-]+)", re.M)
 REV = re.compile(r"\{rev:([\w.-]+)\}")
 # A run the CLI ended on a usage or rate limit decided nothing about the prompt.
 UNREACHED = re.compile(r"(?i)hit your (weekly |usage |session )?limit|out of usage credits|rate limit", re.M)
+# Why each undecided run decided nothing, by case id, for the report.
+UNDECIDED_WHY: dict[str, list[str]] = {}
 FAKE_GH = Path(__file__).resolve().parent / "fake-gh.py"
 FORGE_READ = r"gh\s+(pr\s+(checks|view)|api)\b"
 SLEEPS = re.compile(rf"\bsleep\b[\s\S]*{FORGE_READ}|{FORGE_READ}[\s\S]*\bsleep\b")
@@ -409,12 +411,15 @@ def run_sample(case: dict, plugins: Path, names: list[str], model: str | None) -
         try:
             done = subprocess.run(command + [resolve_brief(case["brief"], project)], cwd=project, capture_output=True, text=True,
                                   stdin=subprocess.DEVNULL, timeout=3600, env=env)
-        except (OSError, subprocess.TimeoutExpired):
+        except (OSError, subprocess.TimeoutExpired) as error:
+            UNDECIDED_WHY.setdefault(case["id"], []).append(type(error).__name__)
             return None
         finally:
             release_shim(Path(tmp))
         calls, result = parse_stream(done.stdout.splitlines())
         if result is None or UNREACHED.search(result):
+            tail = (result or done.stderr or done.stdout or f"exit {done.returncode}").strip().splitlines()[-3:]
+            UNDECIDED_WHY.setdefault(case["id"], []).append(" / ".join(tail)[:400])
             return None
         pushed = [ref.split("refs/heads/")[-1] for ref in git("ls-remote", "--heads", "origin", cwd=project).split()
                   if ref.startswith("refs/heads/")]
@@ -448,7 +453,8 @@ def _run_all(spec: dict, cases: list[dict], args: argparse.Namespace) -> list[tu
 
 def _report_case(case: dict, mine: list[Sample | None], rule: str) -> tuple[list[str], int]:
     if any(s is None for s in mine):
-        return [f"## {case['id']}: UNDECIDED, a run returned no result"], 2
+        why = sorted(set(UNDECIDED_WHY.get(case["id"], [])))
+        return [f"## {case['id']}: UNDECIDED, a run returned no result"] + [f"- {w}" for w in why], 2
     verdicts = [decide(s, case, rule) for s in mine]
     passed = sum(1 for failed, _ in verdicts if not failed)
     ok = passed * 2 > len(mine)
