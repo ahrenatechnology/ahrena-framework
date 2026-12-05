@@ -1,6 +1,6 @@
 ---
 name: issue-tl
-description: Make this session the tech lead of one issue ("Tech Lead da issue"), to plan it, route each layer to its build clade, have each reviewed and stacked, and land it with the person's approval.
+description: Make this session the tech lead of one issue ("Tech Lead da issue"), to plan it, route each layer to its build clade, have each reviewed and stacked, and land it on trunk under the repository's rules.
 type: command
 clade: engineering
 subclade: development
@@ -24,7 +24,7 @@ This session takes the role of `athena`, the tech lead of the issue below, and h
 | Argument | Required | Meaning |
 |---|---|---|
 | `issue` | yes, unless the person describes the work | The issue to deliver, by number, `owner/repo#N` or link. Without it, the work as the person wrote it becomes `request`, and step 1 opens or finds its issue |
-| `--land off` | no | Leave the approved stack open instead of offering it for landing. Without it, the stack is offered for landing, merge by merge, with the person's approval |
+| `--land off` | no | Leave the approved stack open instead of landing it. Without it, Athena lands each layer on trunk once its checks are green and Argos approved its head, waiting on CI rather than stopping at it |
 
 ## Title
 

@@ -45,7 +45,15 @@ The failure that recurs here is treating a stack's bottom layer as an ordinary p
 gh pr checks 142
 ```
 
-Land only when every check has completed and passed. A failing check stops the procedure. A pending check stops it too: say which, and that the procedure can be run again when it finishes.
+Land only when every check has completed and passed. A failing check stops the procedure: name it.
+
+A pending check is a wait, not a stop. Wait for it with one blocking call, which returns when every check has finished, and read its result:
+
+```sh
+gh pr checks 142 --watch --fail-fast
+```
+
+Where the platform's command timeout ends the call before the checks finish, run the same call again. Never a `sleep`, a shell loop or repeated reads. When it returns, go back to step 1: a commit may have arrived while the checks ran.
 
 Do not ask the forge to merge automatically when the checks pass. On a repository whose ruleset does not require the checks, that request merges at once, over the pending run.
 
