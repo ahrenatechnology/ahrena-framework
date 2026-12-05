@@ -4,7 +4,7 @@ type: doc
 clade: engineering
 subclade: development
 title: How Athena decides
-summary: The arguments behind the tech-lead's procedure - why it reads the component map first, opens the issue before the plan, routes deterministic-first, treats an unreachable Clef as not confident, runs a bounded loop inside each layer, delegates rather than builds, keeps nesting bounded, asks the person in the session instead of being relaunched, and never waits on CI.
+summary: The arguments behind the tech-lead's procedure - why it reads the component map first, opens the issue before the plan, routes deterministic-first, treats an unreachable Clef as not confident, runs a bounded loop inside each layer, delegates rather than builds, keeps nesting bounded, asks the person in the session instead of being relaunched, and waits on CI with one blocking call until the work is on trunk.
 references:
   - docs/clef-decision-gate.md
   - docs/platform-bindings.md
@@ -44,9 +44,11 @@ Claude Code bounds how deep subagents may spawn subagents with the environment v
 
 Each routed layer goes to the build agent that owns it, and that agent owns the order of its own layers and their discipline. The agent deciding what to build is kept apart from the one writing it, so a reviewer of the plan is not also defending the code.
 
-## It asks in the session, and never waits on CI
+## It asks in the session, and lands on trunk
 
-An exhausted loop and an undecided route end at a person, and the person's decision is final. A pending check is a state to tell, not a wait: a session or subagent that polls CI spends its context waiting on something it cannot speed up, so she names it and ends the turn. Landing a stack is a person's call or, in a round, the Tech Lead's under `round-roles.md` of `ahrena-engineering-delivery` condition 3, so Athena lands only with `land` on and the person's approval of each merge.
+An exhausted loop and an undecided route end at a person, and the person's decision is final. Landing is not one of those decisions. The issue is done when its commits are on trunk, and a run that stops with the stack open hands the last, most mechanical step back to a person who was never needed for it: in practice every delivery stopped at CI and waited for someone to come back (#386). So with `land` on Athena lands, and the repository's rules are the gate: its required checks, its ruleset, and Argos's approve on the head. A merge the forge refuses is the one landing outcome that goes to a person, named as the forge printed it.
+
+A pending check is a wait, done with one blocking call, `gh pr checks --watch`. The earlier rule (#246) ended the turn on a pending check because agents were polling with `sleep` loops and spending context on each read; the blocking call spends one tool call per wait and no context while it waits, so the cost #246 measured is gone without giving up the landing. The forge's auto-merge is not used for the wait: on a repository whose ruleset does not require the checks it merges at once, over the pending run. In a round, landing is the Tech Lead's under `round-roles.md` of `ahrena-engineering-delivery` condition 3, and the round starts Athena with `land` off.
 
 ## Where this stops
 
