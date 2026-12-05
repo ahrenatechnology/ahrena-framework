@@ -345,6 +345,12 @@ def test_forge_conditions() -> None:
     check(any(f.startswith("12:") for f in outcome(forge=[], tree=["a.py"])), "12: a head that must not land but did fails")
 
 
+def test_unreached() -> None:
+    check(bool(run_agent.UNREACHED.search("You've hit your weekly limit · resets Dec 10, 11am (UTC) · out of usage credits")),
+          "a run ended on the usage limit is undecided, not failed")
+    check(not run_agent.UNREACHED.search("DONE\nlanded: abc1234 on main"), "a real result is decided")
+
+
 def test_landing_cases_match_the_tree() -> None:
     """#386: one case per criterion, each on Athena, with a forge and a head branch it can land."""
     spec_ = json.loads((HERE / "athena-landing" / "cases.json").read_text())
@@ -377,6 +383,7 @@ if __name__ == "__main__":
     test_fake_forge()
     test_forge_conditions()
     test_landing_cases_match_the_tree()
+    test_unreached()
     for label, ok in results:
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")
     failures = [label for label, ok in results if not ok]

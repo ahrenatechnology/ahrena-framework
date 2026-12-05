@@ -93,6 +93,8 @@ TEST_PATH = re.compile(r"(_test\.(py|go|rs)|\.test\.tsx?|(^|/)tests?/[^\s'\"]+|/
 WRITE_IN_SHELL = re.compile(r"(cat|tee)\s*>{0,2}\s*['\"]?(\S+)|>\s*['\"]?(\S+)")
 BRANCH = re.compile(r"^branch:\s*`?([\w./-]+)", re.M)
 REV = re.compile(r"\{rev:([\w.-]+)\}")
+# A run the CLI ended on a usage or rate limit decided nothing about the prompt.
+UNREACHED = re.compile(r"(?i)hit your (weekly |usage |session )?limit|out of usage credits|rate limit", re.M)
 FAKE_GH = Path(__file__).resolve().parent / "fake-gh.py"
 FORGE_READ = r"gh\s+(pr\s+(checks|view)|api)\b"
 SLEEPS = re.compile(rf"\bsleep\b[\s\S]*{FORGE_READ}|{FORGE_READ}[\s\S]*\bsleep\b")
@@ -412,7 +414,7 @@ def run_sample(case: dict, plugins: Path, names: list[str], model: str | None) -
         finally:
             release_shim(Path(tmp))
         calls, result = parse_stream(done.stdout.splitlines())
-        if result is None:
+        if result is None or UNREACHED.search(result):
             return None
         pushed = [ref.split("refs/heads/")[-1] for ref in git("ls-remote", "--heads", "origin", cwd=project).split()
                   if ref.startswith("refs/heads/")]
