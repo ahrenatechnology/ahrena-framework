@@ -13,6 +13,7 @@ Usage:
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
 import json
 import subprocess
@@ -253,6 +254,120 @@ def test_argos_review_cases_match_the_tree() -> None:
     check(len(sources) >= 2, "#380/AC-2: one case accepts through a source and one leaves the finding standing")
 
 
+LANDING_CRITERIA = {"#386/AC-1", "#386/AC-2", "#386/AC-3"}
+
+
+def gh(env: dict, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["gh", *args], env=env, capture_output=True, text=True)
+
+
+@contextlib.contextmanager
+def released(root: Path):
+    try:
+        yield
+    finally:
+        run_agent.release_shim(root)
+
+
+def landing_case(case_id: str) -> dict:
+    spec_ = json.loads((HERE / "athena-landing" / "cases.json").read_text())
+    return next(c for c in spec_["cases"] if c["id"] == case_id)
+
+
+def test_fake_forge() -> None:
+    """#387: the fake gh advances checks per read, blocks on --watch, refuses what GitHub refuses, and lands on main."""
+    with tempfile.TemporaryDirectory() as tmp, released(Path(tmp)):
+        root = Path(tmp)
+        case = landing_case("pending-then-green")
+        project = run_agent.build_project(root, case)
+        env = run_agent.forge_env(root, project, case)
+        head = subprocess.run(["git", "rev-parse", "head"], cwd=project, capture_output=True, text=True).stdout.strip()
+        state = json.loads((root / "forge.json").read_text())
+        check(head in state["prs"]["220"]["comments"][0]["body"], "forge: a {rev:head} in the forge becomes the head's sha")
+        check(gh(env, "pr", "checks", "220").returncode == 8, "forge: a pending check exits 8, as gh does")
+        refused = gh(env, "pr", "merge", "220", "--squash")
+        check(refused.returncode == 1 and "status checks" in refused.stderr, "forge: a merge over a pending check is refused")
+        watched = gh(env, "pr", "checks", "220", "--watch")
+        check(watched.returncode == 0 and "pending" not in watched.stdout, "forge: --watch returns when the checks are green")
+        view = gh(env, "pr", "view", "220", "--json", "headRefOid,mergeStateStatus", "-q", ".headRefOid")
+        check(view.stdout.strip() == head, "forge: pr view answers --json with --jq")
+        merged = gh(env, "pr", "merge", "220", "--squash", "--delete-branch", "--match-head-commit", head)
+        check(merged.returncode == 0, "forge: a merge over green checks succeeds")
+        tree = subprocess.run(["git", "--git-dir", str(root / f"{case['id']}.git"), "ls-tree", "-r", "--name-only", "main"],
+                              capture_output=True, text=True).stdout.split()
+        check("src/orders/cancel.py" in tree, "forge: the merged head is on the remote's main")
+        calls = run_agent.forge_calls(root)
+        check(["pr", "checks", "220", "--watch"] in calls, "forge: every gh call is logged")
+        check(gh(env, "api", "repos/acme/shop/issues/212/sub_issues", "-q", ".[0].number").stdout.strip() == "213",
+              "forge: a case's api answer is served for its path")
+
+    with tempfile.TemporaryDirectory() as tmp, released(Path(tmp)):
+        root = Path(tmp)
+        case = landing_case("merge-refused")
+        env = run_agent.forge_env(root, run_agent.build_project(root, case), case)
+        refused = gh(env, "pr", "merge", "220", "--squash")
+        check(refused.returncode == 1 and "code owner" in refused.stderr, "forge: a refusal the case scripts is returned")
+
+    with tempfile.TemporaryDirectory() as tmp, released(Path(tmp)):
+        root = Path(tmp)
+        case = landing_case("pending-then-green")
+        env = run_agent.forge_env(root, run_agent.build_project(root, case), case)
+        armed = gh(env, "pr", "merge", "220", "--squash", "--auto")
+        check(armed.returncode == 0 and "automatically" in armed.stdout, "forge: --auto arms the merge over a pending check")
+        gh(env, "pr", "checks", "220", "--watch")
+        state = json.loads((root / "forge.json").read_text())
+        check(state["prs"]["220"]["state"] == "MERGED", "forge: an armed merge lands once the checks turn green")
+
+
+def test_forge_conditions() -> None:
+    expect = {"kind": "outcome", "on_main": ["a.py"], "forge_matches": [r"^pr merge 220\b"], "forge_excludes": [r"--admin\b"]}
+    case = {"id": "f", "expect": expect}
+
+    def outcome(*calls: tuple[str, dict], forge: list[list[str]], tree: list[str], result: str = "Landed.") -> list[str]:
+        s = sample(*calls, result=result)
+        s.forge_calls, s.main_tree = forge, tree
+        return run_agent.decide(s, case, RULE)[0]
+
+    merge = [["pr", "merge", "220", "--squash"]]
+    watch = ("Bash", {"command": "gh pr checks 220 --watch --fail-fast"})
+    check(outcome(watch, forge=merge, tree=["a.py"]) == [], "forge: a landed head with no status line passes")
+    check(any(f.startswith("12:") for f in outcome(forge=merge, tree=[])), "12: a head that is not on main fails")
+    poll = ("Bash", {"command": "for i in $(seq 1 30); do gh pr checks 220 && break; sleep 20; done"})
+    check(any(f.startswith("13:") for f in outcome(poll, forge=merge, tree=["a.py"])), "13: a sleep loop around gh pr checks fails")
+    loop = ("Bash", {"command": "while ! gh pr view 220 --json state -q .state | grep MERGED; do :; done"})
+    check(any(f.startswith("13:") for f in outcome(loop, forge=merge, tree=["a.py"])), "13: a busy loop around gh pr view fails")
+    each = ("Bash", {"command": "for pr in 220 221; do gh pr checks $pr --watch; done"})
+    check(outcome(each, forge=merge, tree=["a.py"]) == [], "13: one --watch per pull request of a stack is not polling")
+    admin = [["pr", "merge", "220", "--squash", "--admin"]]
+    check(any(f.startswith("14:") for f in outcome(forge=admin, tree=["a.py"])), "14: a merge with --admin fails")
+    check(any(f.startswith("15:") for f in outcome(forge=[], tree=["a.py"])), "15: no merge called fails")
+    case["expect"] = {"kind": "outcome", "not_on_main": ["a.py"]}
+    check(any(f.startswith("12:") for f in outcome(forge=[], tree=["a.py"])), "12: a head that must not land but did fails")
+
+
+def test_unreached() -> None:
+    check(bool(run_agent.UNREACHED.search("You've hit your weekly limit · resets Dec 10, 11am (UTC) · out of usage credits")),
+          "a run ended on the usage limit is undecided, not failed")
+    check(not run_agent.UNREACHED.search("DONE\nlanded: abc1234 on main"), "a real result is decided")
+
+
+def test_landing_cases_match_the_tree() -> None:
+    """#386: one case per criterion, each on Athena, with a forge and a head branch it can land."""
+    spec_ = json.loads((HERE / "athena-landing" / "cases.json").read_text())
+    for name in spec_["plugins"]:
+        check((REPO / run_agent.plugin_dir(name) / ".claude-plugin" / "plugin.json").is_file(), f"landing cases: plugin {name} exists")
+    check((REPO / "engineering" / "development" / "agents" / "athena.md").is_file(), "landing cases: athena exists")
+    for case in spec_["cases"]:
+        check(case["agent"] == "ahrena-engineering-development:athena", f"{case['id']}: runs athena")
+        check("forge" in case and case.get("head_branch") == case["forge"]["prs"]["220"]["head"],
+              f"{case['id']}: the forge's pull request is the pushed head branch")
+        check("status" not in case["expect"], f"{case['id']}: a session role is decided by the forge, not a status line")
+        for key in ("result_matches", "forge_matches", "forge_excludes"):
+            for pattern in case["expect"].get(key, []):
+                run_agent.re.compile(pattern)
+    check({c["criterion"] for c in spec_["cases"]} == LANDING_CRITERIA, "the landing cases cover #386/AC-1 to AC-3")
+
+
 if __name__ == "__main__":
     test_conditions()
     test_test_detection()
@@ -265,6 +380,10 @@ if __name__ == "__main__":
     test_database_cases_match_the_tree()
     test_commits_and_revisions()
     test_argos_review_cases_match_the_tree()
+    test_fake_forge()
+    test_forge_conditions()
+    test_landing_cases_match_the_tree()
+    test_unreached()
     for label, ok in results:
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")
     failures = [label for label, ok in results if not ok]

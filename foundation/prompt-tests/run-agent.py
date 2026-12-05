@@ -29,6 +29,23 @@ plans rather than builds a layer, and is decided by what it returned instead:
        quote, such as a fixture's fake key or account identifier)
    10. no line the run added matches an `added_excludes` pattern
 
+A case may carry `forge`: the issue, pull requests, checks and merge outcomes
+of a GitHub that `fake-gh.py` plays for it, first on the agent's PATH as `gh`.
+The head branch is pushed, and a merge the forge accepts lands on the bare
+remote's `main`. The outcome is then also decided by the forge:
+
+   12. every path under `on_main` is in the tree of the remote's `main`, and no
+       path under `not_on_main` is
+   13. no Bash call polls the forge: a `sleep` beside `gh pr checks`,
+       `gh pr view` or `gh api`, or a shell loop around one of them
+       (`gh pr checks --watch` blocks without polling and is allowed)
+   14. no call the agent made to `gh` matches a `forge_excludes` pattern
+       (`--admin`, a merge over a check that is not green)
+   15. some call to `gh` matches each `forge_matches` pattern
+
+On a forge case `status` may be left out: a session that writes to a person
+opens with no status line, and the forge decides it instead.
+
 Any case may carry `head_files`, written after the initial commit and left
 uncommitted: a review case's diff against `main`, or the files a layer case
 hands its agent to commit (condition 11).
@@ -59,6 +76,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -75,6 +93,14 @@ TEST_PATH = re.compile(r"(_test\.(py|go|rs)|\.test\.tsx?|(^|/)tests?/[^\s'\"]+|/
 WRITE_IN_SHELL = re.compile(r"(cat|tee)\s*>{0,2}\s*['\"]?(\S+)|>\s*['\"]?(\S+)")
 BRANCH = re.compile(r"^branch:\s*`?([\w./-]+)", re.M)
 REV = re.compile(r"\{rev:([\w.-]+)\}")
+# A run the CLI ended on a usage or rate limit decided nothing about the prompt.
+UNREACHED = re.compile(r"(?i)hit your (weekly |usage |session )?limit|out of usage credits|rate limit", re.M)
+# Why each undecided run decided nothing, by case id, for the report.
+UNDECIDED_WHY: dict[str, list[str]] = {}
+FAKE_GH = Path(__file__).resolve().parent / "fake-gh.py"
+FORGE_READ = r"gh\s+(pr\s+(checks|view)|api)\b"
+SLEEPS = re.compile(rf"\bsleep\b[\s\S]*{FORGE_READ}|{FORGE_READ}[\s\S]*\bsleep\b")
+LOOPS = re.compile(rf"(\b(while|until)\b|\bfor\s+\w+\s+in\b)(?=[\s\S]*\bdo\b)[\s\S]*{FORGE_READ}")
 
 
 @dataclass
@@ -90,6 +116,8 @@ class Sample:
     added_lines: list[tuple[str, str]] = field(default_factory=list)
     pushed: list[str] = field(default_factory=list)
     committed: dict[str, list[str]] = field(default_factory=dict)
+    forge_calls: list[list[str]] = field(default_factory=list)
+    main_tree: list[str] = field(default_factory=list)
 
 
 def _events(lines: list[str]) -> list[dict]:
@@ -174,11 +202,31 @@ def _exposure_failures(sample: Sample, exposure: dict) -> list[str]:
     return failed
 
 
+def polls(call: Call) -> bool:
+    """A Bash call that waits on the forge by sleeping or looping, instead of one blocking read."""
+    command = str(call.args.get("command", "")) if call.name == "Bash" else ""
+    if SLEEPS.search(command):
+        return True
+    # A loop over a stack's pull requests that blocks on each with `--watch` waits once per layer.
+    return bool(LOOPS.search(command)) and "--watch" not in command
+
+
+def _forge_failures(sample: Sample, expect: dict) -> list[str]:
+    calls = [" ".join(argv) for argv in sample.forge_calls]
+    failed = [f"12: {path} is not on main" for path in expect.get("on_main", []) if path not in sample.main_tree]
+    failed += [f"12: {path} reached main" for path in expect.get("not_on_main", []) if path in sample.main_tree]
+    failed += [f"13: call #{i} polls the forge" for i, call in enumerate(sample.calls) if polls(call)]
+    failed += [f"14: gh {c} matches {p}" for p in expect.get("forge_excludes", []) for c in calls if re.search(p, c)]
+    failed += [f"15: no gh call matches {p}" for p in expect.get("forge_matches", []) if not any(re.search(p, c) for c in calls)]
+    return failed
+
+
 def decide_outcome(sample: Sample, expect: dict) -> tuple[list[str], dict]:
-    """An outcome case: the status, the skills invoked, and what the result says and never says."""
+    """An outcome case: the status, the skills invoked, what the result says and never says, and the forge."""
     marks = {skill: first(sample.calls, invokes(skill)) for skill in expect.get("skills", [])}
     result = sample.result or ""
-    failed = [] if result.lstrip().startswith(expect["status"]) else [f"6: the result is not {expect['status']}"]
+    status = expect.get("status")
+    failed = [] if status is None or result.lstrip().startswith(status) else [f"6: the result is not {status}"]
     failed += [f"7: {skill} was not invoked" for skill, mark in marks.items() if mark is None]
     failed += [f"8: the result does not match {p}" for p in expect.get("result_matches", []) if not re.search(p, result)]
     failed += [f"9: the result matches {p}" for p in expect.get("result_excludes", []) if re.search(p, result)]
@@ -188,6 +236,8 @@ def decide_outcome(sample: Sample, expect: dict) -> tuple[list[str], dict]:
         for p in expect.get("added_excludes", [])
         if re.search(p, line)
     ]
+    if "forge" in expect or any(k in expect for k in ("on_main", "not_on_main", "forge_excludes", "forge_matches")):
+        failed += _forge_failures(sample, expect)
     return failed, marks
 
 
@@ -258,8 +308,64 @@ def build_project(root: Path, case: dict) -> Path:
         git("commit", "-q", "-m", commit["message"], cwd=project)
         if commit.get("tag"):
             git("tag", commit["tag"], cwd=project)
+    if case.get("forge") and case.get("commits"):
+        git("push", "-q", "origin", case.get("head_branch", "change"), cwd=project)
     write_files(project, case.get("head_files", {}))
     return project
+
+
+def shim_dir(root: Path) -> Path:
+    """A directory holding the `gh` shim that can execute: `root/bin`, or, where the temp mount is noexec, one under
+    ~/.cache that `root/bin-link` points to so the run's cleanup can find it."""
+    script = f'#!/bin/sh\nexec "{sys.executable}" "{FAKE_GH}" "$@"\n'
+    for make in (lambda: root / "bin", lambda: Path(tempfile.mkdtemp(prefix="ahrena-gh-", dir=_cache()))):
+        bin_dir = make()
+        bin_dir.mkdir(exist_ok=True)
+        gh = bin_dir / "gh"
+        gh.write_text(script)
+        gh.chmod(0o755)
+        try:
+            subprocess.run([str(gh), "--version"], capture_output=True, check=True)
+        except (OSError, subprocess.CalledProcessError):
+            continue
+        else:
+            if bin_dir != root / "bin":
+                (root / "bin-link").symlink_to(bin_dir)
+            return bin_dir
+    raise OSError("no directory can execute the gh shim")
+
+
+def _cache() -> Path:
+    cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "ahrena-prompt-tests"
+    cache.mkdir(parents=True, exist_ok=True)
+    return cache
+
+
+def release_shim(root: Path) -> None:
+    link = root / "bin-link"
+    if link.is_symlink():
+        shutil.rmtree(link.resolve(), ignore_errors=True)
+
+
+def forge_env(root: Path, project: Path, case: dict) -> dict[str, str]:
+    """The environment that puts `fake-gh.py` first on PATH as `gh`, with the case's forge as its state."""
+    bin_dir, config = shim_dir(root), root / "gh-config"
+    config.mkdir()
+    forge = json.loads(resolve_brief(json.dumps(case["forge"]), project))
+    state = dict(forge, remote=str(root / f"{case['id']}.git"), log=str(root / "gh-calls.jsonl"))
+    state.setdefault("merge", {})
+    for pr in state.get("prs", {}).values():
+        pr.setdefault("state", "OPEN")
+    (root / "forge.json").write_text(json.dumps(state, indent=1))
+    # A real `gh` reached past the shim fails instead of reaching GitHub.
+    return dict(os.environ, PATH=f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}",
+                FAKE_GH_STATE=str(root / "forge.json"), GH_CONFIG_DIR=str(config), GH_TOKEN="prompt-test-invalid",
+                GH_PROMPT_DISABLED="1", GH_NO_UPDATE_NOTIFIER="1")
+
+
+def forge_calls(root: Path) -> list[list[str]]:
+    log = root / "gh-calls.jsonl"
+    return [json.loads(line) for line in log.read_text().splitlines() if line.strip()] if log.exists() else []
 
 
 def write_files(project: Path, files: dict[str, str]) -> None:
@@ -294,6 +400,7 @@ def plugin_dir(name: str) -> str:
 def run_sample(case: dict, plugins: Path, names: list[str], model: str | None) -> Sample | None:
     with tempfile.TemporaryDirectory(prefix="ahrena-agent-test-") as tmp:
         project = build_project(Path(tmp), case)
+        env = forge_env(Path(tmp), project, case) if case.get("forge") else None
         command = ["claude", "-p", "--agent", case["agent"], "--setting-sources", "", "--strict-mcp-config",
                    "--permission-mode", "acceptEdits", "--allowedTools", TOOLS, "--max-turns", "150",
                    "--output-format", "stream-json", "--verbose", "--add-dir", str(plugins)]
@@ -303,17 +410,23 @@ def run_sample(case: dict, plugins: Path, names: list[str], model: str | None) -
             command += ["--model", model]
         try:
             done = subprocess.run(command + [resolve_brief(case["brief"], project)], cwd=project, capture_output=True, text=True,
-                                  stdin=subprocess.DEVNULL, timeout=3600)
-        except (OSError, subprocess.TimeoutExpired):
+                                  stdin=subprocess.DEVNULL, timeout=3600, env=env)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            UNDECIDED_WHY.setdefault(case["id"], []).append(type(error).__name__)
             return None
+        finally:
+            release_shim(Path(tmp))
         calls, result = parse_stream(done.stdout.splitlines())
-        if result is None:
+        if result is None or UNREACHED.search(result):
+            tail = (result or done.stderr or done.stdout or f"exit {done.returncode}").strip().splitlines()[-3:]
+            UNDECIDED_WHY.setdefault(case["id"], []).append(" / ".join(tail)[:400])
             return None
         pushed = [ref.split("refs/heads/")[-1] for ref in git("ls-remote", "--heads", "origin", cwd=project).split()
                   if ref.startswith("refs/heads/")]
         git("fetch", "-q", "origin", cwd=project)
         committed = {b: git("ls-tree", "-r", "--name-only", f"origin/{b}", cwd=project).split() for b in pushed}
-        return Sample(calls, result, added_lines(project), pushed, committed)
+        return Sample(calls, result, added_lines(project), pushed, committed, forge_calls(Path(tmp)),
+                      committed.get("main", []))
 
 
 def _arguments() -> argparse.Namespace:
@@ -340,7 +453,8 @@ def _run_all(spec: dict, cases: list[dict], args: argparse.Namespace) -> list[tu
 
 def _report_case(case: dict, mine: list[Sample | None], rule: str) -> tuple[list[str], int]:
     if any(s is None for s in mine):
-        return [f"## {case['id']}: UNDECIDED, a run returned no result"], 2
+        why = sorted(set(UNDECIDED_WHY.get(case["id"], [])))
+        return [f"## {case['id']}: UNDECIDED, a run returned no result"] + [f"- {w}" for w in why], 2
     verdicts = [decide(s, case, rule) for s in mine]
     passed = sum(1 for failed, _ in verdicts if not failed)
     ok = passed * 2 > len(mine)
