@@ -12,7 +12,7 @@ references:
 
 # Testing data
 
-Each source→product layer owes a specific red-to-green test arc, and the arc completes across the four layers: the data-contract test is written red at the schema and the capability is not green until the mart's contract test and reconciliation pass. The tools below are this clade's defaults; the project's component map overrides them, and reading it is step one.
+Each source→product layer a build takes owes a specific red-to-green test arc; a build has up to four layers, in a fixed order, and skips the ones its change does not touch, as `building-data-contract-first` states. A skipped layer owes no tests of its own. The arc completes across the layers the build takes: the data-contract test is written red at the schema and the capability is not green until the mart's contract test and reconciliation pass; when the build skips the schema or the marts, the existing contract test and reconciliation stay green at the build's last layer. The tools below are this clade's defaults; the project's component map overrides them, and reading it is step one.
 
 ## 1. Resolve the tools from the component map
 

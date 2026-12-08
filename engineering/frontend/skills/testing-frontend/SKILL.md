@@ -11,7 +11,7 @@ references:
 
 # Testing frontend
 
-Each outside-in layer owes a specific red-to-green test arc, and the arc completes across the four layers: the end-to-end test is written red at the wireframe and does not go green until the contract. The tools below are this clade's defaults; the project's component map overrides them, and reading it is step one.
+Each outside-in layer a build takes owes a specific red-to-green test arc; a build has up to four layers, in a fixed order, and skips the ones its change does not touch, as `building-frontend-outside-in` states. A skipped layer owes no tests of its own. The arc completes across the layers the build takes: the end-to-end test is written red at the wireframe and does not go green until the contract, and when the build skips either, it is written red at the build's first layer and goes green at its last. The tools below are this clade's defaults; the project's component map overrides them, and reading it is step one.
 
 ## 1. Resolve the tools from the component map
 
