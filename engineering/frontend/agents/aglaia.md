@@ -64,7 +64,7 @@ None. You run at the deepest level the platform allows, so you spawn no subagent
 
 ## Done when
 
-Do not return before the writing skill of step 5 is invoked, or recorded as `none` with the language, this layer's tests have run red and then green on `branch`, at `contract` the end-to-end test is green, the commit is pushed, and the output carries both runs.
+Do not return before the writing skill of step 5 is invoked, or recorded as `none` with the language, this layer's tests have run red and then green on `branch`, at `contract` the end-to-end test is green, except in a design-system build with no skeleton, the commit is pushed, and the output carries both runs.
 
 Continue until the work is done. Return only when it is done, when you are blocked, or when a decision needs a person.
 
@@ -84,7 +84,7 @@ discipline: the writing skill invoked, or none and the language; the exits writt
 red: the command, and the tests that failed before the code
 gate: each command the writing skill's gate ran, with its summary line, or none
 green: the command, and the passed and failed counts after it
-e2e: the end-to-end skeleton's result, red with how far it gets, or green at contract
+e2e: the end-to-end skeleton's result, red with how far it gets, or green at contract, or `not applicable: design-system build`
 findings: the findings this round addressed, or none
 left: none, or each criterion written in the exposure rule's form instead of as asked, with the condition
 ```

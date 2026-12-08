@@ -80,7 +80,8 @@ def parse_hex(text: str) -> tuple[float, float, float]:
     digits = text[1:]
     if len(digits) == 3:
         digits = "".join(c * 2 for c in digits)
-    return tuple(int(digits[i : i + 2], 16) / 255 for i in (0, 2, 4))  # type: ignore[return-value]
+    r, g, b = (int(digits[i : i + 2], 16) / 255 for i in (0, 2, 4))
+    return r, g, b
 
 
 def parse(text: str) -> tuple[float, float, float]:
@@ -169,15 +170,12 @@ def oklch_to_srgb(lightness: float, chroma: float, hue: float) -> tuple[tuple[fl
                 high = middle
         linear = oklch_to_linear(lightness, low, hue)
     clamped = tuple(max(0.0, min(1.0, c)) for c in linear)
-    return tuple(to_encoded(c) for c in clamped), reduced  # type: ignore[return-value]
+    r, g, b = (to_encoded(c) for c in clamped)
+    return (r, g, b), reduced
 
 
-def check(spec: dict) -> tuple[list[str], int]:
-    """The markdown table of every declared pair in every theme, and the count of failures."""
-    themes = spec.get("themes", ["light", "dark"])
-    colours = spec.get("colours")
-    if not isinstance(colours, dict) or not colours:
-        raise InputError("the spec has no 'colours' map")
+def declared_pairs(spec: dict, colours: dict) -> list[tuple[str, str, str]]:
+    """Every declared (foreground, background, kind), with each kind and name validated once."""
     pairs = []
     for pair in spec.get("pairs", []):
         pairs.append((pair["fg"], pair["bg"], pair["kind"]))
@@ -189,20 +187,37 @@ def check(spec: dict) -> tuple[list[str], int]:
             pairs += [(first, second, group["kind"]) for first, second in itertools.combinations(members, 2)]
     if not pairs:
         raise InputError("the spec declares no 'pairs' and no 'groups'")
-    rows = ["| theme | foreground | background | kind | ratio | needs | result |", "|---|---|---|---|---|---|---|"]
-    failures = 0
+    for fg, bg, kind in pairs:
+        if kind not in THRESHOLDS:
+            raise InputError(f"kind '{kind}' is not one of {', '.join(THRESHOLDS)}")
+        for name in (fg, bg):
+            if name not in colours:
+                raise InputError(f"'{name}' is used in a pair and not declared in 'colours'")
+    return pairs
+
+
+def missing_values(colours: dict, themes: list[str]) -> set[tuple[str, str]]:
+    """The (colour, theme) combinations that have no value."""
     missing = set()
     for name, values in colours.items():
         for theme in themes:
             if not isinstance(values, dict) or theme not in values:
                 missing.add((name, theme))
+    return missing
+
+
+def check(spec: dict) -> tuple[list[str], int]:
+    """The markdown table of every declared pair in every theme, and the count of failures."""
+    themes = spec.get("themes", ["light", "dark"])
+    colours = spec.get("colours")
+    if not isinstance(colours, dict) or not colours:
+        raise InputError("the spec has no 'colours' map")
+    pairs = declared_pairs(spec, colours)
+    missing = missing_values(colours, themes)
+    rows = ["| theme | foreground | background | kind | ratio | needs | result |", "|---|---|---|---|---|---|---|"]
+    failures = 0
     for theme in themes:
         for fg, bg, kind in pairs:
-            if kind not in THRESHOLDS:
-                raise InputError(f"kind '{kind}' is not one of {', '.join(THRESHOLDS)}")
-            for name in (fg, bg):
-                if name not in colours:
-                    raise InputError(f"'{name}' is used in a pair and not declared in 'colours'")
             if (fg, theme) in missing or (bg, theme) in missing:
                 continue
             value = ratio(parse(colours[fg][theme]), parse(colours[bg][theme]))
