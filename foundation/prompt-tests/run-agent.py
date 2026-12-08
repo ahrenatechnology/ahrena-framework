@@ -28,6 +28,17 @@ plans rather than builds a layer, and is decided by what it returned instead:
     9. the result matches no `result_excludes` pattern (a value it must never
        quote, such as a fixture's fake key or account identifier)
    10. no line the run added matches an `added_excludes` pattern
+   12. every `calls_match` pattern matches at least one tool call, read as its
+       name and its JSON arguments, subagents' calls included (a delegation, a
+       `gh pr create`)
+   13. no tool call matches a `calls_exclude` pattern (a branch made, an agent
+       the work should not reach)
+
+A case with `git: false` is a plain folder, with no repository and no remote,
+and nothing is read from git after the run. A case may carry `tools`, allowed
+on top of the default set (`Agent`, for a tech lead that delegates), and the
+spec or the case may carry `bin`, executables by name written to a folder put
+first on `PATH` (a `gh` stub that answers without a forge); the case's win.
 
 Any case may carry `head_files`, written after the initial commit and left
 uncommitted: a review case's diff against `main`, or the files a layer case
@@ -59,6 +70,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -188,7 +200,22 @@ def decide_outcome(sample: Sample, expect: dict) -> tuple[list[str], dict]:
         for p in expect.get("added_excludes", [])
         if re.search(p, line)
     ]
+    failed += _call_failures(sample.calls, expect)
     return failed, marks
+
+
+def render(call: Call) -> str:
+    """One tool call as a line a pattern can read: its name, then its arguments as JSON."""
+    return f"{call.name} {json.dumps(call.args, sort_keys=True)}"
+
+
+def _call_failures(calls: list[Call], expect: dict) -> list[str]:
+    lines = [render(c) for c in calls]
+    failed = [f"12: no tool call matches {p}" for p in expect.get("calls_match", [])
+              if not any(re.search(p, line) for line in lines)]
+    failed += [f"13: call #{i} matches {p}" for p in expect.get("calls_exclude", [])
+               for i, line in enumerate(lines) if re.search(p, line)]
+    return failed
 
 
 def decide(sample: Sample, case: dict, rule: str) -> tuple[list[str], dict]:
@@ -237,6 +264,8 @@ def build_project(root: Path, case: dict) -> Path:
         target = project / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(body)
+    if case.get("git") is False:
+        return project
     git("init", "-q", "--bare", str(remote), cwd=root)
     for args in (
         ("init", "-q", "-b", "main"),
@@ -291,11 +320,27 @@ def plugin_dir(name: str) -> str:
     return f"engineering/{name}" if (REPO / "engineering" / name).is_dir() else name
 
 
+def stub_env(root: Path, bins: dict[str, str]) -> dict[str, str]:
+    """The environment with each stub written, executable, to a folder first on `PATH`."""
+    env = dict(os.environ)
+    if not bins:
+        return env
+    folder = root / "bin"
+    folder.mkdir()
+    for name, body in bins.items():
+        (folder / name).write_text(body)
+        (folder / name).chmod(0o755)
+    env["PATH"] = f"{folder}{os.pathsep}{env.get('PATH', '')}"
+    return env
+
+
 def run_sample(case: dict, plugins: Path, names: list[str], model: str | None) -> Sample | None:
     with tempfile.TemporaryDirectory(prefix="ahrena-agent-test-") as tmp:
         project = build_project(Path(tmp), case)
+        env = stub_env(Path(tmp), case.get("bin", {}))
+        tools = " ".join([TOOLS, *case.get("tools", [])])
         command = ["claude", "-p", "--agent", case["agent"], "--setting-sources", "", "--strict-mcp-config",
-                   "--permission-mode", "acceptEdits", "--allowedTools", TOOLS, "--max-turns", "150",
+                   "--permission-mode", "acceptEdits", "--allowedTools", tools, "--max-turns", "150",
                    "--output-format", "stream-json", "--verbose", "--add-dir", str(plugins)]
         for name in names:
             command += ["--plugin-dir", str(plugins / plugin_dir(name))]
@@ -303,12 +348,14 @@ def run_sample(case: dict, plugins: Path, names: list[str], model: str | None) -
             command += ["--model", model]
         try:
             done = subprocess.run(command + [resolve_brief(case["brief"], project)], cwd=project, capture_output=True, text=True,
-                                  stdin=subprocess.DEVNULL, timeout=3600)
+                                  stdin=subprocess.DEVNULL, timeout=3600, env=env)
         except (OSError, subprocess.TimeoutExpired):
             return None
         calls, result = parse_stream(done.stdout.splitlines())
         if result is None:
             return None
+        if case.get("git") is False:
+            return Sample(calls, result)
         pushed = [ref.split("refs/heads/")[-1] for ref in git("ls-remote", "--heads", "origin", cwd=project).split()
                   if ref.startswith("refs/heads/")]
         git("fetch", "-q", "origin", cwd=project)
@@ -333,8 +380,10 @@ def _run_all(spec: dict, cases: list[dict], args: argparse.Namespace) -> list[tu
         for name in spec["plugins"]:
             shutil.copytree(REPO / plugin_dir(name), plugins / plugin_dir(name))
         jobs = [c for c in cases for _ in range(args.samples)]
+        defaults = spec.get("bin") or {}
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-            samples = list(pool.map(lambda c: run_sample(c, plugins, spec["plugins"], args.model), jobs))
+            samples = list(pool.map(lambda c: run_sample({**c, "bin": {**defaults, **c.get("bin", {})}}, plugins,
+                                    spec["plugins"], args.model), jobs))
     return list(zip(jobs, samples))
 
 

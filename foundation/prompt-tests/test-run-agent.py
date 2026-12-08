@@ -253,6 +253,60 @@ def test_argos_review_cases_match_the_tree() -> None:
     check(len(sources) >= 2, "#380/AC-2: one case accepts through a source and one leaves the finding standing")
 
 
+PROPORTIONAL_CRITERIA = {"#396/AC-1", "#396/AC-2", "#396/AC-3", "#396/AC-5"}
+
+
+def test_calls_and_stubs() -> None:
+    """Conditions 12 and 13 read every tool call; a `git: false` case is a plain folder; a stub leads `PATH`."""
+    expect = {**OUTCOME["expect"], "skills": [], "result_matches": [],
+              "calls_match": [r'^Agent .*"subagent_type": "x:pythia"'], "calls_exclude": [r"^Bash .*\bgh pr create\b"]}
+    case = {"id": "o", "expect": expect}
+    pythia = ("Agent", {"subagent_type": "x:pythia", "prompt": "write fib"})
+    pr = ("Bash", {"command": "gh pr create --fill"})
+    decide = lambda *calls: run_agent.decide(sample(*calls, result="DONE"), case, RULE)[0]
+    check(decide(pythia) == [], "12/13: the delegation made and no pull request opened passes")
+    check(any(f.startswith("12:") for f in decide()), "12: a call the case requires that never happened fails")
+    check(any(f.startswith("13:") for f in decide(pythia, pr)), "13: a call the case excludes fails")
+    with tempfile.TemporaryDirectory() as tmp:
+        project = run_agent.build_project(Path(tmp), {"id": "plain", "git": False, "files": {"notes.txt": "x\n"}})
+        check((project / "notes.txt").is_file() and not (project / ".git").exists() and not (Path(tmp) / "plain.git").exists(),
+              "a `git: false` case is a folder with no repository and no remote")
+        env = run_agent.stub_env(Path(tmp), {"gh": "#!/bin/sh\necho stub\n"})
+        stub = Path(env["PATH"].split(run_agent.os.pathsep)[0]) / "gh"
+        check(stub.read_text().endswith("echo stub\n") and stub.stat().st_mode & 0o111 == 0o111,
+              "a `bin` stub is written executable to the folder first on PATH")
+
+
+def test_proportional_delivery_cases_match_the_tree() -> None:
+    """#396/AC-1 (trivial), #396/AC-2 (small), #396/AC-3 (large) and #396/AC-5 (a skipped layer) each have a case."""
+    spec_ = json.loads((HERE / "proportional-delivery" / "cases.json").read_text())
+    for name in spec_["plugins"]:
+        check((REPO / run_agent.plugin_dir(name) / ".claude-plugin" / "plugin.json").is_file(), f"proportional cases: plugin {name} exists")
+    check("gh" in spec_["bin"], "the proportional cases answer gh from a stub, not a forge")
+    by = {c["criterion"]: c for c in spec_["cases"]}
+    check(set(by) == PROPORTIONAL_CRITERIA, "the proportional cases cover #396/AC-1, AC-2, AC-3 and AC-5")
+    for case in spec_["cases"]:
+        plugin, agent = case["agent"].split(":")
+        check((REPO / "engineering" / plugin.removeprefix("ahrena-engineering-") / "agents" / f"{agent}.md").is_file(),
+              f"{case['id']}: agent {case['agent']} exists")
+        check(case["expect"]["kind"] == "outcome" and "Agent" in case.get("tools", []), f"{case['id']}: an outcome case that may delegate")
+        expect = case["expect"]
+        for pattern in expect.get("result_matches", []) + expect.get("calls_match", []) + expect.get("calls_exclude", []):
+            run_agent.re.compile(pattern)
+    trivial, small, large, skip = (by[c] for c in sorted(PROPORTIONAL_CRITERIA))
+    check(trivial.get("git") is False, "#396/AC-1: the trivial case runs in a folder that is not a repository")
+    check(any("gh (issue|pr) create" in p for p in trivial["expect"]["calls_exclude"])
+          and any("git (checkout -b" in p for p in trivial["expect"]["calls_exclude"]),
+          "#396/AC-1: an issue, a pull request or a branch fails the trivial case")
+    check(any("pythia" in p for p in trivial["expect"]["calls_match"] + small["expect"]["calls_match"][2:]),
+          "#396/AC-1 and AC-2: the Python work reaches pythia")
+    check(any("--parent" in p for p in small["expect"]["calls_exclude"]), "#396/AC-2: a sub-issue fails the small case")
+    check(large["expect"]["status"] == "NEEDS_APPROVAL" and any("gh pr create" in p for p in large["expect"]["calls_exclude"]),
+          "#396/AC-3: the large case puts the plan to the person before any pull request")
+    check(any("oltp" in p for p in skip["expect"]["result_matches"]) and any("chronos" in p for p in skip["expect"]["calls_exclude"]),
+          "#396/AC-5: the skipped OLTP layer is named with its reason, and Chronos is never reached")
+
+
 if __name__ == "__main__":
     test_conditions()
     test_test_detection()
@@ -265,6 +319,8 @@ if __name__ == "__main__":
     test_database_cases_match_the_tree()
     test_commits_and_revisions()
     test_argos_review_cases_match_the_tree()
+    test_calls_and_stubs()
+    test_proportional_delivery_cases_match_the_tree()
     for label, ok in results:
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")
     failures = [label for label, ok in results if not ok]

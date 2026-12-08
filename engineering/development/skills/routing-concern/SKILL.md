@@ -1,6 +1,6 @@
 ---
 name: routing-concern
-description: Route a concern to the clade that owns it, deterministic-first. Use when a change, a layer or a finding has to be placed with the frontend, backend or data clade, or split across them. Applies a route table first, consults the Clef decision gate when the table is inconclusive, and escalates to a human when Clef is not confident — never guessing a routing it cannot decide.
+description: Route a concern to the clade or language specialist that owns it, deterministic-first. Use when a change, a layer or a finding has to be placed with the frontend, backend or data clade, split across them, or handed to the Python, TypeScript, Go or Rust specialist because it is not a layer of a build. Applies a route table first, consults the Clef decision gate when the table is inconclusive, and escalates to a human when Clef is not confident — never guessing a routing it cannot decide.
 type: skill
 clade: engineering
 subclade: development
@@ -17,6 +17,8 @@ A concern is a piece of work that has to be placed with the clade that owns it b
 ## 1. Read the concern in the project's own vocabulary
 
 Before placing anything, run [`ahrena-engineering-fundamentals:skills/reading-the-component-map/SKILL.md`](../../../fundamentals/skills/reading-the-component-map/SKILL.md). Take the project's `components`, their `concern` values and their `paths`, so the concern is matched against the boundaries the project drew, not this clade's defaults. A concern described in the project's words, against the project's component paths, is one the route table can actually decide; a concern read in the framework's generic terms is one the table will mismatch.
+
+Then ask whether the concern is a layer of a frontend, backend or data build at all. A concern that is not — a function, a script, a library, a CLI, a bug fix inside one language, or a file in a folder with no component map — goes to the specialist for its language: Python to `ahrena-engineering-python:pythia`, TypeScript or JavaScript to `ahrena-engineering-typescript:proteus`, Go to `ahrena-engineering-go:ariadne`, Rust to `ahrena-engineering-rust:talos`. Record the stage as `specialist: <language>` and go to step 5; the route table, Clef and the human are for concerns that are layers of a build. A concern in a language none of the four writes is not placed here: name the language and stop.
 
 ## 2. Apply the deterministic route table first
 
@@ -45,7 +47,7 @@ Read Clef's confidence against the threshold. At or above it, route to the clade
 
 ## 5. Hand back the placement and the stage that made it
 
-Return the clade the concern was routed to and which stage decided it: the table rule that matched, Clef's decision and confidence, or the human the concern was escalated to. Recording the stage is what lets a later reviewer see that the cascade was followed in order and that nothing skipped the table or routed under the threshold.
+Return the clade or the specialist the concern was routed to and which stage decided it: the specialist route of step 1 and the language, the table rule that matched, Clef's decision and confidence, or the human the concern was escalated to. Recording the stage is what lets a later reviewer see that the cascade was followed in order and that nothing skipped the table or routed under the threshold.
 
 ## When this skill does not apply
 

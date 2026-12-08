@@ -52,7 +52,7 @@
     },
     {
       "name": "ahrena-engineering-frontend",
-      "description": "Frontend built outside-in: a validated wireframe before any code, four layers that stack as stacked pull requests, and a red-to-green test arc per layer, all conforming to the project's component map.",
+      "description": "Frontend built outside-in: a validated wireframe before any code, up to four layers, only those the change touches, that stack as stacked pull requests, and a red-to-green test arc per layer, all conforming to the project's component map.",
       "version": "0.3.0",
       "source": {
         "source": "git-subdir",
@@ -74,7 +74,7 @@
     },
     {
       "name": "ahrena-engineering-backend",
-      "description": "Backend built inside-out: four layers that stack as stacked pull requests — domain, use cases, OLTP, API — with unit TDD red-first at the domain and BDD acceptance tracing to its criteria at the API, all conforming to the project's component map.",
+      "description": "Backend built inside-out: up to four layers, only those the change touches, that stack as stacked pull requests — domain, use cases, OLTP, API — with unit TDD red-first at the domain and BDD acceptance tracing to its criteria at the API, all conforming to the project's component map.",
       "version": "0.3.1",
       "source": {
         "source": "git-subdir",
@@ -99,7 +99,7 @@
     },
     {
       "name": "ahrena-engineering-data",
-      "description": "Data built source→product, contract-first: four layers that stack as stacked pull requests — schema, medallion, expectations, marts — the data contract authored first and the later layers evolving from it, every mart reconciled to its source, all conforming to the project's component map.",
+      "description": "Data built source→product, contract-first: up to four layers, only those the change touches, that stack as stacked pull requests — schema, medallion, expectations, marts — the data contract authored first and the later layers evolving from it, every mart reconciled to its source, all conforming to the project's component map.",
       "version": "0.3.1",
       "source": {
         "source": "git-subdir",
@@ -123,7 +123,7 @@
     },
     {
       "name": "ahrena-engineering-development",
-      "description": "Development orchestrated issue→stacked-PRs: Athena, the tech-lead, plans a change, routes each concern deterministic-first — a route table, then the Clef decision gate, then a human — delegates to the build clades, runs the develop→Argos loop before each layer opens, and escalates when it is exhausted. Also installs the agency in a repository, enabling the plugins the build path needs.",
+      "description": "Development orchestrated issue→stacked-PRs: Athena, the tech-lead, triages each request by size — a trivial one written in place by the language specialist, a small one as one pull request, a large one planned in layers — plans a change, routes each concern deterministic-first — a route table, then the Clef decision gate, then a human — delegates to the build clades, runs the develop→Argos loop before each layer opens, and escalates when it is exhausted. Also installs the agency in a repository, enabling the plugins the build path needs.",
       "version": "0.2.3",
       "source": {
         "source": "git-subdir",

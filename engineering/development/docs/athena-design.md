@@ -4,7 +4,7 @@ type: doc
 clade: engineering
 subclade: development
 title: How Athena decides
-summary: The arguments behind the tech-lead's procedure - why it reads the component map first, opens the issue before the plan, routes deterministic-first, treats an unreachable Clef as not confident, runs a bounded loop inside each layer, delegates rather than builds, keeps nesting bounded, asks the person in the session instead of being relaunched, and never waits on CI.
+summary: The arguments behind the tech-lead's procedure - why it triages each request by size first and reaches the language specialists, reads the component map, opens the issue before the plan, routes deterministic-first, treats an unreachable Clef as not confident, runs a bounded loop inside each layer, delegates rather than builds, keeps nesting bounded, asks the person in the session instead of being relaunched, and never waits on CI.
 references:
   - docs/clef-decision-gate.md
   - docs/platform-bindings.md
@@ -18,9 +18,19 @@ references:
 
 A plan typed against the project's components, and a concern routed by the project's paths, keep the orchestration inside the boundaries the project drew. Routing a concern in the framework's generic terms is routing it to the wrong builder in the project's own layout.
 
+## The size of the request decides how much flow runs
+
+The full flow, an issue, a plan put to the person, a builder per layer and a stack of pull requests, is right for a change that crosses clades and wrong for one function in a scratch folder. Run on every request, it made the person approve a plan for a one-line fix and refused work in a folder that is not a repository. So the first step sorts the request into three sizes, and the size is told to the person before any other work, with its reason, so a wrong size is corrected while it costs nothing.
+
+- **Trivial**: one file in a language a specialist covers, with no issue and either no repository or no criteria to trace. It goes to that specialist in place, with no issue, branch, pull request or review: the person asked for code, and the ceremony around it would be larger than the code.
+- **Small**: one owner and one pull request. It gets the issue, because the branch and the pull request are named by it, and no plan put to the person, because a plan of one unit has nothing to decide.
+- **Large**: anything else, on the full flow unchanged.
+
+The language specialists, Pythia, Proteus, Ariadne and Talos, are reached directly when the work is not a layer of a build: a library, a script, a fix in one module. A layer of a frontend, backend or data build still goes to its builder, which owns the order of its layers and their discipline. The builders, in turn, take only the layers a change touches and write the reason for each layer they skip into the plan, so a skipped layer is a decision a reviewer can read, not an omission. The wireframe is the exception that is never skipped while a screen changes, because `wireframe-first` makes it the gate for every such change.
+
 ## The issue comes before the plan
 
-The branch, the stack and every pull request carry the issue's number, so there is nothing to name the work by until the issue exists. A small issue that is one pull request stays one; the plan is for a change that genuinely splits, and a plan manufactured for a one-layer issue is ceremony.
+The branch, the stack and every pull request carry the issue's number, so there is nothing to name the work by until the issue exists. A trivial request has no branch or pull request, and so no issue. A small issue that is one pull request stays one; the plan is for a change that genuinely splits, and a plan manufactured for a one-layer issue is ceremony.
 
 ## Deterministic-first routing, and a Clef that cannot be reached
 
