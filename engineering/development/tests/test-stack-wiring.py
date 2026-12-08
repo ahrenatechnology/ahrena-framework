@@ -9,6 +9,8 @@
    its review step, and reads the exposure rule, at a step numbered before the
    one that writes the red tests.
 4. Every test suite in the tree has a step in `.github/workflows/validate.yml`.
+5. Athena's delegation table reaches each language specialist and says when it
+   is used instead of a builder (#396/AC-4).
 
 Standard library only. Run from anywhere: paths resolve from this file.
 """
@@ -91,6 +93,24 @@ def test_builders_load_the_discipline_first() -> None:
         check(rule is not None and red is not None and rule < red, f"{rel}: the exposure rule is read before the red tests")
 
 
+SPECIALISTS = {
+    "ahrena-engineering-python:pythia": "Python",
+    "ahrena-engineering-typescript:proteus": "TypeScript",
+    "ahrena-engineering-go:ariadne": "Go",
+    "ahrena-engineering-rust:talos": "Rust",
+}
+
+
+def test_athena_reaches_the_specialists() -> None:
+    body = (ROOT / "engineering/development/agents/athena.md").read_text()
+    table = body[body.find("## Delegation"):body.find("## Done when")]
+    for agent, language in SPECIALISTS.items():
+        row = next((line for line in table.splitlines() if f"`{agent}`" in line), "")
+        check(language in row and "not a layer of" in row, f"#396/AC-4 Athena's delegation table routes {language} work that is not a layer to {agent}")
+        path = ROOT / "engineering" / agent.split(":")[0].removeprefix("ahrena-engineering-") / "agents" / f"{agent.split(':')[1]}.md"
+        check(path.is_file() and "`in_place`" in path.read_text(), f"#396/AC-1 {agent} exists and takes `in_place`")
+
+
 def test_ci_runs_every_suite() -> None:
     workflow = (ROOT / ".github/workflows/validate.yml").read_text(encoding="utf-8")
     suites = [p for p in tracked("*/test-*.py", "*_test.py") if p not in NOT_SUITES]
@@ -103,6 +123,7 @@ if __name__ == "__main__":
     test_gate_passes()
     test_builders_load_the_discipline_first()
     test_ci_runs_every_suite()
+    test_athena_reaches_the_specialists()
     failures = [label for label, ok in results if not ok]
     for label, ok in results:
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")

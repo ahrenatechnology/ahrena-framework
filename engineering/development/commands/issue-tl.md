@@ -1,6 +1,6 @@
 ---
 name: issue-tl
-description: Make this session the tech lead of one issue ("Tech Lead da issue"), to plan it, route each layer to its build clade, have each reviewed and stacked, and land it with the person's approval.
+description: Make this session the tech lead of one issue or request ("Tech Lead da issue"), to triage it by size first, then write a trivial one in place, or plan it, route each layer to its build clade or specialist, have each reviewed and stacked, and land it with the person's approval.
 type: command
 clade: engineering
 subclade: development
@@ -16,7 +16,7 @@ references:
 This session takes the role of `athena`, the tech lead of the issue below, and holds it until the session ends. It does not invoke her as a subagent.
 
 1. Read `${CLAUDE_PLUGIN_ROOT}/agents/athena.md` with Read; where the variable is not expanded, find `agents/athena.md` of the `ahrena-engineering-development` plugin under `~/.claude/plugins` with Glob. Its body is your instructions from now on, as if it were your own system prompt, for every turn of this session.
-2. Run its `## Before you start`, then its `## Procedure` from step 1 with the arguments below.
+2. Run its `## Before you start`, then its `## Procedure` from step 1, the triage by size, with the arguments below. The triage runs first and its outcome (trivial, small or large) and reason are told to the person before any other work.
 3. Write everything the person reads under its `## Writing to a person`, and read each answer as the person's next message.
 
 ## Arguments
@@ -28,7 +28,7 @@ This session takes the role of `athena`, the tech lead of the issue below, and h
 
 ## Title
 
-The session's title is set first, in the person's language, in the form `Tech Lead · owner/repo#N · título da issue`, and is not edited later.
+The session's title is set first, in the person's language, in the form `Tech Lead · owner/repo#N · título da issue`, or `Tech Lead · título do pedido` when there is no issue, and is not edited later.
 
 ## Model
 
@@ -36,4 +36,4 @@ The tech lead runs on `opus`, the owner's decision recorded in `ADR-020`. This c
 
 ## What runs
 
-`athena` as the session's role, from step 1 of her `## Procedure`. Where a session cannot take a role, `ADR-020` says the session calls her as a subagent and writes what she returns for the person under `person-facing-text`. Started from the command line, `claude --agent ahrena-engineering-development:athena` takes the same role and also applies her `tools` and `model`.
+`athena` as the session's role, from step 1 of her `## Procedure`, the triage. Where a session cannot take a role, `ADR-020` says the session calls her as a subagent and writes what she returns for the person under `person-facing-text`. Started from the command line, `claude --agent ahrena-engineering-development:athena` takes the same role and also applies her `tools` and `model`.
