@@ -61,7 +61,7 @@ LABELS = {
         "new": "new",
         "carried": "carried, round {n}",
         "planned": "planned",
-        "lean": "lean mode: PM only",
+        "unnamed": "no session named yet",
         "nothing": "none",
         "uncalibrated": "no closed rounds yet, so no calibrated capacity",
         "capacity_line": "{cap} {unit} (mean of the last {k} rounds); planned {planned}",
@@ -107,7 +107,7 @@ LABELS = {
         "new": "nova",
         "carried": "carregada, rodada {n}",
         "planned": "planejada",
-        "lean": "modo enxuto: só o PM",
+        "unnamed": "nenhuma sessão nomeada ainda",
         "nothing": "nada",
         "uncalibrated": "nenhuma rodada fechada ainda, então sem capacidade calibrada",
         "capacity_line": "{cap} {unit} (média das últimas {k} rodadas); planejado {planned}",
@@ -290,7 +290,7 @@ def render_body(plan: dict, planned: int) -> str:
     for a in plan["activities"]:
         cells = [a["result"], a["issue"], a["owner"], a["done"], a["size"], origin_text(a, words), a.get("state", "")]
         rows.append("| " + " | ".join(str(c).replace("|", "\\|") for c in cells) + " |")
-    sessions = plan.get("sessions") or [words["lean"]]
+    sessions = plan.get("sessions") or [words["unnamed"]]
     scope = plan.get("out_of_scope") or [words["nothing"]]
     parts = [
         (words["window"], plan["window"]),

@@ -59,7 +59,7 @@ The body follows the `round` issue form and carries the plan in a hidden block, 
 
 ## 6. Hand the round to its runner
 
-With two or more build issues in parallel, or an infrastructure operation beside one, start the Tech Lead of the round with `/round-tl` and point it at the Round issue. Otherwise the round is in lean mode, and the PM dispatches one Athena session per issue itself.
+Start the Tech Lead of the round, Athena in round mode, with `/round-tl` and point it at the Round issue, whether the round holds one issue or many. The PM dispatches nothing itself.
 
 ## 7. Send the checkpoint at mid-window
 

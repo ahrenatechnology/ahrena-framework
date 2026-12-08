@@ -1,6 +1,6 @@
 ---
 name: dispatching-sessions
-description: Hand one issue of a round to one child session that takes Athena's role — titled and briefed in the person's language, on Opus unless the brief says why not. Use when the Tech Lead of a round, or the PM in lean mode, starts work on an approved activity, sends more work to a child session, or finds a pull request that may belong to another tool. Refuses a child without an issue and a second, unrelated demand to a session that holds one.
+description: Hand one issue of a round to one child session that takes Athena's role — titled and briefed in the person's language, on Opus unless the brief says why not. Use when the Tech Lead of a round, Athena in round mode, starts work on an approved activity, sends more work to a child session, or finds a pull request that may belong to another tool. Refuses a child without an issue and a second, unrelated demand to a session that holds one.
 type: skill
 clade: engineering
 subclade: delivery
@@ -48,7 +48,7 @@ python3 skills/dispatching-sessions/scripts/check-dispatch.py dispatch.json
 
 ## 5. Start the session, or send to it
 
-On Claude Code, `start_session` with the title, the model and the brief starts a new child; `SendMessage` reaches one already holding the issue. Record the child in the Round issue's next work context. Where neither exists, as on Codex, the round runs in lean mode, one issue at a time, as [`docs/platform-bindings.md`](../../../development/docs/platform-bindings.md) records.
+On Claude Code, `start_session` with the title, the model and the brief starts a new child; `SendMessage` reaches one already holding the issue. Record the child in the Round issue's next work context. Where neither exists, as on Codex, no child is started: the Tech Lead runs the approved issues itself, one at a time, as [`docs/platform-bindings.md`](../../../development/docs/platform-bindings.md) records.
 
 ## 6. Close the loop on the child
 

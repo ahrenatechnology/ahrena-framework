@@ -339,11 +339,11 @@ ATHENA_NOW = (REPO_ROOT / "engineering" / "development" / "agents" / "athena.md"
 ATHENA_PLUGIN = "ahrena-engineering-development"
 
 
-def references_of(text: str) -> list[str]:
-    """The `references` list of an artifact's frontmatter, read line by line."""
+def references_of(text: str, field: str = "references") -> list[str]:
+    """A list field of an artifact's frontmatter, `references` by default, read line by line."""
     refs, inside = [], False
     for line in text.split("---", 2)[1].splitlines():
-        if line.startswith("references:"):
+        if line.startswith(f"{field}:"):
             inside = True
         elif inside and line.startswith("  - "):
             refs.append(line[4:].strip())
@@ -376,6 +376,12 @@ def stub_tree(agent_path: str, text: str, home: str, home_dir: str = "plug0") ->
             kind = "doc" if parts[0] == "docs" else parts[0]
             assert kind == "doc", f"no stub for a {kind} reference: {ref}"
             tree[f"{directory}/{path}"] = GOOD_DOC.replace("id: reference", f"id: {stem}")
+    # #398: a skill loaded but not referenced, as Athena loads the delivery skills its round mode runs.
+    for entry in references_of(text, "skills"):
+        owner, sep, name = entry.partition(":")
+        owner, name = (owner, name) if sep else (home, entry)
+        directory = plugins.setdefault(owner, f"plug{len(plugins)}")
+        tree.setdefault(f"{directory}/skills/{name}/SKILL.md", STUB_SKILL.replace("name: doing-things", f"name: {name}"))
     tree[MARKETPLACE_PATH] = json.dumps(
         {"name": "fixture", "plugins": [{"name": n, "source": {"path": d}} for n, d in plugins.items()]}
     )

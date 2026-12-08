@@ -4,7 +4,7 @@ type: rule
 clade: engineering
 subclade: delivery
 title: Who decides, accepts and merges in a round
-statement: The round's PM sets priority and accepts, its TL lands what Argos approved after the PM's acceptance, and all work has an issue, an owner and a done criterion.
+statement: The PM sets priority and accepts, Athena in round mode lands what Argos approved after the PM accepts, and all work has an issue, an owner and a done criterion.
 enforcement: judgment
 references:
   - docs/round-method.md
@@ -12,7 +12,7 @@ references:
 
 # Who decides, accepts and merges in a round
 
-A round is a work window with objectives the person approved, ending in a written closing. Two coordinators run it: the PM of the round, `themis`, and the Tech Lead of the round, `hermes`. [`docs/round-method.md`](../docs/round-method.md) describes the whole round and why it is shaped this way; this rule is the part a reader holds a session to.
+A round is a work window with objectives the person approved, ending in a written closing. Two coordinators run it, whether it holds one issue or many: the PM of the round, `themis`, and the Tech Lead of the round, `athena` in round mode. Below, "the TL" is Athena in round mode. [`docs/round-method.md`](../docs/round-method.md) describes the whole round and why it is shaped this way; this rule is the part a reader holds a session to.
 
 Before this rule, the same person's rounds recorded who merges in two contradictory places, a PM did technical work, five PMs opened in one minute, and coordinator sessions lived up to 21 days and read 80% of their tokens above 300k of context. Each condition below closes one of those.
 
@@ -22,7 +22,7 @@ Before this rule, the same person's rounds recorded who merges in two contradict
 
 2. **The PM gives product acceptance; the TL does not.** An activity is accepted when the PM has checked its result against the activity's done criterion. The TL reports a result; it does not declare it accepted.
 
-3. **The TL lands only what Argos approved, on green checks, after the PM's acceptance.** Argos's verdict on the head is approve. A comment verdict carries an open question or an unchecked condition, and that is answered first; "no blocker" alone is not enough. Every check on that head has passed, and the PM has accepted the activity. All three hold on the head being landed. A single pull request lands through `ahrena-engineering-quality`'s `landing-approved-changes`. A stack lands layer by layer through `ahrena-contributing`'s `stacking-pull-requests`, each layer on its own approval and its own green checks. [`ahrena-contributing`'s gates rule](../../../contributing/rules/gates.md) governs every landing, and its condition 3 names the round's TL as the agent that lands in a round. The PM never merges. In lean mode (condition 8), with no TL, Argos lands a single pull request after the PM's acceptance, and the person lands a stack.
+3. **The TL lands only what Argos approved, on green checks, after the PM's acceptance.** Argos's verdict on the head is approve. A comment verdict carries an open question or an unchecked condition, and that is answered first; "no blocker" alone is not enough. Every check on that head has passed, and the PM has accepted the activity. All three hold on the head being landed. A single pull request lands through `ahrena-engineering-quality`'s `landing-approved-changes`. A stack lands layer by layer through `ahrena-contributing`'s `stacking-pull-requests`, each layer on its own approval and its own green checks. [`ahrena-contributing`'s gates rule](../../../contributing/rules/gates.md) governs every landing, and its condition 3 names Athena in round mode as the agent that lands in a round. The PM never merges.
 
 4. **No work without an issue, an owner and a done criterion.** Every activity of the round carries all three. A request arriving mid-round goes to the PM, who opens its issue and decides whether it enters now, and what leaves to make room, or waits for the next round. No child session is started without an issue.
 
@@ -32,13 +32,11 @@ Before this rule, the same person's rounds recorded who merges in two contradict
 
 7. **A coordinator polls no faster than every 30 minutes.** A `/loop` or any other repeated wake on a coordinator session has an interval of 30 minutes or more. Each wake re-reads the whole session, and a coordinator's context is the largest on the machine.
 
-8. **The TL exists only for parallel work.** With one build issue at a time the round runs in lean mode: the PM alone, dispatching Athena directly. A TL is opened when two or more build issues run in parallel, or when an infrastructure operation runs beside a build issue.
-
 ## Where this stops
 
 **It does not decide what is worth building.** Which issues matter is the person's call, made when they approve the round's objectives. This rule says who proposes and who approves, not what.
 
-**It does not replace Athena or Argos.** Inside a child session, Athena orchestrates one issue and Argos reviews it. The round's coordinators sit above both: the TL dispatches Athena runs and acts on Argos's verdict, and neither coordinator builds or reviews.
+**It does not replace Athena's issue mode or Argos.** Inside a child session, Athena in issue mode orchestrates one issue and Argos reviews it. The round's coordinators sit above both: the TL, Athena in round mode, dispatches issue-mode runs and acts on Argos's verdict, and neither coordinator builds or reviews.
 
 **Nothing here is decided by a script.** Who accepted, who merged and how old a session is are visible on the forge and in the platform, but a shared account records the person and the agents under one login, as the gates rule's own limits say. The decidable parts of a round, such as an activity missing its owner or a dispatch without an issue, are checked by the scripts of the round's skills, not by a hook on this rule.
 

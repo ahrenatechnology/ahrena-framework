@@ -10,7 +10,7 @@
     {
       "result": "Session list paginates",
       "issue": "#41",
-      "owner": "hermes",
+      "owner": "athena",
       "done": "the list shows page 2",
       "size": "M",
       "origin": "carried",
@@ -21,7 +21,7 @@
     {
       "result": "Fleet view loads under 1s",
       "issue": "#43",
-      "owner": "hermes",
+      "owner": "athena",
       "done": "the fleet view loads in under 1s",
       "size": "P",
       "origin": "new",
@@ -32,7 +32,7 @@
     {
       "result": "Export a round as CSV",
       "issue": "#44",
-      "owner": "hermes",
+      "owner": "athena",
       "done": "a CSV of the round downloads",
       "size": "M",
       "origin": "new",
@@ -45,7 +45,7 @@
     {
       "result": "Alerts on stuck sessions",
       "issue": "#45",
-      "owner": "hermes",
+      "owner": "athena",
       "done": "a stuck session raises an alert",
       "size": "G",
       "origin": "carried",

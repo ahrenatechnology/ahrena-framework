@@ -73,7 +73,7 @@
         "body": "An unrelated comment."
       },
       {
-        "body": "### Delivered\n\n- ...\n\n<!-- round-data: {\"capacity\": 3.8, \"date\": \"2026-10-30\", \"done\": 4, \"left_over\": [{\"done\": \"the list shows page 2\", \"issue\": \"#41\", \"next_step\": \"apply the fix and re-review\", \"owner\": \"hermes\", \"reason\": \"review found a blocker\", \"result\": \"Session list paginates\", \"rounds\": 1, \"size\": \"M\", \"state\": \"in review\"}, {\"done\": \"the tunnel is up after a sleep\", \"issue\": \"#42\", \"next_step\": \"split the reconnect from the image work\", \"owner\": \"hermes\", \"reason\": \"waiting on the workstation image\", \"result\": \"Tunnel survives sleep\", \"rounds\": 2, \"size\": \"G\", \"state\": \"blocked\"}], \"planned\": 5, \"points_done\": 6, \"points_planned\": 8, \"unit\": \"count\"} -->\n"
+        "body": "### Delivered\n\n- ...\n\n<!-- round-data: {\"capacity\": 3.8, \"date\": \"2026-10-30\", \"done\": 4, \"left_over\": [{\"done\": \"the list shows page 2\", \"issue\": \"#41\", \"next_step\": \"apply the fix and re-review\", \"owner\": \"athena\", \"reason\": \"review found a blocker\", \"result\": \"Session list paginates\", \"rounds\": 1, \"size\": \"M\", \"state\": \"in review\"}, {\"done\": \"the tunnel is up after a sleep\", \"issue\": \"#42\", \"next_step\": \"split the reconnect from the image work\", \"owner\": \"athena\", \"reason\": \"waiting on the workstation image\", \"result\": \"Tunnel survives sleep\", \"rounds\": 2, \"size\": \"G\", \"state\": \"blocked\"}], \"planned\": 5, \"points_done\": 6, \"points_planned\": 8, \"unit\": \"count\"} -->\n"
       }
     ]
   }

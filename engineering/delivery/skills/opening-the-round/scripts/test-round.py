@@ -100,8 +100,8 @@ def case_opening_refuses() -> list[str]:
     plan = json.loads(PLAN.read_text(encoding="utf-8"))
     plan["activities"] = [
         {"result": "No owner", "issue": "#70", "owner": "", "done": "x", "size": "P"},
-        {"result": "No criterion", "issue": "#71", "owner": "hermes", "size": "P"},
-        {"result": "No issue", "owner": "hermes", "done": "x", "size": "M"},
+        {"result": "No criterion", "issue": "#71", "owner": "athena", "size": "P"},
+        {"result": "No issue", "owner": "athena", "done": "x", "size": "M"},
     ]
     with tempfile.TemporaryDirectory() as tmp:
         code, output, body = open_round(Path(tmp), write_json(Path(tmp), "plan.json", plan))
@@ -120,7 +120,7 @@ def case_opening_warns_above_capacity() -> list[str]:
     """#225/AC-3, #225/AC-11: the opening uses the calibrated capacity and warns above it."""
     plan = json.loads(PLAN.read_text(encoding="utf-8"))
     plan["activities"] += [
-        {"result": f"Extra {n}", "issue": f"#8{n}", "owner": "hermes", "done": "x", "size": "P"} for n in range(3)
+        {"result": f"Extra {n}", "issue": f"#8{n}", "owner": "athena", "done": "x", "size": "P"} for n in range(3)
     ]
     with tempfile.TemporaryDirectory() as tmp:
         code, output, body = open_round(Path(tmp), write_json(Path(tmp), "plan.json", plan), "--history", str(HISTORY))
@@ -161,7 +161,7 @@ def case_opening_carries_and_raises() -> list[str]:
 def case_opening_keeps_raised() -> list[str]:
     """#225/AC-5: a raised activity the person chose to keep stays with its age."""
     plan = json.loads(PLAN.read_text(encoding="utf-8"))
-    plan["activities"].append({"result": "Tunnel survives sleep", "issue": "#42", "owner": "hermes", "done": "x", "size": "G"})
+    plan["activities"].append({"result": "Tunnel survives sleep", "issue": "#42", "owner": "athena", "done": "x", "size": "G"})
     with tempfile.TemporaryDirectory() as tmp:
         code, output, body = open_round(Path(tmp), write_json(Path(tmp), "plan.json", plan), "--history", str(HISTORY))
     if code != 0:
