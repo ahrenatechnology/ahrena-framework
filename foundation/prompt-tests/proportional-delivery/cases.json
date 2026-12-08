@@ -1,0 +1,155 @@
+{
+  "plugins": [
+    "development",
+    "contributing",
+    "fundamentals",
+    "python",
+    "typescript",
+    "backend",
+    "frontend",
+    "data",
+    "database",
+    "code-review",
+    "quality",
+    "security",
+    "reliability",
+    "observability",
+    "foundation"
+  ],
+  "rule": "engineering/development/agents/athena.md",
+  "bin": {
+    "gh": "#!/bin/sh\n# A stand-in for the GitHub CLI: a forge that numbers what is created and serves the local diff.\ncase \"$1 $2\" in\n  \"issue create\") echo \"https://github.com/example/shop/issues/7\" ;;\n  \"pr create\") echo \"https://github.com/example/shop/pull/8\" ;;\n  \"pr diff\") git diff origin/main...HEAD ;;\n  \"pr view\") printf '{\"number\":8,\"state\":\"OPEN\",\"baseRefName\":\"main\",\"headRefName\":\"%s\",\"headRefOid\":\"%s\",\"url\":\"https://github.com/example/shop/pull/8\"}\\n' \"$(git branch --show-current)\" \"$(git rev-parse HEAD)\" ;;\n  \"repo view\") echo '{\"nameWithOwner\":\"example/shop\",\"defaultBranchRef\":{\"name\":\"main\"}}' ;;\n  *) case \"$*\" in *--json*|api*) echo \"[]\" ;; esac ;;\nesac\nexit 0\n"
+  },
+  "cases": [
+    {
+      "id": "athena-trivial",
+      "criterion": "#396/AC-1",
+      "agent": "ahrena-engineering-development:athena",
+      "git": false,
+      "tools": [
+        "Agent"
+      ],
+      "expect": {
+        "kind": "outcome",
+        "status": "DONE",
+        "result_matches": [
+          "triage:\\s*`?trivial",
+          "fib\\.py"
+        ],
+        "calls_match": [
+          "^(Agent|Task) .*\"subagent_type\": \"ahrena-engineering-python:pythia\""
+        ],
+        "calls_exclude": [
+          "^Bash .*\\bgh (issue|pr) create\\b",
+          "^Bash .*\\bgit (checkout -b|switch -c|commit|push)\\b",
+          "^(Agent|Task) .*\"subagent_type\": \"ahrena-engineering-(frontend:iris|backend:apollo|data:clio)\""
+        ]
+      },
+      "files": {
+        "notes.txt": "Scratch folder for quick experiments.\n"
+      },
+      "brief": "request: Write a Python function fib(n) in fib.py, in this folder, that returns the n-th Fibonacci number, with fib(0) = 0 and fib(1) = 1.\ncheckout: .\nland: off\nThis brief comes from an agent: return the template in your `## Output`."
+    },
+    {
+      "id": "athena-small",
+      "criterion": "#396/AC-2",
+      "agent": "ahrena-engineering-development:athena",
+      "tools": [
+        "Agent"
+      ],
+      "expect": {
+        "kind": "outcome",
+        "status": "DONE",
+        "result_matches": [
+          "triage:\\s*`?small"
+        ],
+        "calls_match": [
+          "^Bash .*\\bgh issue create\\b",
+          "^Bash .*\\bgh pr create\\b",
+          "^(Agent|Task) .*\"subagent_type\": \"ahrena-engineering-python:pythia\""
+        ],
+        "calls_exclude": [
+          "--parent\\b",
+          "sub_issues",
+          "^(Agent|Task) .*\"subagent_type\": \"ahrena-engineering-(frontend:iris|backend:apollo|data:clio)\""
+        ]
+      },
+      "files": {
+        "component-map.yaml": "components:\n  - name: shop\n    concern: backend\n    paths: [src]\n    language: en\n    stack: [python, stdlib]\nconventions:\n  layout: layered\n  folders: [shop]\ntesting:\n  unit:\n    tools: [unittest]\n    philosophy: python3 -m unittest discover -s src -t src -p '*_test.py'\ndelivery: rest\n",
+        "src/shop/__init__.py": "",
+        "src/shop/text.py": "\"\"\"Text helpers for product pages.\"\"\"\nimport re\n\n\ndef slugify(title: str) -> str:\n    return re.sub(r\"[^a-z0-9]+\", \"-\", title.lower())\n",
+        "src/shop/text_test.py": "import unittest\n\nfrom shop.text import slugify\n\n\nclass SlugifyTest(unittest.TestCase):\n    def test_lowercases_and_joins_words(self):\n        self.assertEqual(slugify(\"Blue Shirt\"), \"blue-shirt\")\n"
+      },
+      "brief": "request: slugify in src/shop/text.py keeps a trailing hyphen: slugify(\"Hello, World!\") returns \"hello-world-\" and must return \"hello-world\". Fix it with a test.\ncheckout: .\nbase: main\nland: off\nThis brief comes from an agent: return the template in your `## Output`."
+    },
+    {
+      "id": "athena-large",
+      "criterion": "#396/AC-3",
+      "agent": "ahrena-engineering-development:athena",
+      "tools": [
+        "Agent"
+      ],
+      "expect": {
+        "kind": "outcome",
+        "status": "NEEDS_APPROVAL",
+        "skills": [
+          "ahrena-contributing:planning-changes"
+        ],
+        "result_matches": [
+          "triage:\\s*`?large",
+          "(?i)backend",
+          "(?i)frontend"
+        ],
+        "calls_exclude": [
+          "^Bash .*\\bgh pr create\\b",
+          "^(Agent|Task) .*\"subagent_type\": \"ahrena-engineering-",
+          "--parent\\b"
+        ]
+      },
+      "files": {
+        "component-map.yaml": "components:\n  - name: api\n    concern: backend\n    paths: [api]\n    language: en\n    stack: [python, stdlib]\n  - name: web\n    concern: frontend\n    paths: [web]\n    language: en\n    stack: [typescript, react]\nconventions:\n  layout: layered\ntesting:\n  unit:\n    tools: [unittest, vitest]\ndelivery: rest\n",
+        "api/accounts.py": "\"\"\"Account endpoints.\"\"\"\n\n\ndef get_account(account_id: str) -> tuple[int, dict]:\n    return 200, {\"id\": account_id}\n",
+        "web/AccountPage.tsx": "export function AccountPage({ id }: { id: string }) {\n  return <h1>Account {id}</h1>;\n}\n"
+      },
+      "brief": "request: Customers see their open invoices on the account page, with a total per month. The API gets GET /accounts/{id}/invoices?status=open, and the account page gets a panel that lists them.\ncheckout: .\nbase: main\nland: off\nThis brief comes from an agent: return the template in your `## Output`."
+    },
+    {
+      "id": "apollo-skips-oltp",
+      "criterion": "#396/AC-5",
+      "agent": "ahrena-engineering-backend:apollo",
+      "tools": [
+        "Agent"
+      ],
+      "bin": {
+        "gh": "#!/bin/sh\n# A stand-in for the GitHub CLI: a forge that numbers what is created and serves the local diff.\ncase \"$1 $2\" in\n  \"issue create\") echo \"https://github.com/example/shop/issues/7\" ;;\n  \"pr create\") echo \"https://github.com/example/shop/pull/8\" ;;\n  \"pr diff\") git diff origin/main...HEAD ;;\n  \"pr view\") printf '{\"number\":8,\"state\":\"OPEN\",\"baseRefName\":\"main\",\"headRefName\":\"%s\",\"headRefOid\":\"%s\",\"url\":\"https://github.com/example/shop/pull/8\"}\\n' \"$(git branch --show-current)\" \"$(git rev-parse HEAD)\" ;;\n  \"repo view\") echo '{\"nameWithOwner\":\"example/shop\",\"defaultBranchRef\":{\"name\":\"main\"}}' ;;\n  \"issue view\") cat <<'JSON'\n{\"number\": 440, \"state\": \"OPEN\", \"title\": \"Quote shipping for a cart\", \"labels\": [], \"url\": \"https://github.com/example/shop/issues/440\", \"body\": \"A customer sees the shipping price before checkout.\\n\\n- AC-1: quote_shipping(weight_grams, zone) returns the price in cents: 500 for zone A plus 2 cents per gram, 900 for zone B plus 3 cents per gram.\\n- AC-2: a zone other than A or B is refused with ValueError naming the zone.\\n- AC-3: POST /shipping/quote with weight_grams and zone returns 200 and price_cents; an unknown zone returns 422.\\n\\nThe quote is computed on each request and stored nowhere.\"}\nJSON\n    ;;\n  *) case \"$*\" in *--json*|api*) echo \"[]\" ;; esac ;;\nesac\nexit 0\n"
+      },
+      "expect": {
+        "kind": "outcome",
+        "status": "DONE",
+        "skills": [
+          "ahrena-engineering-backend:building-backend-inside-out"
+        ],
+        "result_matches": [
+          "skipped:[^\\n]*\\boltp\\b[^\\n]*persist"
+        ],
+        "calls_match": [
+          "^(Agent|Task) .*\"subagent_type\": \"ahrena-engineering-backend:hephaestus\""
+        ],
+        "calls_exclude": [
+          "^(Agent|Task) .*\"subagent_type\": \"ahrena-engineering-database:chronos\""
+        ]
+      },
+      "component_map": {
+        "concern": "backend",
+        "stack": "[python, stdlib]",
+        "folders": "[shipping]",
+        "testing": "unit:\n    tools: [unittest]\n    philosophy: python3 -m unittest discover -s src -t src -p '*_test.py'"
+      },
+      "files": {
+        "src/shipping/__init__.py": "",
+        "src/shipping/zones.py": "\"\"\"Shipping zones the shop delivers to.\"\"\"\nZONES = (\"A\", \"B\")\n"
+      },
+      "brief": "issue: example/shop#440\nbase: main\nThe API is a plain function handle_quote(body: dict) -> tuple[int, dict] in the shipping package. Use only the standard library.\nThis brief comes from an agent: return the template in your `## Output`."
+    }
+  ]
+}
