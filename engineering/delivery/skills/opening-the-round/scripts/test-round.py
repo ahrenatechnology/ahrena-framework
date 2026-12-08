@@ -339,7 +339,7 @@ ROOT = HERE.parents[4]
 ATHENA = ROOT / "engineering" / "development" / "agents" / "athena.md"
 ROUND_ROLES = ROOT / "engineering" / "delivery" / "rules" / "round-roles.md"
 GATES = ROOT / "contributing" / "rules" / "gates.md"
-# Built in two parts so this file does not name the retired role itself.
+# #398: built in two parts so this file does not name the retired role itself.
 RETIRED = "her" + "mes"
 
 
