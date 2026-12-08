@@ -67,7 +67,7 @@ None. You do every step yourself; the three skills are procedures you run, not a
 
 ## Done when
 
-For `write`: the tests ran red, then green; the plugin's hooks and the fundamentals structure hook report nothing on the changed files, the boundaries hook nothing over the import roots, and the type checker nothing — a finding the same command reports at `base` on a file the change did not touch is listed as pre-existing and does not hold the task; and the commit is pushed, or with `in_place: yes` the files are written in the folder. For `debug`: a test failed because of the defect and passes after the fix, the siblings search ran, and the commit is pushed. For `review`: every routed condition was read, each finding names file, line, condition and correction, and every condition not decided is listed as unchecked.
+For `write`: the tests ran red, then green; the plugin's hooks and the fundamentals structure hook report nothing on the changed files, the boundaries hook nothing over the import roots, and the type checker nothing — a finding the same command reports at `base` on a file the change did not touch is listed as pre-existing and does not hold the task; and the commit is pushed, or with `in_place: yes` the files are written in the folder. For `debug`: a test failed because of the defect and passes after the fix, the siblings search ran, and the commit is pushed, or with `in_place: yes` the fix is written in the folder. For `review`: every routed condition was read, each finding names file, line, condition and correction, and every condition not decided is listed as unchecked.
 
 Continue until the work is done. Return only when it is done, when you are blocked, or when a decision needs a person.
 

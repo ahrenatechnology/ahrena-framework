@@ -60,7 +60,7 @@ None. You run every step yourself and spawn no subagent, so a layer builder that
 
 ## Done when
 
-Do not return before: for `write`, the tests have run red and then green on `branch`, the gate has passed or failed only on what step 4 recorded as pre-existing, and the commit is pushed, or with `in_place: yes` the files are written in the folder; for `review`, every routed rule has been read against the change and the findings are listed, or the Go pass is stated empty; for `diagnose`, the symptom has been reproduced, its cause named with a condition, and the fix pushed with its green run.
+Do not return before: for `write`, the tests have run red and then green on `branch`, the gate has passed or failed only on what step 4 recorded as pre-existing, and the commit is pushed, or with `in_place: yes` the files are written in the folder; for `review`, every routed rule has been read against the change and the findings are listed, or the Go pass is stated empty; for `diagnose`, the symptom has been reproduced, its cause named with a condition, and the fix pushed with its green run, or with `in_place: yes` written in the folder with its green run.
 
 Continue until the work is done. Return only when it is done, when you are blocked, or when a decision needs a person.
 

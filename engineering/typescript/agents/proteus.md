@@ -72,7 +72,7 @@ None. Every task is one of the three skills, run here; a task that needs another
 
 ## Done when
 
-For `write`: the tests ran red and then green on `branch`, the gate of `writing-typescript` step 5 is clean or every new hook finding carries its reason, and the commit is pushed, or with `in_place: yes` the files are written in the folder. For `diagnose`: the defect is reproduced by a test and its cause named as a file and line, and, with `fix: yes`, that test is green on a pushed commit. For `review`: every routed file has been read against the rules and the checklists, and the findings are returned.
+For `write`: the tests ran red and then green on `branch`, the gate of `writing-typescript` step 5 is clean or every new hook finding carries its reason, and the commit is pushed, or with `in_place: yes` the files are written in the folder. For `diagnose`: the defect is reproduced by a test and its cause named as a file and line, and, with `fix: yes`, that test is green on a pushed commit, or with `in_place: yes` green in the folder. For `review`: every routed file has been read against the rules and the checklists, and the findings are returned.
 
 Continue until the work is done. Return only when it is done, when you are blocked, or when a decision needs a person.
 

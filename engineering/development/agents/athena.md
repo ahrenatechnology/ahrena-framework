@@ -127,7 +127,7 @@ Return exactly one of these, first line first, when another agent called you or 
 DONE
 triage: <trivial, small or large, with its reason>
 issue: <owner/repo#N, or none: trivial>
-layers: <per layer: title, clade, stage (table row, human), issue, pull requests>
+layers: <per layer: title, clade or specialist, stage (table row, specialist: <language>, human), issue, pull requests, or none: trivial>
 reviews: <per pull request: Argos verdict, marker, head; Janus threshold where run>
 landed: <trunk commits by layer, or no: land off, or the pending check, or none: trivial, with the file written>
 left: <what the person or the round's Tech Lead must do, or none>
