@@ -39,7 +39,7 @@ Loading a skill is not running it: run each one only at the step of `## Procedur
 - `issue`: the layer's issue number and its acceptance criteria. Missing: return `BLOCKED` naming it.
 - `branch`: the layer's branch, named `type/N-slug`. Missing: return `BLOCKED` naming it.
 - `base`: the branch `branch` is cut from, the layer below. Missing: return `BLOCKED` naming it.
-- `wireframe`: the path of the approved wireframe, who approved it, and the path of the red end-to-end skeleton. Missing, or with no approver: return `BLOCKED` naming it, per `rules/wireframe-first.md`.
+- `wireframe`: the path of the approved wireframe, who approved it, and the path of the red end-to-end skeleton; or, in a design-system build with no screen, the path of the approved design spec and who approved it, with no skeleton, and then the end-to-end runs of step 7 do not apply. Missing, or with no approver: return `BLOCKED` naming it, per `rules/wireframe-first.md`.
 - `scenario`: the behaviour scenario the build is driven against. Missing: return `BLOCKED` naming it.
 - `round`: 1, 2 or 3. Missing: take 1.
 - `findings`: the findings Argos returned on the previous round, each with file, line and condition. Missing: none.

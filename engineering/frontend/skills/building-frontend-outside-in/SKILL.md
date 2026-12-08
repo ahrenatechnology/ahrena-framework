@@ -1,12 +1,14 @@
 ---
 name: building-frontend-outside-in
-description: Use when a user-facing feature is being built or extended. Builds it outside-in as four stacked layers — wireframe, components, state, contract — with the behaviour scenario leading, the wireframe approved first, each layer delegated to a specialist and looped through review before it opens, and the layers landing as a stack.
+description: Use when a user-facing feature is being built or extended, or a design-system or visual-library change with no screen (tokens, themes, palettes) is being built. Builds it outside-in as four stacked layers — wireframe, components, state, contract — with the behaviour scenario leading, the wireframe reviewed for design and approved first (a design spec in its place when there is no screen), each layer delegated to a specialist and looped through review before it opens, and the layers landing as a stack.
 type: skill
 clade: engineering
 subclade: frontend
 references:
   - rules/wireframe-first.md
   - skills/designing-wireframes/SKILL.md
+  - skills/designing-visual-systems/SKILL.md
+  - skills/reviewing-design/SKILL.md
   - skills/testing-frontend/SKILL.md
   - ahrena-engineering-fundamentals:skills/reading-the-component-map/SKILL.md
   - ahrena-engineering-fundamentals:skills/querying-the-code-graph/SKILL.md
@@ -37,7 +39,9 @@ Three rounds is the cap, not the target. A layer that is clean in one round open
 
 ## 4. Layer one — the wireframe
 
-Delegate to `ahrena-engineering-frontend:daedalus`, which runs [`skills/designing-wireframes/SKILL.md`](../designing-wireframes/SKILL.md). It produces the wireframe as an artifact, hands it back for the owner's approval as `NEEDS_APPROVAL`, and writes the Playwright end-to-end skeleton red against it. No component is coded until that approval exists — this is the gate `rules/wireframe-first.md` names. The approved wireframe and the red skeleton are the first pull request in the stack.
+Delegate to `ahrena-engineering-frontend:daedalus`, which runs [`skills/designing-wireframes/SKILL.md`](../designing-wireframes/SKILL.md). It produces the wireframe as an artifact, hands it back for the owner's approval as `NEEDS_APPROVAL`, and writes the Playwright end-to-end skeleton red against it. Before the owner sees the wireframe, `ahrena-engineering-frontend:harmonia` reviews it with [`skills/reviewing-design/SKILL.md`](../reviewing-design/SKILL.md); its blocking findings go back to Daedalus as a round of the loop in step 3, and its advisory ones travel to the owner with the wireframe. No component is coded until the owner's approval exists — this is the gate `rules/wireframe-first.md` names. The approved wireframe and the red skeleton are the first pull request in the stack.
+
+A design-system or visual-library change with no screen — tokens, a scale, a theme, a palette — opens with a design layer instead. Delegate it to `ahrena-engineering-frontend:harmonia`, which writes the design spec with [`skills/designing-visual-systems/SKILL.md`](../designing-visual-systems/SKILL.md) and hands it back for the owner's approval. The approved spec is the first pull request; the components layer follows, and the state and contract layers only when the change has them. With no screen there is no end-to-end skeleton: the components layer's visual-regression and accessibility checks, in both themes, are its evidence.
 
 ## 5. Layer two — the components
 
@@ -57,7 +61,7 @@ Open and land the four layers as a stack, through [`ahrena-contributing:skills/s
 
 ## When this skill does not apply
 
-**A change with no new behaviour.** A refactor that moves code without changing what the user sees, a dependency bump, a copy fix the owner already signed off — none opens a design question, so none needs the four-layer gate. Make the change against trunk and skip the stack.
+**A change with no new behaviour.** A refactor that moves code without changing what the user sees, a dependency bump, a copy fix the owner already signed off — none opens a design question, so none needs the four-layer gate. Make the change against trunk and skip the stack. A design-system or visual-library change is not this case: it opens a design question with no screen, and takes the design layer of step 4.
 
 **Backend, data or cross-concern work.** This procedure builds the frontend layers. A change that reaches the backend, the data layer or another clade is routed by Athena, not absorbed here. Build the frontend layer and name the boundary.
 

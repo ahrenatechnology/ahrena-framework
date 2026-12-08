@@ -1,10 +1,10 @@
 {
   "name": "ahrena-engineering-frontend",
-  "version": "0.3.0",
-  "description": "Frontend built outside-in: a validated wireframe before any code, four layers that stack as stacked pull requests, and a red-to-green test arc per layer, all conforming to the project's component map.",
+  "version": "0.4.0",
+  "description": "Frontend built outside-in: a validated wireframe, or for a design-system change with no screen an approved design spec, before any code; layers that stack as stacked pull requests with a red-to-green test arc per layer; and a design specialist who writes the spec and reviews wireframes and diffs for design and WCAG 2.2, all conforming to the project's component map.",
   "author": { "name": "Ahrena Technology", "url": "https://github.com/ahrenatechnology" },
   "homepage": "https://github.com/ahrenatechnology/ahrena-framework/tree/main/engineering/frontend",
   "repository": "https://github.com/ahrenatechnology/ahrena-framework",
   "license": "MIT",
-  "keywords": ["frontend", "outside-in", "wireframe", "bdd", "components", "accessibility"]
+  "keywords": ["frontend", "outside-in", "wireframe", "bdd", "components", "accessibility", "design-system", "design-review", "design-tokens", "themes", "wcag"]
 }

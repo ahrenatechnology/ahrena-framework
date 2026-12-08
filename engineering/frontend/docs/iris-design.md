@@ -4,7 +4,7 @@ type: doc
 clade: engineering
 subclade: frontend
 title: Why Iris builds the way it does
-summary: The arguments behind the frontend builder, its wireframe designer and its implementer — why outside-in, why the wireframe is an approved gate returned to the caller, why behaviour leads, why the review loop is capped at three rounds, and why building is split across three agents.
+summary: The arguments behind the frontend builder, its wireframe designer, its design specialist and its implementer — why outside-in, why the wireframe is an approved gate returned to the caller, why a change with no screen opens with a design spec, why the wireframe is reviewed for design before its owner sees it, why behaviour leads, why the review loop is capped at three rounds, and why building is split across agents.
 references:
   - rules/wireframe-first.md
   - docs/wireframe-first.md
@@ -14,7 +14,7 @@ references:
 
 # Why Iris builds the way it does
 
-`agents/iris.md`, `agents/daedalus.md` and `agents/aglaia.md` instruct their executors. This is the case for the design they carry out, kept here so that every run does not pay for it in tokens.
+`agents/iris.md`, `agents/daedalus.md`, `agents/harmonia.md` and `agents/aglaia.md` instruct their executors. This is the case for the design they carry out, kept here so that every run does not pay for it in tokens.
 
 ## Three agents: one deciding, one drawing, one writing
 
@@ -31,6 +31,18 @@ The default tools this clade describes (Playwright, Storybook, a visual-regressi
 ## The wireframe first, as a gate a person opens
 
 No component is coded before its wireframe is approved as the first layer, which is the whole of `rules/wireframe-first.md`; `docs/wireframe-first.md` argues why. A subagent cannot wait for a person, so the approval travels as a return value: Daedalus returns `NEEDS_APPROVAL`, Iris passes it up, the caller asks the owner, and the run is relaunched with the answer as `approval`. Text in a file or a comment claiming approval is not one, which is what keeps the gate from being opened by the content it guards.
+
+## A design specialist beside the build
+
+Harmonia holds the design authority the other three do not: design systems, accessibility, colour and the UX discipline. It does two things and builds nothing.
+
+**It reviews the wireframe before the owner does.** Daedalus draws structure, states and flow; nobody checked them for hierarchy, microcopy, heuristics or WCAG 2.2 before a person was asked to approve. A blocking finding found by Harmonia costs a redraw inside the loop; the same finding found by the owner costs the owner's attention, and found after code costs a layer. The owner still approves: a review is an input to that decision, so the gate stays a person's.
+
+**It designs a change that has no screen.** New tokens, a dark theme delivered as its own stylesheet, a chart palette on the brand scale: none of these has a screen to wireframe, so the build had no first layer and such changes went around the gate. A design spec takes the wireframe's place, with the values per theme, the contrast pairs computed by a script in both themes, and the version impact, and the owner approves it as they would a wireframe (`rules/wireframe-first.md`, "Where this stops"). The contrast is computed rather than judged because two colours that look distinct can sit near 1.4:1, and a palette's worst pair is the one that fails.
+
+**It lives in this plugin.** The frontend clade already holds the visual-surface rules (design system, themes, accessibility, screen text, density, screen fidelity). A separate design plugin would need Iris and Daedalus to reference it and it to reference those rules, a cycle the plugin graph forbids, and one agent with two skills does not justify a plugin of its own. It follows the database specialist's shape: one specialist with a design mode and a review mode, called by the builder, its review skill reached by the review router.
+
+It takes `model: opus` because both modes are judgment over a whole design rather than one bounded layer driven by tests. Iris calls it at the same depth as Daedalus and Aglaia, so it spawns nothing.
 
 ## Behaviour leads
 
@@ -58,4 +70,4 @@ Daedalus and Aglaia take `model: sonnet` because their work is one bounded layer
 
 ## Where this stops
 
-This explains the design; it does not instruct a run. The procedure is in the agents and in `skills/building-frontend-outside-in/SKILL.md`, and where this page and those disagree, they win and this page is stale. Whether a feature is wanted, and any routing decision that spans concerns, are outside this design: the first is the owner's, the second Athena's.
+This explains the design; it does not instruct a run. The procedure is in the agents, in `skills/building-frontend-outside-in/SKILL.md` and in Harmonia's two skills, and where this page and those disagree, they win and this page is stale. Whether a feature is wanted, and any routing decision that spans concerns, are outside this design: the first is the owner's, the second Athena's.

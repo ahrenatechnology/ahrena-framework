@@ -36,6 +36,8 @@ Three terms, used in the same sense throughout. `docs/wireframe-first.md` works 
 
 **A change with no new behaviour does not need a new wireframe.** A refactor that moves code without changing what the user sees, a dependency bump, a copy fix the owner already signed off — none of these opens a design question, so none needs a wireframe layer. The rule reaches a behaviour being built or changed, not every line that touches the frontend.
 
+**A design-system change with no screen opens its gate with a design spec instead.** New or changed tokens, a scale, a theme or a palette, in a design system or a visual library, opens a design question with nothing to draw. Its first layer is a design spec (the values per theme, the contrast pairs computed in both themes, the version impact), and conditions 1 and 2 read it in the wireframe's place: the spec exists before any code for the change, and it was approved by the design's owner, not by the agent that produced it. Condition 3 does not apply, because there is no screen for an end-to-end skeleton to drive.
+
 **It does not say the wireframe is immutable.** A later layer can surface something the wireframe got wrong. The rule requires that the wireframe be approved before code, not that it never changes; when a layer forces a wireframe change, the wireframe is re-approved and the gate holds again, rather than the code proceeding against the stale design.
 
 **This rule declares judgment rather than a hook, and the reason is not effort.** Whether a wireframe was approved, and by whom, before code began is a fact about people and sequence that no script in this repository can read. It takes the judgment route, its statement is injected, and a reviewer is the gate.
