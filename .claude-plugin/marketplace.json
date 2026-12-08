@@ -52,8 +52,8 @@
     },
     {
       "name": "ahrena-engineering-frontend",
-      "description": "Frontend built outside-in: a validated wireframe before any code, four layers that stack as stacked pull requests, and a red-to-green test arc per layer, all conforming to the project's component map.",
-      "version": "0.3.0",
+      "description": "Frontend built outside-in: a validated wireframe, or for a design-system change with no screen an approved design spec, before any code; layers that stack as stacked pull requests with a red-to-green test arc per layer; and a design specialist who writes the spec and reviews wireframes and diffs for design and WCAG 2.2, all conforming to the project's component map.",
+      "version": "0.4.0",
       "source": {
         "source": "git-subdir",
         "url": "https://github.com/ahrenatechnology/ahrena-framework.git",
@@ -69,7 +69,12 @@
         "wireframe",
         "bdd",
         "components",
-        "accessibility"
+        "accessibility",
+        "design-system",
+        "design-review",
+        "design-tokens",
+        "themes",
+        "wcag"
       ]
     },
     {
@@ -124,7 +129,7 @@
     {
       "name": "ahrena-engineering-development",
       "description": "Development orchestrated issue→stacked-PRs: Athena, the tech-lead, plans a change, routes each concern deterministic-first — a route table, then the Clef decision gate, then a human — delegates to the build clades, runs the develop→Argos loop before each layer opens, and escalates when it is exhausted. Also installs the agency in a repository, enabling the plugins the build path needs.",
-      "version": "0.2.3",
+      "version": "0.3.0",
       "source": {
         "source": "git-subdir",
         "url": "https://github.com/ahrenatechnology/ahrena-framework.git",
@@ -308,7 +313,7 @@
     {
       "name": "ahrena-engineering-quality",
       "description": "The code-review toolkit: the per-discipline review skills, the path router, the findings and verdict docs, and Erodos, the fixer. Argos, the reviewer that runs them, ships in ahrena-engineering-code-review.",
-      "version": "0.2.2",
+      "version": "0.3.0",
       "source": {
         "source": "git-subdir",
         "url": "https://github.com/ahrenatechnology/ahrena-framework.git",

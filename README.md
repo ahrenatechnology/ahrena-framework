@@ -38,7 +38,7 @@ The agency is twelve plugins from the `ahrena` marketplace, plus one per languag
 |---|---|
 | `ahrena-engineering-development` | Athena, who turns an issue into a stack of reviewed pull requests, and `/install-agency` |
 | `ahrena-engineering-delivery` | Themis and Hermes, the PM and the Tech Lead of a round, who run a work window of Athena sessions |
-| `ahrena-engineering-frontend` | Iris, who builds a feature outside-in, wireframe first; Daedalus, who draws the wireframe for approval; Aglaia, who writes each code layer |
+| `ahrena-engineering-frontend` | Iris, who builds a feature outside-in, wireframe first; Daedalus, who draws the wireframe for approval; Aglaia, who writes each code layer; Harmonia, the design specialist who writes a design-system change's spec and reviews wireframes and diffs for design and accessibility |
 | `ahrena-engineering-backend` | Apollo, who builds a capability inside-out, domain first; Hephaestus, who writes each layer test-first |
 | `ahrena-engineering-data` | Clio, who builds a data capability source→product, data contract first; Mnemosyne, who writes each layer test-first |
 | `ahrena-engineering-database` | Chronos (`database-specialist`), who designs, reviews and diagnoses transactional persistence: each table append-only or upsert with history, its indexes, its transaction boundaries and its tenant isolation; Apollo calls it before the OLTP layer, Clio before a transactional schema, Argos routes migrations and adapters to `reviewing-persistence` |

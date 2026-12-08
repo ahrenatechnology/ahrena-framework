@@ -352,6 +352,24 @@ CASES = [
         ],
         ["src/orders/pricing.py:"],
     ),
+    (
+        "#392/AC-6 tokens, a theme stylesheet and a wireframe reach reviewing-design; a plain stylesheet does not",
+        {},
+        {
+            "docs/brand/tokens.json": '{"surface": {"light": "#ffffff", "dark": "#121212"}}\n',
+            "packages/kit/src/v1/dark.css": ":root { --surface: #121212; }\n",
+            "docs/wireframes/report.md": "# Report\n\nEmpty state: Create report\n",
+            "packages/kit/src/button.css": ".button { padding: var(--space-2); }\n",
+        },
+        None,
+        0,
+        [
+            "route  design  ->  ahrena-engineering-frontend:skills/reviewing-design/SKILL.md\n"
+            "  opens  ahrena-engineering-frontend:skills/reviewing-design/references/conditions.md\n"
+            "  on     docs/brand/tokens.json, docs/wireframes/report.md, packages/kit/src/v1/dark.css\n",
+        ],
+        ["reviewing-design/references/conditions.md\n  on     docs/brand/tokens.json, docs/wireframes/report.md, packages/kit/src/button.css"],
+    ),
 ]
 
 
