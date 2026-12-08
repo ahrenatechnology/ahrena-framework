@@ -334,10 +334,10 @@ def stub_env(root: Path, bins: dict[str, str]) -> dict[str, str]:
     return env
 
 
-def run_sample(case: dict, plugins: Path, names: list[str], model: str | None, bins: dict[str, str] | None = None) -> Sample | None:
+def run_sample(case: dict, plugins: Path, names: list[str], model: str | None) -> Sample | None:
     with tempfile.TemporaryDirectory(prefix="ahrena-agent-test-") as tmp:
         project = build_project(Path(tmp), case)
-        env = stub_env(Path(tmp), {**(bins or {}), **case.get("bin", {})})
+        env = stub_env(Path(tmp), case.get("bin", {}))
         tools = " ".join([TOOLS, *case.get("tools", [])])
         command = ["claude", "-p", "--agent", case["agent"], "--setting-sources", "", "--strict-mcp-config",
                    "--permission-mode", "acceptEdits", "--allowedTools", tools, "--max-turns", "150",
@@ -380,8 +380,10 @@ def _run_all(spec: dict, cases: list[dict], args: argparse.Namespace) -> list[tu
         for name in spec["plugins"]:
             shutil.copytree(REPO / plugin_dir(name), plugins / plugin_dir(name))
         jobs = [c for c in cases for _ in range(args.samples)]
+        defaults = spec.get("bin") or {}
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-            samples = list(pool.map(lambda c: run_sample(c, plugins, spec["plugins"], args.model, spec.get("bin")), jobs))
+            samples = list(pool.map(lambda c: run_sample({**c, "bin": {**defaults, **c.get("bin", {})}}, plugins,
+                                    spec["plugins"], args.model), jobs))
     return list(zip(jobs, samples))
 
 
