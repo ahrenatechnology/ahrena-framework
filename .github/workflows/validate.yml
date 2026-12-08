@@ -217,6 +217,12 @@ jobs:
       - name: Test the database plugin's wiring
         run: python3 -B engineering/database/tests/test-plugin.py
 
+      - name: Test the contrast script
+        run: python3 engineering/frontend/skills/designing-visual-systems/scripts/test-contrast.py
+
+      - name: Test the frontend plugin's wiring
+        run: python3 -B engineering/frontend/tests/test-plugin.py
+
       - name: Test the LLM-systems plugin's wiring
         run: python3 -B engineering/llm-systems/tests/test-plugin.py
 

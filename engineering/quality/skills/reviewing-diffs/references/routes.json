@@ -258,6 +258,21 @@
       ]
     },
     {
+      "id": "design",
+      "skill": "ahrena-engineering-frontend:skills/reviewing-design/SKILL.md",
+      "why": "a tokens file, a brand file, a theme stylesheet or a wireframe, read for contrast in both themes, design-system conformance, states, flows, microcopy and WCAG 2.2",
+      "opens": [
+        "ahrena-engineering-frontend:skills/reviewing-design/references/conditions.md"
+      ],
+      "paths": [
+        "(^|/)tokens[^/]*\\.json$",
+        "(^|/)docs/brand/.+",
+        "(^|/)themes?/.+\\.(css|scss|sass|less)$",
+        "(^|/)[^/]*(theme|dark|light)[^/]*\\.(css|scss|sass|less)$",
+        "(^|/)wireframes?/.+"
+      ]
+    },
+    {
       "id": "untrusted-input",
       "skill": "ahrena-engineering-security:skills/reviewing-untrusted-input/SKILL.md",
       "why": "an added line reaches a query, a command, a path, a URL, a template or a deserialiser",

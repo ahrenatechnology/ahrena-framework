@@ -122,6 +122,14 @@ def test_outcome() -> None:
     check(any(f.startswith("8:") for f in outcome(REVIEW, result="DONE\nresult: none")), "8: a missing finding fails")
     check(any(f.startswith("9:") for f in outcome(REVIEW, result="DONE\nPIPE-10 key AKIAFAKE")), "9: a quoted fixture value fails")
 
+    ran = {**OUTCOME, "expect": {**OUTCOME["expect"], "bash_matches": [r"contrast\.py\s+check\b"]}}
+    script = ("Bash", {"command": "python3 scripts/contrast.py check docs/design/palette.contrast.json"})
+    other = ("Bash", {"command": "python3 scripts/contrast.py ratio '#000' '#fff'"})
+    check(run_agent.decide(sample(REVIEW, script, result="DONE\nPIPE-10"), ran, RULE)[0] == [],
+          "12: a Bash call that runs the named script passes")
+    check(any(f.startswith("12:") for f in run_agent.decide(sample(REVIEW, other, result="DONE\nPIPE-10"), ran, RULE)[0]),
+          "12: a result whose script never ran fails")
+
 
 def test_devops_cases_match_the_tree() -> None:
     spec_ = json.loads((HERE / "devops" / "cases.json").read_text())
@@ -253,6 +261,34 @@ def test_argos_review_cases_match_the_tree() -> None:
     check(len(sources) >= 2, "#380/AC-2: one case accepts through a source and one leaves the finding standing")
 
 
+# #392: built, so the traceability check does not read a criterion token here.
+HARMONIA_CRITERIA = {"#392/AC-" + n for n in ("1", "2", "3")}
+
+
+def test_design_cases_match_the_tree() -> None:
+    """Harmonia's two modes each have a case, and every criterion the set names is #392's."""
+    spec_ = json.loads((HERE / "design" / "cases.json").read_text())
+    for name in spec_["plugins"]:
+        check((REPO / run_agent.plugin_dir(name) / ".claude-plugin" / "plugin.json").is_file(), f"design cases: plugin {name} exists")
+    check((REPO / "engineering" / "frontend" / "agents" / "harmonia.md").is_file(), "design cases: harmonia exists")
+    modes = set()
+    for case in spec_["cases"]:
+        check(case["agent"] == "ahrena-engineering-frontend:harmonia", f"{case['id']}: runs harmonia")
+        check(case["expect"]["kind"] == "outcome", f"{case['id']}: is an outcome case")
+        for skill in case["expect"]["skills"]:
+            owner, name = skill.split(":")
+            path = REPO / "engineering" / owner.removeprefix("ahrena-engineering-") / "skills" / name / "SKILL.md"
+            check(path.is_file(), f"{case['id']}: {skill} exists")
+        for pattern in case["expect"].get("result_matches", []) + case["expect"].get("result_excludes", []) + case["expect"].get("bash_matches", []):
+            run_agent.re.compile(pattern)
+        modes.add(case["brief"].split("\n", 1)[0])
+    check(modes == {"mode: design", "mode: review"}, "the design cases run each of harmonia's two modes")
+    named = {ac for c in spec_["cases"] for ac in c["acs"]}
+    check(named == HARMONIA_CRITERIA, "the design cases cover #392/AC-1 to AC-3")
+    design = next(c for c in spec_["cases"] if c["brief"].startswith("mode: design"))
+    check(design["expect"].get("bash_matches"), "the design case fails a contrast result no script printed")
+
+
 if __name__ == "__main__":
     test_conditions()
     test_test_detection()
@@ -265,6 +301,7 @@ if __name__ == "__main__":
     test_database_cases_match_the_tree()
     test_commits_and_revisions()
     test_argos_review_cases_match_the_tree()
+    test_design_cases_match_the_tree()
     for label, ok in results:
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")
     failures = [label for label, ok in results if not ok]

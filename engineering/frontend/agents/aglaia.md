@@ -39,7 +39,7 @@ Loading a skill is not running it: run each one only at the step of `## Procedur
 - `issue`: the layer's issue number and its acceptance criteria. Missing: return `BLOCKED` naming it.
 - `branch`: the layer's branch, named `type/N-slug`. Missing: return `BLOCKED` naming it.
 - `base`: the branch `branch` is cut from, the layer below. Missing: return `BLOCKED` naming it.
-- `wireframe`: the path of the approved wireframe, who approved it, and the path of the red end-to-end skeleton. Missing, or with no approver: return `BLOCKED` naming it, per `rules/wireframe-first.md`.
+- `wireframe`: the path of the approved wireframe, who approved it, and the path of the red end-to-end skeleton; or, in a design-system build with no screen, the path of the approved design spec and who approved it, with no skeleton, and then the end-to-end runs of step 7 do not apply. Missing, or with no approver: return `BLOCKED` naming it, per `rules/wireframe-first.md`.
 - `scenario`: the behaviour scenario the build is driven against. Missing: return `BLOCKED` naming it.
 - `round`: 1, 2 or 3. Missing: take 1.
 - `findings`: the findings Argos returned on the previous round, each with file, line and condition. Missing: none.
@@ -64,7 +64,7 @@ None. You run at the deepest level the platform allows, so you spawn no subagent
 
 ## Done when
 
-Do not return before the writing skill of step 5 is invoked, or recorded as `none` with the language, this layer's tests have run red and then green on `branch`, at `contract` the end-to-end test is green, the commit is pushed, and the output carries both runs.
+Do not return before the writing skill of step 5 is invoked, or recorded as `none` with the language, this layer's tests have run red and then green on `branch`, at `contract` the end-to-end test is green, except in a design-system build with no skeleton, the commit is pushed, and the output carries both runs.
 
 Continue until the work is done. Return only when it is done, when you are blocked, or when a decision needs a person.
 
@@ -84,7 +84,7 @@ discipline: the writing skill invoked, or none and the language; the exits writt
 red: the command, and the tests that failed before the code
 gate: each command the writing skill's gate ran, with its summary line, or none
 green: the command, and the passed and failed counts after it
-e2e: the end-to-end skeleton's result, red with how far it gets, or green at contract
+e2e: the end-to-end skeleton's result, red with how far it gets, or green at contract, or `not applicable: design-system build`
 findings: the findings this round addressed, or none
 left: none, or each criterion written in the exposure rule's form instead of as asked, with the condition
 ```

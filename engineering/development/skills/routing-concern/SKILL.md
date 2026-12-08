@@ -28,6 +28,7 @@ paths: "web/**, ui/**"  -> frontend
 paths: "api/**, src/**" -> backend
 paths: "models/**, dbt/**, marts/**" -> data
 kind: "screen | component | wireframe" -> frontend
+kind: "design-token | theme | palette | design-system | visual-library" -> frontend
 kind: "schema | mart | pipeline"       -> data
 ```
 

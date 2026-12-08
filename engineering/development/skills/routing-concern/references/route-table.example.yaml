@@ -45,6 +45,15 @@ routes:
     route: frontend
     why: a concern stated in the frontend's vocabulary, no matter its path
 
+  - id: design-system-by-kind
+    when:
+      kind: ["design-token", "theme", "palette", "design-system", "visual-library"]
+    route: frontend
+    why: >-
+      a design-system or visual-library change with no screen is the frontend's;
+      Iris builds it from a design spec Harmonia writes and its owner approves,
+      in place of a wireframe, then the code layers it needs
+
   - id: data-by-kind
     when:
       kind: ["schema", "mart", "expectation", "pipeline", "data-contract"]
