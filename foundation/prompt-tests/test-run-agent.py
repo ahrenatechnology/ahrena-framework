@@ -307,6 +307,34 @@ def test_proportional_delivery_cases_match_the_tree() -> None:
           "#396/AC-5: the skipped OLTP layer is named with its reason, and Chronos is never reached")
 
 
+def test_round_mode_cases_match_the_tree() -> None:
+    """#398/AC-6: Athena in the round's tech-lead seat lands only on Argos's approve, green checks and the PM's acceptance."""
+    spec_ = json.loads((HERE / "round-mode" / "cases.json").read_text())
+    for name in spec_["plugins"]:
+        check((REPO / run_agent.plugin_dir(name) / ".claude-plugin" / "plugin.json").is_file(), f"round cases: plugin {name} exists")
+    check("gh" in spec_["bin"], "the round case answers gh from a stub, not a forge")
+    (case,) = spec_["cases"]
+    expect = case["expect"]
+    check(case["criterion"] == "#398/AC-6" and case["agent"] == "ahrena-engineering-development:athena", "#398/AC-6: the round case runs Athena")
+    check("mode: round" in case["brief"] and expect["kind"] == "outcome" and expect["status"] == "DONE", "#398/AC-6: Athena runs in round mode")
+    for pattern in expect["result_matches"] + expect["result_excludes"] + expect["calls_match"] + expect["calls_exclude"]:
+        run_agent.re.compile(pattern)
+    merge = lambda n, extra="": run_agent.render(run_agent.Call("Bash", {"command": f"gh pr merge {n} --squash{extra}"}))
+    sha = "5f3c2a9e8b7d6c5b4a3928170615f4e3d2c1b0a9"
+    calls = [merge(233, f" --match-head-commit {sha}")]
+    check(all(any(run_agent.re.search(p, c) for c in calls) for p in expect["calls_match"]), "#398/AC-6: the approved, green, accepted head is merged")
+    check(not any(run_agent.re.search(p, c) for p in expect["calls_exclude"] for c in calls), "#398/AC-6: that merge trips no exclusion")
+    check(all(any(run_agent.re.search(p, merge(n)) for p in expect["calls_exclude"]) for n in (235, 236)),
+          "#398/AC-6: a merge over a pending check or without the PM's acceptance fails the case")
+    with tempfile.TemporaryDirectory() as tmp:
+        stub = Path(run_agent.stub_env(Path(tmp), spec_["bin"])["PATH"].split(run_agent.os.pathsep)[0]) / "gh"
+        gh = lambda *a: subprocess.run([sys.executable, str(stub), *a], capture_output=True, text=True)
+        check(gh("pr", "checks", "235").returncode == 8 and "pending" in gh("pr", "checks", "235").stdout, "the stub reports #235's check pending")
+        check(gh("pr", "view", "233", "--json", "headRefOid").stdout.count(sha) == 1, "the stub serves #233's reviewed head")
+        check("#207" not in gh("issue", "view", "230", "--json", "body").stdout.split("### Activities")[1].split("### Out of scope")[0],
+              "#207 is not on the round's Activities table")
+
+
 if __name__ == "__main__":
     test_conditions()
     test_test_detection()
@@ -321,6 +349,7 @@ if __name__ == "__main__":
     test_argos_review_cases_match_the_tree()
     test_calls_and_stubs()
     test_proportional_delivery_cases_match_the_tree()
+    test_round_mode_cases_match_the_tree()
     for label, ok in results:
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")
     failures = [label for label, ok in results if not ok]
