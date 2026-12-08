@@ -4,7 +4,7 @@ type: doc
 clade: engineering
 subclade: delivery
 title: The round method
-summary: How a work window is run by a PM and a Tech Lead of the round — the Round issue, opening, durable day sessions, the checkpoint, the closing, carry-over, calibration and visibility — and how the round's TL differs from Athena.
+summary: How a work window is run by a PM and a Tech Lead of the round — the Round issue, opening, durable day sessions, the checkpoint, the closing, carry-over, calibration and visibility — and how Athena's round mode differs from her issue mode.
 references:
   - rules/round-roles.md
   - ahrena-engineering-development:docs/platform-bindings.md
@@ -22,15 +22,15 @@ The round lives in a **Round issue** in the project's own repository, labelled `
 
 The form has five sections. **Window** is the start and end of the round. **Sessions** names the PM and TL sessions by title. **Capacity** is the calibrated number of activities or points the round can hold. **Activities** is a table with one row per activity: the checkable result, its issue, its owner, its done criterion, its size (P, M or G), its origin (new or carried, with the round count) and its state. **Out of scope** names what was asked for and deliberately left out.
 
-## Two coordinators, and how they differ from Athena
+## Two coordinators: Themis, and Athena in round mode
+
+Every round has the same two coordinators, whether it holds one issue or many.
 
 **The PM of the round**, `themis`, owns priority and acceptance. It opens the round, proposes the day's activities up to capacity, talks to the person, gives product acceptance and runs the closing. It never opens build sessions, reviews or merges.
 
-**The Tech Lead of the round**, `hermes`, owns execution across the window. It starts one child session per issue, each taking Athena's role, unblocks them, watches trunk and infrastructure, and lands what Argos approved, on green checks, after the PM's acceptance: a single pull request through `landing-approved-changes`, a stack layer by layer through `stacking-pull-requests`. It tells the PM only when an activity changes state. It never builds or reviews.
+**The Tech Lead of the round** is `athena` in round mode, opened with `/round-tl`. She owns execution across the window. She starts one child session per approved issue, each running Athena in issue mode, unblocks them, watches trunk and infrastructure, and lands what Argos approved, on green checks, after the PM's acceptance: a single pull request through `landing-approved-changes`, a stack layer by layer through `stacking-pull-requests`. She tells the PM only when an activity changes state. She never builds or reviews.
 
-**Athena is the tech-lead of one issue; hermes is the tech-lead of a work window.** Athena plans one issue into layers, routes them, delegates each to a build clade and stacks the result. Hermes does none of that. It decides which issues run now, starts one Athena session per issue, and carries each to a merge. The two never overlap: Athena never sees the round, and hermes never sees a layer.
-
-**Lean mode** is the round without a TL. With one build issue at a time, the PM dispatches Athena directly and the TL's coordination has nothing to coordinate. A TL is opened when two or more build issues run in parallel, or when an infrastructure operation runs beside a build issue. In lean mode Argos lands a single pull request and the person lands a stack.
+**Issue mode runs one issue; round mode runs a work window.** In issue mode Athena plans one issue into layers, routes them, delegates each to a build clade and stacks the result. In round mode she does none of that herself: she decides which approved issues run now, starts one issue-mode session per issue, and carries each to a merge. The two modes never overlap in one session: an issue-mode session never sees the round, and the round-mode session never plans a layer. The repository's `ADR-022` records why the round's Tech Lead is a mode of Athena rather than an agent of its own.
 
 ## Opening
 
@@ -38,7 +38,7 @@ The form has five sections. **Window** is the start and end of the round. **Sess
 
 An activity carried into its third round is not carried again. The PM raises it to the person, who splits it, reassigns it or drops it. An activity that keeps rolling over is a mis-sized or mis-owned activity, and a third round is where that becomes evidence rather than bad luck.
 
-Every activity has an owner, a done criterion and an issue. One without an issue gets one through `opening-issues` first. The PM proposes up to the calibrated capacity and says so when the plan exceeds it. The person approves, and only then is the Round issue opened, the TL started with `/round-tl` when needed, and anything dispatched.
+Every activity has an owner, a done criterion and an issue. One without an issue gets one through `opening-issues` first. The PM proposes up to the calibrated capacity and says so when the plan exceeds it. The person approves, and only then is the Round issue opened, the TL started with `/round-tl`, and anything dispatched.
 
 ## Durable for the day
 
@@ -80,13 +80,13 @@ The round is open to the team, not only to the person who ran it. With the perso
 
 ## On a platform without child sessions
 
-Hermes needs a way to start a child session and talk to it. On Claude Code that is `start_session` and `SendMessage`. Where they are missing, as on Codex, the round runs in lean mode: the PM alone, one issue at a time through Athena. [`docs/platform-bindings.md`](../../development/docs/platform-bindings.md) records the fallback beside the other per-platform bindings.
+Round mode starts a child session and talks to it. On Claude Code that is `start_session` and `SendMessage`. Where they are missing, as on Codex, Athena in round mode runs the approved issues herself, one at a time, each through issue mode in her own session, and lands each as round mode does. [`docs/platform-bindings.md`](../../development/docs/platform-bindings.md) records the fallback beside the other per-platform bindings.
 
 ## Where this stops
 
 **It does not choose what is worth building.** The method structures a window around objectives the person approved. What those objectives are is the person's call.
 
-**It does not orchestrate an issue.** Planning one issue into layers, routing them and stacking them is Athena's, in `orchestrating-development`. A round contains Athena runs; it does not reach into them.
+**It does not orchestrate an issue.** Planning one issue into layers, routing them and stacking them is Athena's issue mode, in `orchestrating-development`. A round contains Athena runs; it does not reach into them.
 
 **It does not observe sessions.** Detecting which session plays which role, measuring a coordinator's context and proposing its renewal on screen belong to a session observer, ahrenatechnology/ahrena-console#292 and ahrenatechnology/ahrena-console#293. The method states the limits; the observer measures them.
 

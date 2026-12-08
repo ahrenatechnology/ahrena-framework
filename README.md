@@ -37,7 +37,7 @@ The agency is twelve plugins from the `ahrena` marketplace, plus one per languag
 | Plugin | What it is |
 |---|---|
 | `ahrena-engineering-development` | Athena, who turns an issue into a stack of reviewed pull requests, and `/install-agency` |
-| `ahrena-engineering-delivery` | Themis and Hermes, the PM and the Tech Lead of a round, who run a work window of Athena sessions |
+| `ahrena-engineering-delivery` | Themis, the PM of a round, who runs a work window of Athena sessions with Athena in round mode as its Tech Lead |
 | `ahrena-engineering-frontend` | Iris, who builds a feature outside-in, wireframe first; Daedalus, who draws the wireframe for approval; Aglaia, who writes each code layer |
 | `ahrena-engineering-backend` | Apollo, who builds a capability inside-out, domain first; Hephaestus, who writes each layer test-first |
 | `ahrena-engineering-data` | Clio, who builds a data capability source→product, data contract first; Mnemosyne, who writes each layer test-first |

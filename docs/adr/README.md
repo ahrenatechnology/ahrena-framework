@@ -29,6 +29,7 @@ This file is the index `check-decision-records.py` allows by name. It moved here
 | [ADR-019](ADR-019-comment-pointers-reach-five-languages.md) | The comment-pointer condition reads Python, TypeScript, JavaScript, shell and SQL, each through its own conservative reader, reversing the Python-only scope it first landed with |
 | [ADR-020](ADR-020-a-person-talks-to-the-sessions-role.md) | An agent a person talks to is the session's role, declared at entry by a command or a child's brief; one definition writes prose for the person and returns the protocol to a caller; each platform binds the role its own way, and one that cannot keeps the relay under the writing rule; extends ADR-017 |
 | [ADR-021](ADR-021-llm-systems-are-their-own-plugin-loaded-by-claudionor.md) | LLM-system engineering is its own plugin, `ahrena-engineering-llm-systems`, which Claudionor loads; it references only itself and fundamentals, reaches `reviewing-model-use` by name, and installs with foundation |
+| [ADR-022](ADR-022-a-round-is-themis-and-athena-in-round-mode.md) | A round is run by Themis and Athena in round mode, with one issue or many; the round's separate Tech Lead agent retires, lean mode goes, and `/round-tl` opens Athena in round mode; supersedes the round design's separate Tech Lead and ADR-020's naming of the role `/round-tl` takes |
 
 ## Decided, as rows
 

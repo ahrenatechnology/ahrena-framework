@@ -71,7 +71,7 @@ PROTOCOL = re.compile(
 )
 
 AGENTS = (
-    "athena", "argos", "apollo", "iris", "clio", "janus", "erodos", "hermes",
+    "athena", "argos", "apollo", "iris", "clio", "janus", "erodos",
     "themis", "hephaestus", "aglaia", "daedalus", "mnemosyne",
 )
 

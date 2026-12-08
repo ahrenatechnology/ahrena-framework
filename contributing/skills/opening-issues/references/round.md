@@ -26,7 +26,7 @@ Required.
 
 ### Sessions
 
-The coordinator sessions of the round, by title. One PM session; a TL session only when two or more build issues run in parallel or an infrastructure operation runs beside one. Otherwise write that the round runs in lean mode.
+The coordinator sessions of the round, by title. One PM session and one TL session, Athena in round mode, for every round.
 
 For example:
 

@@ -2,7 +2,7 @@
   "name": "ahrena-engineering-development",
   "displayName": "Ahrena Engineering Development",
   "version": "0.2.3",
-  "description": "Development orchestrated issue→stacked-PRs: Athena, the tech-lead, triages each request by size — a trivial one written in place by the language specialist, a small one as one pull request, a large one planned in layers — plans a change, routes each concern deterministic-first — a route table, then the Clef decision gate, then a human — delegates to the build clades, runs the develop→Argos loop before each layer opens, and escalates when it is exhausted. Also installs the agency in a repository, enabling the plugins the build path needs.",
+  "description": "Development orchestrated issue→stacked-PRs: Athena, the tech-lead, triages each request by size — a trivial one written in place by the language specialist, a small one as one pull request, a large one planned in layers — plans a change, routes each concern deterministic-first — a route table, then the Clef decision gate, then a human — delegates to the build clades, runs the develop→Argos loop before each layer opens, and escalates when it is exhausted. In round mode it is a round's Tech Lead: one child session per approved issue, landing what Argos approved after the PM's acceptance. Also installs the agency in a repository, enabling the plugins the build path needs.",
   "author": {
     "name": "Ahrena Technology"
   },

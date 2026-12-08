@@ -4,7 +4,7 @@ type: doc
 clade: engineering
 subclade: development
 title: Binding the agency to each platform
-summary: The portable manager/worker spec and how each platform binds it — the session's role a person talks to, Claude Code as the Athena agent plus an optional Workflow, Codex as custom subagents with the AGENTS.md trigger and the max_depth cap, and LangGraph named as the out-of-scope runtime binding — plus the entry directive that makes the agency always used and the lean-mode fallback for the round's coordinators where child sessions are missing.
+summary: The portable manager/worker spec and how each platform binds it — the session's role a person talks to, Claude Code as the Athena agent plus an optional Workflow, Codex as custom subagents with the AGENTS.md trigger and the max_depth cap, and LangGraph named as the out-of-scope runtime binding — plus the entry directive that makes the agency always used and the fallback for Athena's round mode where child sessions are missing.
 references:
   - docs/clef-decision-gate.md
 ---
@@ -85,7 +85,7 @@ binding silently depends on.
 ## The session's role: who the person talks to
 
 Delegation is one binding; the agent a person talks to is another. The tech lead
-of an issue, the reviewer a person opens, and the round's PM and Tech Lead are
+of an issue or of a round, the reviewer a person opens, and the round's PM are
 not called by the session: the session takes their role at entry and holds it
 until it ends, writing for the person under `person-facing-text` of
 `ahrena-foundation` and returning the protocol only when another agent called it.
@@ -108,25 +108,25 @@ change to `/round-pm` and `/round-tl` with #317.
 A reviewer never reviews its own session's work: inside a tech lead's session the
 review is still delegated to a separate agent with its own context.
 
-## The round's coordinators where child sessions are missing
+## Round mode where child sessions are missing
 
-The round method adds two coordinators above Athena, the PM and the Tech Lead of
-the round, and the Tech Lead's whole job is to start one child session per issue
+A round is run by its PM and by Athena in round mode, its Tech Lead, whose job is
+to start one child session per approved issue, each running Athena in issue mode,
 and talk to each. On Claude Code that is `start_session`, which opens a child
 session with its own title, model and brief, and `SendMessage`, which reaches it
 afterwards. `docs/round-method.md` of `ahrena-engineering-delivery` describes the round.
 
-**Codex has neither, so a round on Codex runs in lean mode.** A Codex subagent is
-spawned for a task and returns; there is no durable child session to title,
-message later or archive. Without that, the Tech Lead has nothing to coordinate,
-and the round runs with the PM alone, one build issue at a time, each through
-Athena as above. The round's other parts are unchanged, because they live in the
-Round issue rather than in a session: the opening, the checkpoint, the closing,
-carry-over and calibration all run the same way.
+**Codex has neither, so on Codex round mode runs the issues itself.** A Codex
+subagent is spawned for a task and returns; there is no durable child session to
+title, message later or archive. Without that, Athena in round mode runs the
+approved issues one at a time, each through issue mode in her own session, and
+lands each as round mode does. The round's other parts are unchanged, because they
+live in the Round issue rather than in a session: the opening, the checkpoint, the
+closing, carry-over and calibration all run the same way.
 
 The fallback is decided by the tools present, not by the platform's name. A
 platform that later gains a way to start and message a durable child session
-binds the Tech Lead to it; until then, lean mode is the binding.
+binds round mode's children to it; until then, one issue at a time is the binding.
 
 ## LangGraph: the out-of-scope runtime binding
 

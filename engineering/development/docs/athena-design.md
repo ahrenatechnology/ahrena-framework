@@ -4,7 +4,7 @@ type: doc
 clade: engineering
 subclade: development
 title: How Athena decides
-summary: The arguments behind the tech-lead's procedure - why it triages each request by size first and reaches the language specialists, reads the component map, opens the issue before the plan, routes deterministic-first, treats an unreachable Clef as not confident, runs a bounded loop inside each layer, delegates rather than builds, keeps nesting bounded, asks the person in the session instead of being relaunched, and never waits on CI.
+summary: The arguments behind the tech-lead's procedure - why it triages each request by size first and reaches the language specialists, reads the component map, opens the issue before the plan, routes deterministic-first, treats an unreachable Clef as not confident, runs a bounded loop inside each layer, delegates rather than builds, keeps nesting bounded, asks the person in the session instead of being relaunched, never waits on CI, and runs a round's technical side as a mode of the same agent.
 references:
   - docs/clef-decision-gate.md
   - docs/platform-bindings.md
@@ -57,6 +57,17 @@ Each routed layer goes to the build agent that owns it, and that agent owns the 
 ## It asks in the session, and never waits on CI
 
 An exhausted loop and an undecided route end at a person, and the person's decision is final. A pending check is a state to tell, not a wait: a session or subagent that polls CI spends its context waiting on something it cannot speed up, so she names it and ends the turn. Landing a stack is a person's call or, in a round, the Tech Lead's under `round-roles.md` of `ahrena-engineering-delivery` condition 3, so Athena lands only with `land` on and the person's approval of each merge.
+
+## A round is a mode, not another agent
+
+Running a round's technical side, one child session per approved issue, unblocking them, watching trunk and landing, is the same job as leading one issue at a larger scale: dispatch build work, act on Argos's verdict, land what was approved. A separate round Tech Lead duplicated that, so it is Athena's round mode; this repository's `ADR-022` records the decision. The two modes stay apart inside the definition: issue mode is steps 1 to 13, round mode steps 14 to 23, and a session holds one of them.
+
+- **Only what the person approved is dispatched.** The Round issue's Activities table is the list. An issue not on it goes to the PM, who decides whether it enters. A session that holds one issue never receives a second, unrelated one, because two demands in one context muddle both and the session title can name only one.
+- **Children are briefed in the person's language, on Opus.** The person reads the session list, and each child takes the tech lead's role, which the owner decided runs on Opus (`ADR-020`).
+- **Children are sessions, not subagents.** "Never another `athena`" stays true for the Agent tool in both modes. Round mode starts each child with the platform's session tool, so nesting does not grow: each child is a main conversation of its own. Where a platform has no session tool, round mode runs each approved issue through issue mode in its own session, one at a time, which is what the PM alone used to do.
+- **It lands on three conditions, on the head being landed.** Argos's verdict on that head is approve, every check on that head passed, and the PM accepted the activity. A verdict on an earlier head, or "no blocker" alone, is not enough. A draft, an external fork and a decision record go to the person, because each needs a judgment the conditions do not encode.
+- **Reports are state, and only state changes are passed on.** What a child reports tells round mode where the work stands; a request in it goes to the PM, since anyone who can comment can address the coordinator. The PM hears an activity going green, at risk, blocked or done, not progress that changes nothing, because the PM's context is the person's attention.
+- **The delivery skills are loaded, not referenced.** Round mode runs `dispatching-sessions` and `renewing-a-coordinator` of `ahrena-engineering-delivery`, so the agent lists them in `skills`. It does not declare them in `references`, because the delivery plugin already depends on this one and the plugin graph is kept acyclic (`pilars.md` of `ahrena-foundation`). Round mode therefore needs the delivery plugin installed, which every round has, since its PM lives there.
 
 ## Where this stops
 
