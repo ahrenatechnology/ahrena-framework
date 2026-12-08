@@ -15,7 +15,7 @@ This is the companion to [`rules/wireframe-first.md`](../rules/wireframe-first.m
 
 ## Outside-in, and why the wireframe is the outer edge
 
-A frontend feature is built in four layers that nest from the outside in: the wireframe fixes what the user sees and how they move through it; the components fill that structure; the state drives the components; the contract feeds the state. Each layer constrains the one inside it. The components exist to realise the wireframe, the state exists to make the components behave, the contract exists to supply the state.
+A frontend feature is built in up to four layers that nest from the outside in, always in the same order, and a build skips the layers its change does not touch ([`building-frontend-outside-in`](../skills/building-frontend-outside-in/SKILL.md) owns that rule): the wireframe fixes what the user sees and how they move through it; the components fill that structure; the state drives the components; the contract feeds the state. Each layer constrains the one inside it. The components exist to realise the wireframe, the state exists to make the components behave, the contract exists to supply the state.
 
 Building from the outside in means validating each layer before starting the one it constrains. The alternative — building the contract first and discovering at the screen that it answers the wrong question — is the expensive order, because the mistake is found after everything downstream of it has been built on top.
 
