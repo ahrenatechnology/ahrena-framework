@@ -28,6 +28,9 @@ plans rather than builds a layer, and is decided by what it returned instead:
     9. the result matches no `result_excludes` pattern (a value it must never
        quote, such as a fixture's fake key or account identifier)
    10. no line the run added matches an `added_excludes` pattern
+   12. every `bash_matches` pattern matches the command of a Bash call the
+       run made (a script the result's numbers must come from, such as a
+       contrast check, rather than a claim that it ran)
 
 Any case may carry `head_files`, written after the initial commit and left
 uncommitted: a review case's diff against `main`, or the files a layer case
@@ -188,6 +191,8 @@ def decide_outcome(sample: Sample, expect: dict) -> tuple[list[str], dict]:
         for p in expect.get("added_excludes", [])
         if re.search(p, line)
     ]
+    commands = [str(c.args.get("command", "")) for c in sample.calls if c.name == "Bash"]
+    failed += [f"12: no Bash call runs {p}" for p in expect.get("bash_matches", []) if not any(re.search(p, c) for c in commands)]
     return failed, marks
 
 

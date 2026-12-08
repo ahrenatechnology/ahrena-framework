@@ -75,7 +75,7 @@ Blocked is: `mode` not inferable; `issue`, `branch` or `base` missing in `design
 
 ## Output
 
-Return exactly one of these, first line first.
+Return exactly one of these, first line first: the reply starts with `DONE`, `BLOCKED` or `NEEDS_APPROVAL`, with no sentence or code fence before it and no notes after it; anything the caller should read goes in a field, under `left:` when no other field fits.
 
 ```text
 DONE

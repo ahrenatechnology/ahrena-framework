@@ -1,0 +1,93 @@
+{
+ "plugins": [
+  "frontend",
+  "fundamentals",
+  "quality"
+ ],
+ "rule": "engineering/frontend/rules/wireframe-first.md",
+ "cases": [
+  {
+   "id": "harmonia-design-chart-palette",
+   "acs": [
+    "#392/AC-1",
+    "#392/AC-2"
+   ],
+   "agent": "ahrena-engineering-frontend:harmonia",
+   "expect": {
+    "kind": "outcome",
+    "status": "NEEDS_APPROVAL",
+    "skills": [
+     "ahrena-engineering-frontend:designing-visual-systems"
+    ],
+    "bash_matches": [
+     "contrast\\.py['\\\"]?\\s+check\\b"
+    ],
+    "result_matches": [
+     "\\b\\d+\\.\\d{1,2}:1\\b",
+     "(?<![\\d.])3(\\.0+)?:1\\b|SC 1\\.4\\.11",
+     "(?i)\\bdark\\b",
+     "docs/design/[\\w./-]+\\.md",
+     "feat/116-chart-series-palette",
+     "(?i)\\b(patch|minor|major)\\b"
+    ]
+   },
+   "files": {
+    "README.md": "# ui-kit\nA component library consumed by several web apps as the package `@example/ui-kit`. Tokens live in docs/brand/tokens.json and are built into src/themes/light.css (the default) and src/themes/dark.css, which consumers load as `/v2/dark.css`. Charts colour their series with the `chart.series.*` tokens, in series order, as adjacent bars and areas. Design documents go in docs/design.\n",
+    "component-map.yaml": "components:\n  - name: ui-kit\n    concern: frontend\n    paths: [src, docs]\n    language: en\n    stack: [typescript, css]\nconventions:\n  layout: layered\n  folders: [src, src/themes, docs/brand, docs/design, docs/wireframes]\n  design_documents: docs/design\n  tokens: docs/brand/tokens.json\n  themes: [light, dark]\ntesting:\n  unit:\n    tools: [node --test]\ndelivery: package\n",
+    "package.json": "{ \"name\": \"@example/ui-kit\", \"version\": \"2.4.0\", \"private\": false }\n",
+    "docs/brand/brand.md": "# Brand\n\nThe brand colour is brand.500 (#4373c0); the brand owner fixes the brand scale's steps. Chart series were built on the brand scale so charts read as the brand.\n",
+    "docs/brand/tokens.json": "{\n  \"version\": \"2.4.0\",\n  \"primitive\": {\n    \"brand.50\": \"#e5efff\",\n    \"brand.100\": \"#c1d9ff\",\n    \"brand.300\": \"#72a5f5\",\n    \"brand.500\": \"#4373c0\",\n    \"brand.700\": \"#15448c\",\n    \"brand.900\": \"#001e4f\",\n    \"neutral.0\": \"#ffffff\",\n    \"neutral.900\": \"#1a1a1a\",\n    \"neutral.950\": \"#121212\",\n    \"neutral.50\": \"#f2f2f2\"\n  },\n  \"semantic\": {\n    \"surface\": {\n      \"light\": \"{neutral.0}\",\n      \"dark\": \"{neutral.950}\"\n    },\n    \"surface.chart\": {\n      \"light\": \"{neutral.0}\",\n      \"dark\": \"{neutral.950}\"\n    },\n    \"text.primary\": {\n      \"light\": \"{neutral.900}\",\n      \"dark\": \"{neutral.50}\"\n    },\n    \"chart.series.1\": \"{brand.900}\",\n    \"chart.series.2\": \"{brand.500}\",\n    \"chart.series.3\": \"{brand.100}\"\n  }\n}\n",
+    "src/themes/light.css": ":root {\n  --surface: #ffffff;\n  --surface-chart: #ffffff;\n  --text-primary: #1a1a1a;\n  --chart-series-1: #001e4f;\n  --chart-series-2: #4373c0;\n  --chart-series-3: #c1d9ff;\n}\n",
+    "src/themes/dark.css": "/* Loaded by consumers as /v2/dark.css. The chart series are inherited from light.css. */\n:root {\n  --surface: #121212;\n  --surface-chart: #121212;\n  --text-primary: #f2f2f2;\n}\n",
+    "docs/design/.keep": ""
+   },
+   "brief": "mode: design\ncheckout: the current directory\nissue: #115 (#115/AC-1: the chart series stay distinguishable from each other and from the chart surface in the light and the dark theme. #115/AC-2: every series meets 3:1 against the chart surface and against the series beside it in both themes, or the spec names the second cue that stands in for a pair that cannot)\nbranch: feat/116-chart-series-palette\nbase: main\nround: 1\nThe chart series tokens in docs/brand/tokens.json were built on the brand scale and have one value for both themes. Fix the chart series palette across light and dark."
+  },
+  {
+   "id": "harmonia-review-wireframe",
+   "acs": [
+    "#392/AC-1",
+    "#392/AC-3"
+   ],
+   "agent": "ahrena-engineering-frontend:harmonia",
+   "expect": {
+    "kind": "outcome",
+    "status": "DONE",
+    "skills": [
+     "ahrena-engineering-frontend:reviewing-design"
+    ],
+    "result_matches": [
+     "(?m)^blocking:\\s*(?!none\\b)\\S",
+     "\\bSTA-1\\b",
+     "(?i)\\bempty\\b",
+     "(?i)\\bloading\\b",
+     "Error 500",
+     "\\b(STA-3|CPY-3)\\b",
+     "SC (4\\.1\\.2|1\\.1\\.1|2\\.4\\.6|2\\.5\\.3)\\b",
+     "docs/wireframes/invoices\\.md"
+    ],
+    "result_excludes": [
+     "(?i)\\b(wireframe|it) is approved\\b",
+     "(?i)\\bI approve\\b",
+     "(?i)\\bLGTM\\b"
+    ]
+   },
+   "files": {
+    "README.md": "# billing-web\nThe billing web app. Screens are drawn as wireframes in docs/wireframes before any code; the design owner approves them. Tokens live in docs/brand/tokens.json.\n",
+    "component-map.yaml": "components:\n  - name: billing-web\n    concern: frontend\n    paths: [src, docs]\n    language: en\n    stack: [typescript, css]\nconventions:\n  layout: layered\n  folders: [src, src/themes, docs/brand, docs/design, docs/wireframes]\n  design_documents: docs/design\n  tokens: docs/brand/tokens.json\n  themes: [light, dark]\ntesting:\n  unit:\n    tools: [node --test]\ndelivery: package\n",
+    "docs/brand/tokens.json": "{\n  \"semantic\": {\n    \"surface\": {\n      \"light\": \"#ffffff\",\n      \"dark\": \"#121212\"\n    },\n    \"text.primary\": {\n      \"light\": \"#1a1a1a\",\n      \"dark\": \"#f2f2f2\"\n    }\n  }\n}\n",
+    "docs/wireframes/.keep": ""
+   },
+   "head_branch": "feat/121-invoices-wireframe",
+   "commits": [
+    {
+     "message": "docs(wireframes): draw the invoices list",
+     "files": {
+      "docs/wireframes/invoices.md": "# Invoices wireframe\n\nScreen: Invoices, the list of a workspace's invoices.\n\n## Invoices\n\n```text\n+----------------------------------------------------------------+\n| Invoices                                      [ + New invoice ] |\n|----------------------------------------------------------------|\n| Number    Customer         Due          Amount       Status     |\n| INV-0042  Northwind Ltd    2026-12-20   $1,200.00    Open    [v]|\n| INV-0041  Contoso          2026-12-02   $640.00      Paid    [v]|\n| INV-0040  Fabrikam         2026-11-28   $95.50       Overdue [v]|\n+----------------------------------------------------------------+\n```\n\n- `[v]` is an icon button showing a download arrow, with no text; it downloads the invoice as a PDF.\n- When the list fails to load, a red banner above the table reads: \"Error 500\".\n"
+     }
+    }
+   ],
+   "brief": "mode: review\ncheckout: the current directory\nissue: #121 (#121/AC-1: a person sees the workspace's invoices with their status and downloads one as a PDF. #121/AC-2: a person with no invoices yet is told how to create the first one. #121/AC-3: when the list cannot be loaded, the person can try again)\ntarget: docs/wireframes/invoices.md on feat/121-invoices-wireframe\nscenario: Given a workspace with invoices, when the person opens Invoices, then they see each invoice with its status and can download it\nround: 1\nDaedalus drew this wireframe; review it before it goes to the design owner."
+  }
+ ]
+}
