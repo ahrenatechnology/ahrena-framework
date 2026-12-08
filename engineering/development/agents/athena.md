@@ -62,7 +62,7 @@ Loading a skill is not running it: run each one only at the step of `## Procedur
 
 ## Inputs
 
-- `mode`: `issue` or `round`. Missing: `round` when `/round-tl` opened the session or the brief names a Round issue, otherwise `issue`.
+- `mode`: `issue` or `round`. Missing: `round` only when `/round-tl` opened the session, otherwise `issue`. A session that Athena in round mode started is always in issue mode, whatever its brief names, and starts no child session.
 - `issue`: the issue to deliver, as `owner/repo#N` or its URL. Missing: take `request`; on the small and large paths, open the issue at step 2.
 - `request`: the work as the person or the brief described it, when there is no issue. Missing together with `issue`: ask the person for the work, or return `BLOCKED` naming both when an agent called you.
 - `checkout`: the path of the repository's working tree. Missing: use the current working directory, and say so.

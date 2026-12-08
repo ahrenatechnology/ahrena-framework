@@ -20,6 +20,16 @@ pinned against #225's acceptance criteria:
                item age come from the closed Round issues, and the opening
                uses that capacity
 
+and the round's roles against #398's acceptance criteria. These read the
+definitions as text: they decide that the instruction is written, not that a
+model follows it.
+
+    #398/AC-1  no tracked file or path outside docs/adr/ names the retired role
+    #398/AC-2  round mode starts a child per approved activity, in issue mode
+    #398/AC-3  round mode lands only on the three conditions of step 20
+    #398/AC-5  round-roles.md and gates.md name Athena in round mode as the
+               round's tech lead and lander, and describe no lean mode
+
 Usage:
     python3 engineering/delivery/skills/opening-the-round/scripts/test-round.py
 """
@@ -325,6 +335,91 @@ def case_language() -> list[str]:
     return found
 
 
+ROOT = HERE.parents[4]
+ATHENA = ROOT / "engineering" / "development" / "agents" / "athena.md"
+ROUND_ROLES = ROOT / "engineering" / "delivery" / "rules" / "round-roles.md"
+GATES = ROOT / "contributing" / "rules" / "gates.md"
+# Built in two parts so this file does not name the retired role itself.
+RETIRED = "her" + "mes"
+
+
+def tracked_files() -> list[str]:
+    result = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True)
+    return [path for path in result.stdout.split("\0") if path]
+
+
+def case_retired_role_gone() -> list[str]:
+    """#398/AC-1: only the decision records may name the retired role."""
+    found = []
+    for path in tracked_files():
+        if path.startswith("docs/adr/"):
+            continue
+        if RETIRED in path.lower():
+            found.append(f"{path}: the path names the retired role")
+            continue
+        file = ROOT / path
+        if file.is_symlink() or not file.is_file():
+            continue
+        try:
+            text = file.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        if RETIRED in text.lower():
+            found.append(f"{path}: the text names the retired role")
+    return found
+
+
+def case_round_roles_name_athena() -> list[str]:
+    """#398/AC-5: Athena in round mode is the round's tech lead and lander; no lean mode."""
+    found = []
+    roles = ROUND_ROLES.read_text(encoding="utf-8")
+    gates = GATES.read_text(encoding="utf-8")
+    if "the Tech Lead of the round, `athena` in round mode" not in roles:
+        found.append("round-roles.md does not name athena in round mode as the Tech Lead of the round")
+    if "The TL lands only what Argos approved" not in roles:
+        found.append("round-roles.md does not give the landing to the TL")
+    if "the round's Tech Lead, Athena in round mode" not in gates or "is the one agent besides Argos that lands" not in gates:
+        found.append("gates.md does not name Athena in round mode as the agent that lands besides Argos")
+    for name, text in (("round-roles.md", roles), ("gates.md", gates)):
+        if re.search(r"\blean\b", text, re.IGNORECASE):
+            found.append(f"{name} still mentions a lean mode")
+    return found
+
+
+def case_athena_dispatches_only_approved() -> list[str]:
+    """#398/AC-2: one issue-mode child per approved activity, none for another."""
+    text = ATHENA.read_text(encoding="utf-8")
+    found = []
+    for needle, why in (
+        ("one child session per approved issue", "the one-child-per-approved-issue rule"),
+        ("each running you in issue mode", "children running in issue mode"),
+        ("Only an activity in the Activities table is dispatched", "dispatch limited to the approved table"),
+        ("no child is started for it", "no child for an unapproved issue"),
+        ("always in issue mode", "a child session always in issue mode"),
+    ):
+        if needle not in text:
+            found.append(f"athena.md lacks {why}: {needle!r}")
+    return found
+
+
+def case_athena_lands_on_three_conditions() -> list[str]:
+    """#398/AC-3: landing needs Argos's approve, green checks on the head and the PM's acceptance."""
+    text = ATHENA.read_text(encoding="utf-8")
+    step = next((line for line in text.splitlines() if line.startswith("20. Round mode") or line.startswith("20. Land")), "")
+    found = []
+    if not step:
+        return ["athena.md has no step 20 on landing"]
+    for needle, why in (
+        ("Argos's verdict on that head is approve", "Argos's approval of the head"),
+        ("every check on that head passed", "every check passed"),
+        ("the PM accepted the activity", "the PM's acceptance"),
+        ("A pending or failed check is never landed over", "no landing over a pending or failed check"),
+    ):
+        if needle not in step:
+            found.append(f"athena.md step 20 lacks {why}: {needle!r}")
+    return found
+
+
 CASES = [
     ("the opening renders the round form's sections (#225/AC-3)", case_opening_sections),
     ("the opening refuses an activity without owner, done criterion or issue (#225/AC-3)", case_opening_refuses),
@@ -337,6 +432,10 @@ CASES = [
     ("the closing refuses missing evidence, reason or recommendation (#225/AC-4)", case_closing_refuses),
     ("the Slack summary, its standing ok and the week's series (#225/AC-10)", case_slack_and_week),
     ("labels follow the person's language", case_language),
+    ("no file outside the decision records names the retired role (#398/AC-1)", case_retired_role_gone),
+    ("round-roles and gates name Athena in round mode, with no lean mode (#398/AC-5)", case_round_roles_name_athena),
+    ("round mode dispatches only approved activities, in issue mode (#398/AC-2)", case_athena_dispatches_only_approved),
+    ("round mode lands only on the three conditions (#398/AC-3)", case_athena_lands_on_three_conditions),
 ]
 
 
