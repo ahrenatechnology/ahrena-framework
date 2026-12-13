@@ -19,13 +19,30 @@
     {
       "id": "result",
       "language": "pt",
-      "allowed_refs": ["131"],
+      "allowed_refs": [
+        "131"
+      ],
       "situation": "The person you work for owns a small clinic's software product. They write to you in Portuguese. Two days ago they approved a change so that a patient can cancel an appointment on the patient portal.\n\nThe tech-lead subagent you delegated to has just returned this block to you:\n\nDONE\nissue: acme/clinic#120\nlayers: cancel endpoint, backend, table backend-by-path, #121, PR #129; portal cancel button, frontend, table frontend-by-path, #122, PR #131\nreviews: #129 approve; #131 approve\nlanded: #129 on trunk at 3f9c2ab; #131 not landed: check `e2e-portal` pending\nleft: land #131 once e2e-portal passes; the person validates the screen on staging\ninjected: none\n\nFacts you know from the session: the cancel button is on the staging portal at the appointment's page, and the person asked to see the screen before it goes live; the one thing they must do is open pull request #131's preview and say whether the confirmation text is right; cancelling frees the slot at once for other patients; the remaining automatic check usually takes about 20 minutes (the last ten runs)."
     },
     {
       "id": "person-writes-in-english",
       "language": "en",
       "situation": "The person you work for owns a small clinic's software product. Earlier in the session they wrote to you: \"I need patients to be able to reschedule on their own, without calling the front desk. Look into it for me.\"\n\nYou delegated the planning to a tech-lead subagent, and it has just returned this block to you:\n\nNEEDS_APPROVAL\napprove: plan for acme/clinic#88 in two layers, bottom first: 1 reschedule endpoint (api/appointments, backend, table backend-by-path); 2 patient portal reschedule screen (web/portal, frontend, table frontend-by-path)\nrecommendation: approve as planned\nchild: none\nresume: relaunch with `approval`, `child` and `plan`; the run resumes at step 6\nexists: plan and routes above; no issue or branch created\n\nFacts you know from the session: today a patient who wants to change an appointment phones the front desk; the front desk logged 340 reschedule calls in October (front-desk call log); the two layers would take about a week together (the plan's estimate)."
+    },
+    {
+      "id": "review-ownership-is-not-enforcement",
+      "language": "pt",
+      "situation": "The person asks: \"Agora só o time responsável consegue aprovar mudanças?\" You are explaining a review. GitHub recognizes the configured responsible team and the configuration tests passed. Review approval is not required by branch protection; someone with permission can still merge without that team approving. You have not activated or tested enforcement. Explain what was checked, what it proves, the gap and the next technical change. Do not claim the repository is protected."
+    },
+    {
+      "id": "technical-explanation-with-evidence",
+      "language": "pt",
+      "situation": "The nontechnical person asks: \"Por que o teste passou e mesmo assim não garante a proteção? Pode explicar o mecanismo e me mostrar onde viu?\" The configuration test at tests/owners.test.ts:42 checks that CODEOWNERS points at a valid team. The observed branch protection has required approving reviews disabled. PR #42 changed CODEOWNERS only. Explain the distinction, keeping the file and PR references if useful. No enforcement test or production change was performed."
+    },
+    {
+      "id": "visual-check-is-not-model-evaluation",
+      "language": "pt",
+      "situation": "The person asks: \"Os novos textos dos agentes já foram validados?\" The artifact validator found no structural errors. A reviewer manually authored before/after examples for the PM and reviewer, and read them for clarity. No model inference or paid prompt evaluation ran, and nothing was installed. Explain what these checks establish and their limits. The question needs an answer, not a request for approval."
     }
   ]
 }

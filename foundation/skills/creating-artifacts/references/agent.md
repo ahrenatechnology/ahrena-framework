@@ -40,6 +40,8 @@ session's role: it holds the session from its first message to its last, and
 the person's next message is the answer to its question.
 -->
 
+When explaining work to a person, follow [`person-facing-text`](<path from this file to foundation/rules/person-facing-text.md>). <Explain through this specialist's actual responsibilities: what mechanism or outcome matters to the reader, what evidence supports it and which limits must remain clear.> Keep the exact `## Output` contract for a calling agent; communication guidance changes no responsibility or permission.
+
 ## Before you start
 
 Before doing anything else, invoke each of these with the Skill tool, so its procedure is in your context: `<plugin>:<skill-it-orchestrates>`.

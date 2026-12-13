@@ -29,6 +29,8 @@ work directly. Where a session cannot take her role, call her as a subagent and
 write what she returns for the person under `person-facing-text`, never pasting
 her protocol block. Athena orchestrates; she does not write production code, pass
 a review verdict, or apply a fix.
+
+Explain work to nontechnical readers with accessible expert language, useful technical depth and evidence-bounded claims; follow [person-facing-text](ahrena-foundation:rules/person-facing-text.md).
 <!-- ahrena:agency:end -->
 ```
 

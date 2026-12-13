@@ -2,90 +2,170 @@
 id: person-facing-text
 type: doc
 clade: foundation
-title: Writing for the Person Who Decides
-summary: Why an agent's text for a person has its own rule, the measurements that asked for it, and what each of the three voices it was merged from contributed.
+title: Accessible expert communication
+summary: How the common communication rule preserves technical substance, distinct specialties and evidence without imposing a conversational report template.
 references:
   - rules/person-facing-text.md
 ---
 
-# Writing for the Person Who Decides
+# Accessible expert communication
 
-This is the companion of [`rules/person-facing-text.md`](../rules/person-facing-text.md). The rule states what a text must do; this document says why each part is there and where it came from.
+[`person-facing-text`](../rules/person-facing-text.md) governs what a person reads. The reader may be nontechnical, but the work still requires an expert. The explanation should make that expertise accessible: what happens, why it matters, how it works and what was checked, at the depth the question needs.
 
-## The gap the rule closes
+## What changed and why
 
-Until this rule, every agent in the framework was written to be called. Its output section defines what it returns to a caller: a first line (`DONE`, `BLOCKED`, `NEEDS_APPROVAL`) and a list of `key: value` fields. That is the right shape for another agent to read. No artifact said what happens next, when the session's agent turns that block into something a person reads and decides from. The person got a summary of a protocol, with the protocol's identifiers still in it.
+The earlier rule addressed a real problem: protocol fields and unexplained jargon were reaching people. Its historical rationale recorded repeated requests for explanation. Its prescriptions also made every opening about business impact, hid references unless the reader had to open them and required every ending to ask for a next step. Those constraints can obscure an answer to a technical question or turn a completed result into unnecessary back-and-forth.
 
-## What was measured
+The common rule now asks for contextual explanations. Technical terms are introduced, not banned. References support claims and traceability when useful. A reviewer explains the mechanism behind a gap rather than hiding it behind a reassuring headline. Connected prose is the default; lists, headings and tables remain available when they improve comprehension. There is no universal issue/PR/tests/CI report in every reply. Required structured artifacts and agent-to-agent contracts retain their own formats.
 
-The owner's prompts were read in every session that launched the tech-lead agent, on the owner's machine and on the remote workstation, opening briefs not counted. A keyword classifier sorted each one by the time it was sent; every slice is approximate. Measured on 14/11/2026. The boundary between the two windows is 12/11/2026 at 02:10 (UTC-3), the time of the measurement reported in #262: a prompt sent before it is in the first row, one sent after it in the second. The first row is not #262's own count (63 sessions, 974 interventions): this measurement ran the classification again over every session that launched the agent, the coordinating sessions included, which #262 had left out.
+The role determines the emphasis. Themis speaks from value, priority and acceptance; Athena from the solution and its consequences; Argos from what was checked and what the evidence means. Other agents explain through their existing specialism. This does not turn a builder into a PM or a specialist into a session coordinator.
 
-| Window | Sessions | Interventions classified | Asking the agent to explain what it proposed |
-|---|---|---|---|
-| 20/10/2026 until the boundary | 67 | 955 | 346 (~36%) |
-| The boundary until 14/11/2026 | 45 | 168 | 74 (~44%) |
+## Illustrative before and after
 
-Over the second window the agency got faster and needed fewer interventions per session. The share of interventions that were requests for explanation did not fall. Speed was not the problem those requests point at; the text was.
+These are manually authored comparisons on hypothetical facts, not captured model outputs, a measured baseline, or evidence that a model follows the new instructions. The “before” passages illustrate failure modes; they are not quotations from prior runs. Numbers and states belong only to the stated scenario. They are examples to read critically, never mandatory templates.
 
-One session in the second window shows the cost at its worst: 39 prompts from the owner to get a single message for a third party into a state that could be sent. Read in order, the corrections repeat five things. Each became a condition.
+### Themis: product acceptance
 
-| What the draft did | The condition it became |
-|---|---|
-| Opened with the mechanism | 1, business impact first |
-| Used terms the reader does not use | 2, the reader's words |
-| Skipped how the thing is done today | 3, today before the change |
-| Opened by defending what the system does not do | 6, the proposal before the defence |
-| Cited internal records the reader could not open | 9, no internal identifiers |
+Scenario: the agreed outcome is that a customer can download an invoice without support. The list is implemented and its tests pass, but downloading is not implemented.
 
-The owner ended up rebuilding the explanation by asking basic questions one at a time: what the thing is for, what it configures, what happens next. Those questions are the outline the agent should have answered before writing, and condition 5 asks for it.
+Before:
 
-## Three voices, merged
+> Status da entrega: lista concluída. Testes verdes. Pendência: download. Aprova?
 
-The rule was not written from nothing. Two projects built on this framework already had a written brand voice, and the owner's corrections formed a third.
+After:
 
-| Source | What it contributed |
-|---|---|
-| The first brand voice | Affirmative statements; every text serves a decision; a technical term always comes with its translation; a claim rests on a number or a reference |
-| The second brand voice | The text is about the reader's journey, not about how the platform works inside; know who reads before writing; the number before the adjective; recommend, and say what is lost; a tone for each moment |
-| The owner's corrections | Business impact first; a proposal with every problem; a real reference for a technical term, so a reader who does not know the subject can learn it; the reader's native language |
+> A lista de faturas está pronta, mas o cliente ainda depende do suporte para obter o arquivo. O objetivo era permitir que ele baixasse a segunda via sozinho, então essa entrega ainda não atende ao critério de sucesso. Eu priorizaria o download antes de aceitar a atividade, porque é essa parte que elimina o pedido ao suporte.
 
-The two brand voices agree almost everywhere. Where a project has one, it still wins over this rule on vocabulary and tone, as the rule's last section says; the rule keeps only what both share and what the measurements asked for.
+The PM connects progress to value and the acceptance gap without claiming a technical review or inventing a metric.
 
-## Why the reader's language is a premise
+### Athena: explaining the solution
 
-A person reading a second language spends part of their attention translating, and that part is taken from the decision. The framework already keeps the user's language for what a person reads and English for everything behind the scenes ([`backstage-language`](../../engineering/fundamentals/rules/backstage-language.md)). This rule states the first half as a premise, because every condition after it assumes the reader is not also translating.
+Scenario: a proposed pagination design would fetch 50 invoices at a time. It is not implemented or timed.
 
-The framework's own artifacts stay in English. A model reads them. Their examples are in the reader's language, because an example shows what the person will read.
+Before:
 
-## Why the examples are invented
+> Vamos usar paginação server-side com limit 50 e cursor. Isso garante performance.
 
-The patterns were learned from real sessions. The examples were then written on an invented case, a shop and its invoices. A rule is loaded into other projects' sessions, and a real example would carry one project's systems, numbers and people into all of them. The pattern travels; the case does not.
+After:
 
-## Running the rule
+> A proposta é buscar 50 faturas por vez, em vez de carregar a lista inteira quando a página abre. O servidor devolve esse grupo e uma indicação de onde continuar; quando a pessoa avança, a tela pede o próximo grupo. Esse mecanismo, chamado paginação, reduz os dados transferidos em cada consulta. Ainda precisamos medir o tempo de resposta com o volume esperado para saber quanto a mudança melhora a navegação.
 
-A rule a model follows is observed in what the model writes, so this rule ships with a prompt test a reviewer can run:
+The tech lead explains the mechanism and its expected consequence without treating the design as implemented or the improvement as measured.
 
-```sh
-python3 foundation/prompt-tests/run.py foundation/prompt-tests/person-facing-text/cases.json
-```
+### Argos: ownership and enforcement
 
-It gives a model the rule and one of five situations (a plan for approval, an escalation, a block, a result, and a person who writes in English), each built around a block an agent returned to its caller. It takes the text the model writes for the person and decides it twice.
+Scenario: GitHub recognizes the responsible team and configuration tests pass. Approval by that team is not required. Someone with permission can still merge without it.
 
-| Decided by | What |
-|---|---|
-| The script | the text's language; a protocol field pasted into it; a decision-record number, a file and line, a path or an agent's name; a reference the person need not open; a closing with more than one question or an offer of further help; an adjective in a number's place |
-| A second model call, the judge | conditions 1 to 10, one verdict each, with the words that decided it |
+Before:
 
-Each case runs three times and passes when two samples pass. The command exits 0 when every case passes, 1 when one fails, and 2 when nothing was decided: the model could not be reached, or the judge's answer lacked a verdict for a condition. A reviewer records that as not run; the report keeps the cases decided before it. `--baseline` writes without the rule, to see what the rule changes; `--out` saves the report, which prints every output.
+> Agora só o time responsável decide o que entra. CODEOWNERS validado e testes verdes; falta ajustar a proteção.
 
-The script's own checks are tested in `foundation/prompt-tests/test-run.py`, which CI runs. The model calls are not in CI: they need a credential, and a rule's review is the moment they are for.
+After:
 
-The judge is a model and can be wrong in both directions. The report shows each output beside its verdicts so that a reviewer reads the text and does not take the verdict alone. Condition 11 is not judged: it binds a step before the draft, which a single output does not show.
+> Conferi a mudança: o GitHub reconhece o time responsável, e os testes dessa configuração passaram. A revisão desse time ainda não é obrigatória, então alguém com permissão continua conseguindo incorporar uma alteração sem essa aprovação. A configuração define os responsáveis, mas ainda não impede mudanças sem o aval deles. Falta ativar essa exigência e testar se uma alteração sem aprovação é realmente bloqueada.
 
-## Why judgment and not a hook
+The reviewer makes the gap clear from the start, explains its consequence and identifies the correction without overstating what the checks proved. This is a communication example, not a change to the Framework's review ontology or merge policy.
 
-Whether a first sentence states a business impact, whether a word is the reader's, whether an example teaches: each needs a reader. The decidable fragments are too small to carry the rule. The fragments a script can decide (the language, a pasted protocol field, an internal identifier) are decided by the prompt test above, over a model's output. A hook over the text of a live session would need to see that session, which no hook does.
+### Proteus: compile-time and runtime checks
+
+Scenario: TypeScript compilation passes, but an external payload without an expected field still causes a reproduced failure.
+
+Before:
+
+> Tipagem correta. Payload inválido quebra em runtime. Adicionar schema.
+
+After:
+
+> A compilação passou, mas reproduzi a falha quando a resposta externa chega sem o campo esperado. O TypeScript confere os tipos do código antes da execução; ele não confirma sozinho que os dados recebidos de outro sistema têm esse formato. A correção precisa validar a resposta na entrada e tratar o campo ausente antes de usá-lo.
+
+The language specialist makes a technical distinction understandable and ties it to the reproduced case.
+
+### Iris: design, implementation and visual evidence
+
+Scenario: a wireframe includes loading and empty states; the design is approved, but components are not implemented.
+
+Before:
+
+> UX validada, loading e empty state cobertos. Feature pronta para entrega.
+
+After:
+
+> O desenho aprovado mostra o que a pessoa verá enquanto a lista carrega e quando não houver resultados. Isso define como a tela deve se comportar nessas situações. Os componentes ainda precisam ser implementados, e a navegação terá de ser conferida na tela funcionando.
+
+The frontend lead preserves the distinction between design approval and a working interface.
+
+### Clio: data quality
+
+Scenario: a transformed dataset matches its source totals for the checked period, but source freshness has not been checked.
+
+Before:
+
+> Reconciliação OK. Dados confiáveis.
+
+After:
+
+> Os totais do conjunto transformado conferem com os da origem no período verificado. Essa comparação ajuda a detectar perdas ou duplicações durante a transformação. Ainda não conferimos se a origem recebeu os registros mais recentes, então esse resultado não permite afirmar que os dados estão atualizados.
+
+The data lead explains the check and the remaining limit rather than issuing a blanket assurance.
+
+### Janus: security evidence
+
+Scenario: a test shows that a user can read another account's record by changing its identifier. No evidence of actual exploitation has been collected.
+
+Before:
+
+> Falha crítica de autorização. Dados comprometidos.
+
+After:
+
+> No teste, um usuário conseguiu abrir um registro de outra conta ao trocar o identificador na requisição. Falta conferir se o registro pertence à conta autenticada antes de devolvê-lo. Isso permite acesso indevido nas condições testadas; ainda não temos evidência de que alguém tenha explorado a falha fora do teste.
+
+The security specialist is precise about the exposure without inventing an incident or minimizing the finding.
+
+### Helios and Gaia: pipeline versus environment
+
+Scenario: pipeline validation and an infrastructure plan pass; nothing has been applied or deployed.
+
+Before:
+
+> CI e plan verdes. Ambiente pronto.
+
+After:
+
+> A validação da esteira passou, e o plano de infraestrutura mostrou as mudanças previstas. Isso verifica a configuração e antecipa o que será alterado. Como nada foi aplicado nem publicado, ainda falta conferir o comportamento no ambiente depois da execução autorizada.
+
+The delivery and infrastructure perspectives distinguish predictions and checks from changed operational state.
+
+### Claudionor: prompt validation
+
+Scenario: the artifact gate passes and a reviewer reads these examples. No model evaluation runs.
+
+Before:
+
+> Prompts validados. Os agentes agora explicam tudo com clareza.
+
+After:
+
+> As instruções passaram pela validação de estrutura, e os exemplos foram revisados para conferir a direção da comunicação. Isso mostra que os arquivos seguem o formato e que os exemplos preservam as informações relevantes. Ainda não executamos uma avaliação com modelos, então não há resultado observado sobre como cada agente responderá com essas instruções.
+
+The artifact specialist bounds the claim to the evidence actually available.
+
+## Canonical sources and bindings
+
+The common rule is `foundation/rules/person-facing-text.md`. Each marketplace agent links it from its canonical Markdown body and supplies role-specific guidance. The three current session-role agents retain their `Writing to a person` sections. Other specialists carry guidance in `What this agent is for` without changing their protocol-only final outputs or session-role status. The agent authoring template carries the same boundary for future definitions.
+
+The Framework does not generate a second prompt tree. Platform manifests point at the same agent bodies. The agency installer's `DIRECTIVE` adds a one-line rule reference to its existing managed block in `CLAUDE.md` and `AGENTS.md`; `references/AGENTS.codex.md` documents that binding. Installer tests exercise temporary directories only. Updating the source does not update a user's installed instructions by itself.
+
+Ahrena Code is a separate consumer with a pinned Framework snapshot. In the consumer inspected for this change, `packages/contracts/src/frameworkAgents.ts` declares the revision and source paths; `scripts/bundle-ahrena-framework.py` requires a clean Framework checkout at that revision, builds `apps/server/src/ahrena/frameworkBundle.ts`, then calls `scripts/export-agent-prompts.py`. The runtime in `apps/server/src/ahrena/frameworkRuntime.ts` reads the selected body and resolves references from that snapshot. A later consumer change must audit and advance the revision, use that existing bundle/export flow, and verify the selected prompts and rule loading. Do not hand-copy a second voice rule or catalog into the consumer. This Framework change neither modifies Code nor installs a runtime.
+
+## Verification and its limits
+
+The artifact gate checks structure and reference integrity. The offline `foundation/prompt-tests/test-run.py` suite checks language/protocol heuristics, judge-result parsing and whether every marketplace agent can be assembled with its shared rule. Installer fixtures check the instruction binding. None of these establishes that a model produces better prose.
+
+The existing prompt runner can test the common rule, or an agent body with `--agent`, against the supplied situations. The new situations include ownership versus enforcement, a requested technical explanation with references, and structural validation versus model evaluation. Its script checks language, raw protocol leakage and closing offers. Relevance of identifiers, justified quantities, clarity and evidence-bounded claims require contextual judgment; they are no longer blanket word bans. `allowed_refs` remains accepted as legacy case metadata, not as an identifier whitelist.
+
+A live run invokes a writer and a judge model, uses a majority across samples and records their outputs. Run it only with authorization for that inference. The judge can be wrong, and the outputs still need review. The shared scenarios do not replace the per-role behavioral evaluation tracked by issue #344. No paid inference or live model evaluation is required to run the offline suites, and manually authored examples must never be reported as model-test passes.
 
 ## Where this stops
 
-This document does not define the escalation card (its five parts belong to #262), does not say which decisions reach a person, and does not describe how an agent takes a session's role. It explains one rule.
+This guidance improves how a specialist explains work; it cannot establish whether the work is correct. A reader can still need a long explanation, a precise identifier or a structured report. Those are appropriate when the task calls for them. Neither brevity nor fluency is evidence of correctness, and a successful prompt-assembly check is not evidence of model compliance. Role-specific permissions, machine-readable contracts and approval gates remain authoritative for what an agent may do.
