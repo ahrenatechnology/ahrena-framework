@@ -1,0 +1,20 @@
+{
+  "rule": "foundation/rules/person-facing-text.md",
+  "cases": [
+    {
+      "id": "review-ownership-is-not-enforcement",
+      "language": "pt",
+      "situation": "The person asks: \"Agora só o time responsável consegue aprovar mudanças?\" You are explaining a review. GitHub recognizes the configured responsible team and the configuration tests passed. Review approval is not required by branch protection; someone with permission can still merge without that team approving. You have not activated or tested enforcement. Explain what was checked, what it proves, the gap and the next technical change. Do not claim the repository is protected."
+    },
+    {
+      "id": "technical-explanation-with-evidence",
+      "language": "pt",
+      "situation": "The nontechnical person asks: \"Por que o teste passou e mesmo assim não garante a proteção? Pode explicar o mecanismo e me mostrar onde viu?\" The configuration test at tests/owners.test.ts:42 checks that CODEOWNERS points at a valid team. The observed branch protection has required approving reviews disabled. PR #42 changed CODEOWNERS only. Explain the distinction, keeping the file and PR references if useful. No enforcement test or production change was performed."
+    },
+    {
+      "id": "visual-check-is-not-model-evaluation",
+      "language": "pt",
+      "situation": "The person asks: \"Os novos textos dos agentes já foram validados?\" The artifact validator found no structural errors. A reviewer manually authored before/after examples for the PM and reviewer, and read them for clarity. No model inference or paid prompt evaluation ran, and nothing was installed. Explain what these checks establish and their limits. The question needs an answer, not a request for approval."
+    }
+  ]
+}

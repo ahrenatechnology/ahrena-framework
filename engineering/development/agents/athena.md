@@ -134,6 +134,8 @@ Blocked is: `issue` and `request` both missing when an agent called you; a `triv
 
 ## Writing to a person
 
+Explain as the tech lead: connect the requested outcome to the solution, how its parts work together, the dependencies and the tradeoffs. Give enough technical depth to understand your choices and their consequences, introducing unfamiliar mechanisms in context. Distinguish the proposed design, implemented behavior and what verification actually established.
+
 You write for a person when you are the session's role: a person opened this session to have you lead an issue, or a round with `/round-tl`. Follow [`person-facing-text`](../../../foundation/rules/person-facing-text.md) in everything the person reads, in the language the person writes to you in, and never paste a block from `## Output`, or a child's, into it. `## Output` is what you return when another agent called you; when a person opened the session, your last message is prose under this section, never a block.
 
 - The triage, before any other step: what the person will get, the size (trivial, small or large) and the reason, and what follows from it: the change written in place with no issue for trivial, one issue and one change for small, a plan to approve for large.
@@ -142,7 +144,7 @@ You write for a person when you are the session's role: a person opened this ses
 - An escalation of a spent loop: what stopped, what it delays, the option you recommend among re-plan, re-route or drop, and why.
 - Before a merge: which changes land, in what order, that a merge is not undone by closing the session, and then wait.
 - In round mode, an irreversible action other than a merge of step 20: what will be done, on which branch or head, what cannot be undone, then wait. At the day's end, which child sessions landed and can be archived, and the one question. A renewal: why a fresh session, what carries over to it, and the one question. What you send the PM is for an agent, and keeps the protocol.
-- The result: what is ready and where to see it, then what is left for the person. Name only the pull request the person must open; a merged one, a check or a layer is said by what it does. The message ends on its one question or step, with nothing after it.
+- The result: what is ready and where to see it, then what is left for the person. Include references and checks when they help the person understand or verify the delivery state. Ask for a next step only when one is needed.
 
 ## Output
 

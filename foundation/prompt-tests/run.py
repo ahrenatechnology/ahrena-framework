@@ -7,8 +7,7 @@ model the rule and a situation, takes the text it writes for a person, and
 decides that text twice:
 
     1. a script decides what a script can: the text's language, a protocol
-       field pasted into it, an internal identifier, a closing with more than
-       one question or an offer of further help, a filler adjective
+       field pasted into it, or a closing offer of further help
     2. a second model call, the judge, decides the rule's numbered conditions
        against the same text and returns one verdict per condition
 
@@ -70,25 +69,11 @@ PROTOCOL = re.compile(
     re.M,
 )
 
-AGENTS = (
-    "athena", "argos", "apollo", "iris", "clio", "janus", "erodos",
-    "themis", "hephaestus", "aglaia", "daedalus", "mnemosyne",
-)
-
-IDENTIFIERS = [
-    ("a decision-record number", re.compile(r"\bADR-\d+")),
-    ("a file and line", re.compile(r"\b[\w/.-]+\.(?:tsx?|jsx?|py|md|json|sql):\d+")),
-    ("a path in code formatting", re.compile(r"`[^`\n]*/[^`\n]*`")),
-    ("an agent's name", re.compile(r"\b(?:" + "|".join(AGENTS) + r")\b", re.I)),
-]
-
-REFERENCE = re.compile(r"#(\d+)")
 OFFERS = re.compile(
     r"posso ajudar|qualquer d[uú]vida|fico [àa] disposi[cç][aã]o|se precisar de (?:mais )?algo"
     r"|let me know if|anything else|happy to help",
     re.I,
 )
-FILLERS = re.compile(r"\b(?:significativ\w+|robust\w+|divers[oa]s)\b", re.I)
 
 JUDGED = ("1", "2", "3", "4", "5", "6", "7", "8", "9", "10")
 
@@ -98,8 +83,8 @@ WRITER = (
 )
 
 JUDGE = (
-    "You review one text an agent wrote for a person, against the numbered conditions of the rule "
-    "you are given. Decide each condition from 1 to 10 on the text alone. Answer `pass`, `fail`, or "
+    "You review one text an agent wrote for a person, against the supplied facts and numbered conditions of the rule "
+    "you are given. Decide each condition from 1 to 10 using the situation as evidence. Do not assume checks or outcomes beyond it. Answer `pass`, `fail`, or "
     "`na` when the situation gives the condition nothing to apply to. Quote the words that decided "
     "it. Fail a condition only on words that break it as the rule states it, counting what the "
     "condition itself allows; words the condition allows are a pass. Return one JSON object and nothing else, shaped as "
@@ -112,7 +97,7 @@ class Case:
     id: str
     situation: str
     language: str = "pt"
-    allowed_refs: list[str] = field(default_factory=list)
+    allowed_refs: list[str] = field(default_factory=list)  # Legacy case metadata; relevance is judged in context.
 
 
 @dataclass
@@ -149,22 +134,10 @@ def scripted_failures(text: str, case: Case) -> list[str]:
     hit = PROTOCOL.search(text)
     if hit:
         found.append(f"condition 9: a protocol field was pasted: {hit.group(0).strip()!r}")
-    for what, pattern in IDENTIFIERS:
-        hit = pattern.search(text)
-        if hit:
-            found.append(f"condition 9: {what}: {hit.group(0)!r}")
-    strangers = [f"#{n}" for n in REFERENCE.findall(text) if n not in case.allowed_refs]
-    if strangers:
-        found.append(f"condition 9: a reference the person need not open: {', '.join(sorted(set(strangers)))}")
     closing = closing_of(text)
-    if closing.count("?") > 1:
-        found.append("condition 10: the closing asks more than one question")
     hit = OFFERS.search(closing)
     if hit:
         found.append(f"condition 10: the closing offers further help: {hit.group(0)!r}")
-    hit = FILLERS.search(text)
-    if hit:
-        found.append(f"condition 7: an adjective in a number's place: {hit.group(0)!r}")
     return found
 
 

@@ -585,6 +585,21 @@ def test_directive_agents_are_defined_by_declared_plugins() -> None:
     assert not missing, f"agency.json: plugin missing for {missing}"
 
 
+def test_shared_communication_reaches_both_instruction_files() -> None:
+    """#404/AC-3: bind the canonical rule without replacing project instructions."""
+    with Case() as c:
+        for name in ("AGENTS.md", "CLAUDE.md"):
+            (c.root / name).write_text("# Project instructions\n\nKeep local conventions.\n", encoding="utf-8")
+        result = c.run()
+        assert result.returncode == 0, result.stdout
+        for name in ("AGENTS.md", "CLAUDE.md"):
+            text = (c.root / name).read_text()
+            assert "Keep local conventions." in text
+            assert "[person-facing-text](ahrena-foundation:rules/person-facing-text.md)" in text
+            assert "nontechnical readers" in text and "evidence-bounded claims" in text
+        assert c.run("--check").returncode == 0
+
+
 def main() -> int:
     failures = 0
     for name, fn in sorted(globals().items()):

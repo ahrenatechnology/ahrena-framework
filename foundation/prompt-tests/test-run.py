@@ -6,7 +6,7 @@ that must fail each one, and so are the judge's answer parsing and the rule
 that a case passes on most of its samples. The model calls are not exercised:
 they need a credential, and what they return is what the test is for.
 
-Covers #291/AC-6.
+Covers #291/AC-6 and #404/AC-4.
 
 Usage:
     python3 foundation/prompt-tests/test-run.py
@@ -61,20 +61,15 @@ CASES = [
     ("a pasted protocol field fails", lambda: has(failures(GOOD + "\n\nresume: relaunch com a aprovação"), "protocol field")),
     ("a word that only resembles a field passes",
      lambda: not has(failures("O que existe hoje é uma planilha.\n\n" + GOOD), "protocol field")),
-    ("a decision-record number fails", lambda: has(failures("Segue a emenda do ADR-012.\n\n" + GOOD), "decision-record")),
-    ("a file and line fails", lambda: has(failures("O erro está em Reschedule.tsx:142.\n\n" + GOOD), "file and line")),
-    ("a path in code formatting fails", lambda: has(failures("Mexe em `web/portal`.\n\n" + GOOD), "path in code")),
-    ("an agent's name fails", lambda: has(failures("O Argos pediu mudanças.\n\n" + GOOD), "agent's name")),
-    ("a reference the person need not open fails", lambda: has(failures("A parte 1 entrou no #95.\n\n" + GOOD), "#95")),
-    ("a reference the case allows passes",
-     lambda: not has(failures("Abra o #131 e veja a tela.\n\n" + GOOD, allowed_refs=["131"]), "need not open")),
-    ("two questions in the closing fail",
-     lambda: has(failures(GOOD.replace("Aprova as três entregas?", "Aprova? Ou prefere só duas?")), "more than one question")),
-    ("a question earlier in the text does not count against the closing",
-     lambda: not has(failures("Por que isso importa? Porque a recepção atende 340 ligações.\n\n" + GOOD), "more than one")),
+    ("contextual technical references are left to judgment, not banned",
+     lambda: failures("O Argos verificou a regra do ADR-012 em `web/portal`, Reschedule.tsx:142, no PR #95.\n\n" + GOOD) == []),
+    ("a complete result need not end in a question",
+     lambda: failures("A configuração foi validada. A proteção ainda não foi ativada.") == []),
+    ("necessary grouped questions are left to contextual judgment",
+     lambda: failures(GOOD.replace("Aprova as três entregas?", "Qual conta recebe o acesso? Por quanto tempo?")) == []),
     ("a closing offer of help fails",
      lambda: has(failures(GOOD + "\n\nQualquer dúvida, é só chamar."), "offers further help")),
-    ("a filler adjective fails", lambda: has(failures("O volume é significativo.\n\n" + GOOD), "adjective")),
+    ("quantified or unsupported adjectives need contextual judgment", lambda: failures("O volume é significativo.\n\n" + GOOD) == []),
     ("the judge's answer is read out of surrounding prose",
      lambda: run.parse_verdicts("Here it is:\n" + verdicts() + "\nDone.")["3"]["verdict"] == "pass"),
     ("a judged failure reaches the sample's failures",
@@ -114,6 +109,8 @@ CASES += [
      lambda: raises(lambda: run.parse_verdicts(json.dumps({"1": {"verdict": "pass"}})))),
     ("an unknown verdict is an error, not a pass",
      lambda: raises(lambda: run.parse_verdicts(verdicts(**{"2": {"verdict": "maybe"}})))),
+    ("the opt-in communication scenarios load without model calls",
+     lambda: len(run.load(HERE / "person-facing-text" / "communication-scenarios.json")[1]) == 3),
     ("the shipped cases load, each against a rule that exists",
      lambda: len(run.load(HERE / "person-facing-text" / "cases.json")[1]) == 5),
 ]
@@ -146,6 +143,16 @@ CASES += [
           "--agent", str(HERE / "test-run.py"), "--runner", "false"],
          capture_output=True, text=True).stderr),
 ]
+
+
+def catalog_instructions_load() -> bool:
+    """#404/AC-4: every marketplace agent reaches the shared rule offline."""
+    catalog = json.loads((REPO / ".claude-plugin/marketplace.json").read_text())
+    agents = [p for plugin in catalog["plugins"] for p in (REPO / plugin["source"]["path"]).glob("agents/*.md")]
+    return bool(agents) and all("THE RULE" in run.agent_instructions(p, RULE_PATH, "THE RULE") for p in agents)
+
+
+CASES += [("every marketplace agent loads its body with the common rule", catalog_instructions_load)]
 
 
 def not_run(runner: str, out: Path) -> tuple[int, str]:
