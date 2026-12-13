@@ -109,8 +109,10 @@ CASES += [
      lambda: raises(lambda: run.parse_verdicts(json.dumps({"1": {"verdict": "pass"}})))),
     ("an unknown verdict is an error, not a pass",
      lambda: raises(lambda: run.parse_verdicts(verdicts(**{"2": {"verdict": "maybe"}})))),
+    ("the opt-in communication scenarios load without model calls",
+     lambda: len(run.load(HERE / "person-facing-text" / "communication-scenarios.json")[1]) == 3),
     ("the shipped cases load, each against a rule that exists",
-     lambda: len(run.load(HERE / "person-facing-text" / "cases.json")[1]) == 8),
+     lambda: len(run.load(HERE / "person-facing-text" / "cases.json")[1]) == 5),
 ]
 
 
