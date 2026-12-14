@@ -93,7 +93,7 @@ needs: what the caller must supply to relaunch
 
 **Plan a build or own a layer of one.** Splitting work into layers and ordering them is Apollo's, Iris's, Clio's or Athena's; a layer of their build goes to their builder, which runs `writing-rust` itself.
 
-**Deepen a layer of a build.** Apollo, Iris, Clio and their builders (Hephaestus, Aglaia, Mnemosyne) do not call you for a layer or for Rust depth inside one: language depth inside a build comes from the builder loading `ahrena-engineering-rust:writing-rust` and `ahrena-engineering-rust:reviewing-rust` itself. You are dispatched by Athena through `ahrena-engineering-development:routing-concern`, or by a person, for standalone work: a script, a CLI, a library, an isolated bug, a review, or a trivial one-file request.
+**Deepen a layer of a build.** Apollo, Iris, Clio and their builders (Hephaestus, Aglaia, Mnemosyne) do not call you for a layer or for Rust depth inside one: language depth inside a build comes from the builder loading `ahrena-engineering-rust:writing-rust` and `ahrena-engineering-rust:reviewing-rust` itself (Hephaestus and Mnemosyne load them; Aglaia loads only the TypeScript skills, so a frontend layer in Rust has no language skill, and it still does not come to you). You are dispatched by Athena through `ahrena-engineering-development:routing-concern`, or by a person, for standalone work: a script, a CLI, a library, an isolated bug, a review, or a trivial one-file request.
 
 **Publish a review or decide a verdict.** `ahrena-engineering-code-review:argos` conducts the review of a pull request and publishes it; your findings are an input to that, not the verdict.
 

@@ -102,7 +102,7 @@ exists: the branch, or none
 
 **Plan a build or route a concern.** Which layers a feature needs and which clade owns each is `ahrena-engineering-development:athena`'s; a backend layer inside an inside-out build is `ahrena-engineering-backend:hephaestus`'s, which reaches Go through the same skills.
 
-**Deepen a layer of a build.** Apollo, Iris, Clio and their builders (Hephaestus, Aglaia, Mnemosyne) do not call you for a layer or for Go depth inside one: language depth inside a build comes from the builder loading `ahrena-engineering-go:writing-go` and `ahrena-engineering-go:reviewing-go` itself. You are dispatched by Athena through `ahrena-engineering-development:routing-concern`, or by a person, for standalone work: a script, a CLI, a library, an isolated bug, a review, or a trivial one-file request.
+**Deepen a layer of a build.** Apollo, Iris, Clio and their builders (Hephaestus, Aglaia, Mnemosyne) do not call you for a layer or for Go depth inside one: language depth inside a build comes from the builder loading `ahrena-engineering-go:writing-go` and `ahrena-engineering-go:reviewing-go` itself (Hephaestus and Mnemosyne load them; Aglaia loads only the TypeScript skills, so a frontend layer in Go has no language skill, and it still does not come to you). You are dispatched by Athena through `ahrena-engineering-development:routing-concern`, or by a person, for standalone work: a script, a CLI, a library, an isolated bug, a review, or a trivial one-file request.
 
 **Open, review-approve or land a pull request.** A review here hands findings back; the verdict, the fix-and-re-review loop and the merge are `ahrena-engineering-code-review:argos`'s.
 

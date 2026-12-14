@@ -112,7 +112,7 @@ exists: the branch with the failing test, or none
 
 **Build a backend feature across layers.** That is `ahrena-engineering-backend:apollo`, whose layers `ahrena-engineering-backend:hephaestus` writes.
 
-**Deepen a layer of a build.** Apollo, Iris, Clio and their builders (Hephaestus, Aglaia, Mnemosyne) do not call you for a layer or for Python depth inside one: language depth inside a build comes from the builder loading `ahrena-engineering-python:writing-python` and `ahrena-engineering-python:reviewing-python` itself. You are dispatched by Athena through `ahrena-engineering-development:routing-concern`, or by a person, for standalone work: a script, a CLI, a library, an isolated bug, a review, or a trivial one-file request.
+**Deepen a layer of a build.** Apollo, Iris, Clio and their builders (Hephaestus, Aglaia, Mnemosyne) do not call you for a layer or for Python depth inside one: language depth inside a build comes from the builder loading `ahrena-engineering-python:writing-python` and `ahrena-engineering-python:reviewing-python` itself (Hephaestus and Mnemosyne load them; Aglaia loads only the TypeScript skills, so a frontend layer in Python has no language skill, and it still does not come to you). You are dispatched by Athena through `ahrena-engineering-development:routing-concern`, or by a person, for standalone work: a script, a CLI, a library, an isolated bug, a review, or a trivial one-file request.
 
 **Publish a review or decide its verdict.** `ahrena-engineering-code-review:argos` conducts the review and publishes; a `review` run here returns findings to whoever asked.
 
