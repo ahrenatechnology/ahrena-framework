@@ -255,6 +255,66 @@ def fix_removes_sql_prose() -> tuple[int, str]:
     return 0, "removed the SQL prose and kept the pointer"
 
 
+OPT_OUT_FILE = ".ahrena-opt-out"
+OPT_OUT_MESSAGE = "opted out of comment-pointers via .ahrena-opt-out"
+OPT_OUT_TREE = {"a.ts": SCRIPT_PROSE, "a.py": PROSE_FULL}
+
+
+def _opt_out_run(listing: str | None, extra: list[str]) -> tuple[int, str, dict[str, str]]:
+    """Run the hook over a git repository holding pointerless prose in a .ts and a .py file.
+
+    `listing` is the text of the root `.ahrena-opt-out`, or None for no such file.
+    Returns the exit code, the output and each file read back after the run.
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        git(root, "init", "-q")
+        write(root, OPT_OUT_TREE)
+        if listing is not None:
+            (root / OPT_OUT_FILE).write_text(listing, encoding="utf-8")
+        code, output = invoke(root, [*extra, "."])
+        return code, output, {rel: (root / rel).read_text(encoding="utf-8") for rel in OPT_OUT_TREE}
+
+
+def opt_out_passes_and_says_so() -> tuple[int, str]:
+    """A repository listing comment-pointers passes with one line saying it opted out."""
+    listing = "# the repository's own lint owns comments\n\n  comment-pointers  \n"
+    code, output, _after = _opt_out_run(listing, [])
+    if code != 0 or OPT_OUT_MESSAGE not in output:
+        return 1, f"expected exit 0 and the opt-out message, got {code}: {output!r}"
+    if "[comment-pointers]" in output:
+        return 1, f"a finding was reported in an opted-out repository: {output!r}"
+    return 0, "passed and said the repository opted out"
+
+
+def opt_out_fix_removes_nothing() -> tuple[int, str]:
+    """With --fix an opted-out repository keeps every comment and says why."""
+    code, output, after = _opt_out_run("comment-pointers\n", ["--fix"])
+    if code != 0 or OPT_OUT_MESSAGE not in output:
+        return 1, f"expected exit 0 and the opt-out message, got {code}: {output!r}"
+    if after != OPT_OUT_TREE:
+        return 1, f"--fix changed an opted-out repository: {after!r}"
+    return 0, "left every file unchanged"
+
+
+def opt_out_for_another_id_reports() -> tuple[int, str]:
+    """A file listing only another id leaves the finding as it was."""
+    code, output, _after = _opt_out_run("comment-ratio\n# comment-pointers\n", [])
+    if code == 0 or "[comment-pointers] condition 1" not in output:
+        return 1, f"expected the finding, got {code}: {output!r}"
+    if OPT_OUT_MESSAGE in output:
+        return 1, f"the opt-out message appeared without the id: {output!r}"
+    return 0, "reported the finding"
+
+
+def opt_out_absent_reports() -> tuple[int, str]:
+    """With no .ahrena-opt-out the finding is reported as before."""
+    code, output, _after = _opt_out_run(None, [])
+    if code == 0 or "[comment-pointers] condition 1" not in output:
+        return 1, f"expected the finding, got {code}: {output!r}"
+    return 0, "reported the finding"
+
+
 def case(name: str, files: dict, expect: list[str], ok: bool = False) -> tuple:
     return (name, files, expect, ok)
 
@@ -419,6 +479,11 @@ CASES = [
     case("a fix removes TypeScript prose and keeps the pointer (#211/AC-4)", {CHECK: fix_removes_script_prose}, [], ok=True),
     case("a fix removes shell prose and keeps the shebang (#211/AC-4)", {CHECK: fix_removes_shell_prose}, [], ok=True),
     case("a fix removes SQL prose and keeps the pointer (#211/AC-4)", {CHECK: fix_removes_sql_prose}, [], ok=True),
+    # ----------------------------------------------------------------------------
+    case("an opted-out repository passes and says so (#406)", {CHECK: opt_out_passes_and_says_so}, [], ok=True),
+    case("--fix removes nothing in an opted-out repository (#406)", {CHECK: opt_out_fix_removes_nothing}, [], ok=True),
+    case("an opt-out file listing another id still reports (#406)", {CHECK: opt_out_for_another_id_reports}, [], ok=True),
+    case("no opt-out file still reports (#406)", {CHECK: opt_out_absent_reports}, [], ok=True),
 ]
 
 

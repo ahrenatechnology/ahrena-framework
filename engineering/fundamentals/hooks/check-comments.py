@@ -71,6 +71,14 @@ detectors scope a change the same way and a local run agrees with CI.
 whitespace before it, is deleted line and all; an inline comment is stripped
 with the code kept; a block comment goes whole; the fix is idempotent, and it
 invents no pointer, because it cannot know which ADR or issue the author meant.
+A repository whose own lint owns comment policy opts out by listing
+`comment-pointers` in a committed `.ahrena-opt-out` at its git top-level (#406):
+the hook then prints one line saying so and exits 0, in report mode and under
+`--fix`, before it scans or touches any file, so an opted-out repository is
+never rewritten by a rule it declined. The file holds one rule id per line;
+whitespace, empty lines and lines starting with `#` are ignored, and any other
+id is another rule's opt-out and changes nothing here. Without a git top-level
+no opt-out applies, so a run outside a repository behaves as it always did.
 The review route runs this detector report-only; `--fix` belongs to the fixer
 agent Erodos (ADR-014) and to a pre-commit hook, so that a reviewer never reads
 its own edit.
@@ -87,6 +95,7 @@ from __future__ import annotations
 import ast
 import io
 import re
+import subprocess
 import sys
 import tokenize
 from dataclasses import dataclass
@@ -882,6 +891,22 @@ def fix_one(src: Source, path: Path) -> list[str] | None:
 
 FIX_FLAG = "--fix"
 
+OPT_OUT_FILE = ".ahrena-opt-out"
+OPT_OUT_ID = "comment-pointers"
+
+
+def opted_out() -> bool:
+    """Whether the repository at the working directory lists this rule in its opt-out file (#406)."""
+    try:
+        top = subprocess.run(
+            ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True
+        ).stdout.strip()
+        listing = (Path(top) / OPT_OUT_FILE).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError, subprocess.SubprocessError):
+        return False
+    lines = (line.strip() for line in listing.splitlines())
+    return OPT_OUT_ID in (line for line in lines if line and not line.startswith("#"))
+
 
 # ----------------------------------------------------------------------------
 
@@ -967,6 +992,9 @@ def run_report(paths: list[Path], scope: dict[Path, frozenset[int]], spec: str |
 
 
 def main(argv: list[str]) -> int:
+    if opted_out():
+        print(f"this repository opted out of {OPT_OUT_ID} via {OPT_OUT_FILE}.")
+        return 0
     base = Path.cwd()
     fix = FIX_FLAG in argv
     try:
