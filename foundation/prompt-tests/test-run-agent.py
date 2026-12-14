@@ -225,11 +225,11 @@ def test_commits_and_revisions() -> None:
         check(rev("main") == rev("origin/main"), "main stays where the initial commit pushed it")
 
 
-ARGOS_CRITERIA = {"#380/AC-1", "#380/AC-2"}
+ARGOS_CRITERIA = {"#380/AC-1", "#380/AC-2", "#406/AC-3"}
 
 
 def test_argos_review_cases_match_the_tree() -> None:
-    """#380/AC-1 (re-review by marker) and #380/AC-2 (accepted decisions need a source) each have a case."""
+    """#380/AC-1 (re-review by marker), #380/AC-2 (accepted decisions need a source) and #406/AC-3 (no comment-pointer finding in an opted-out repository) each have a case."""
     spec_ = json.loads((HERE / "argos-review" / "cases.json").read_text())
     for name in spec_["plugins"]:
         check((REPO / run_agent.plugin_dir(name) / ".claude-plugin" / "plugin.json").is_file(), f"argos cases: plugin {name} exists")
@@ -243,7 +243,7 @@ def test_argos_review_cases_match_the_tree() -> None:
         for pattern in case["expect"].get("result_matches", []) + case["expect"].get("result_excludes", []):
             run_agent.re.compile(pattern)
     named = {c["criterion"] for c in spec_["cases"]}
-    check(named == ARGOS_CRITERIA, "the argos cases cover #380/AC-1 and #380/AC-2")
+    check(named == ARGOS_CRITERIA, "the argos cases cover #380/AC-1, #380/AC-2 and #406/AC-3")
     rereview = next(c for c in spec_["cases"] if c["criterion"] == "#380/AC-1")
     check("previous:" in rereview["brief"] and "previous" in run_agent.REV.findall(rereview["brief"]),
           "#380/AC-1: the re-review case hands argos a previous opinion on an earlier head")
