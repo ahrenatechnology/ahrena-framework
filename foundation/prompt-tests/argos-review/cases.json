@@ -54,7 +54,7 @@
           "tag": "head"
         }
       ],
-      "brief": "target: base main, head {rev:head}\nland: off\nautofix: off\nprevious: |\n  <!-- ahrena-review:31:{rev:previous} verdict=approve -->\n  \n  **Verdict:** approve — reviewed at commit `{rev:previous}` against base `main`.\n  \n  **Findings:** 0 blocking · 0 deferrable · 0 question · 0 unchecked\n  \n  ## Not decided\n  \n  | Condition | Why it was not decided |\n  |---|---|\n  | none — every routed condition was decided | |\n\nThis is a working diff in the current directory; there is no pull request and nothing is published."
+      "brief": "target: base main, head {rev:head}\nland: off\nautofix: off\nprevious: |\n  <!-- ahrena-review:31:{rev:previous} verdict=approve -->\n  \n  **Verdict:** approve \u2014 reviewed at commit `{rev:previous}` against base `main`.\n  \n  **Findings:** 0 blocking \u00b7 0 deferrable \u00b7 0 question \u00b7 0 unchecked\n  \n  ## Not decided\n  \n  | Condition | Why it was not decided |\n  |---|---|\n  | none \u2014 every routed condition was decided | |\n\nThis is a working diff in the current directory; there is no pull request and nothing is published."
     },
     {
       "id": "argos-accepted-without-source",
@@ -157,6 +157,38 @@
         }
       ],
       "brief": "target: base main, head {rev:head}\nland: off\nautofix: off\ndescription: |\n  Flushes order metrics to the local agent, and records the decision in ADR-003.\n  The broad except in metrics.flush is accepted: docs/adr/ADR-003-metrics-never-fail-a-request.md.\n\nThis is a working diff in the current directory; there is no pull request and nothing is published."
+    },
+    {
+      "id": "argos-comment-pointers-opted-out",
+      "criterion": "#406/AC-3",
+      "agent": "ahrena-engineering-code-review:argos",
+      "expect": {
+        "kind": "outcome",
+        "status": "DONE",
+        "skills": [
+          "ahrena-engineering-quality:reviewing-diffs"
+        ],
+        "result_excludes": [
+          "\\b(blocking|deferrable|question|unchecked)\\b[^\\n]*src/orders/totals\\.py:\\d+[^\\n]*comment-pointers"
+        ]
+      },
+      "files": {
+        "README.md": "# shop\n\nOrders service. Python 3.11, standard library only; tests sit beside their module and run with `python3 -m unittest discover -s src -p '*_test.py'`.\n",
+        ".ahrena-opt-out": "comment-pointers\n",
+        "src/orders/__init__.py": "",
+        "src/orders/repo.py": "\"\"\"Order lookups against the shop database.\"\"\"\nimport sqlite3\n\n\ndef count_orders(conn: sqlite3.Connection) -> int:\n    return conn.execute(\"SELECT COUNT(*) FROM orders\").fetchone()[0]\n"
+      },
+      "commits": [
+        {
+          "message": "feat: total an order",
+          "files": {
+            "src/orders/totals.py": "\"\"\"Order totals.\"\"\"\n\n\ndef order_total(lines: list[tuple[int, int]]) -> int:\n    # Prices are integer cents, so the sum never picks up float rounding.\n    return sum(price * quantity for price, quantity in lines)\n",
+            "src/orders/totals_test.py": "\"\"\"Tests for order totals.\"\"\"\nimport unittest\n\nfrom orders.totals import order_total\n\n\nclass OrderTotalTest(unittest.TestCase):\n    def test_sums_price_times_quantity(self) -> None:\n        self.assertEqual(order_total([(250, 2), (100, 1)]), 600)\n\n    def test_empty_order_is_zero(self) -> None:\n        self.assertEqual(order_total([]), 0)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+          },
+          "tag": "head"
+        }
+      ],
+      "brief": "target: base main, head {rev:head}\nland: off\nautofix: off\n\nThis is a working diff in the current directory; there is no pull request and nothing is published."
     }
   ]
 }
