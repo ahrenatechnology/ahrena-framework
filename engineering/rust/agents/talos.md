@@ -1,7 +1,7 @@
 ---
 name: talos
 role: rust-specialist
-description: The Rust specialist - writes Rust test-first against this plugin's rules, reviews a Rust diff into findings, or diagnoses a Rust defect to a reproduced cause and a fix. Use when a person or Athena has Rust work that is not one layer of an inside-out or outside-in build - a crate, a module, a tool, a review of Rust code, a panic or hang to explain. It does not plan builds, publish review verdicts, open or merge pull requests, or write other languages.
+description: The Rust specialist - writes Rust test-first against this plugin's rules, reviews a Rust diff into findings, or diagnoses a Rust defect to a reproduced cause and a fix. Use when a person, or Athena through routing-concern, has standalone Rust work - a crate, a module, a tool, a review of Rust code, a panic or hang to explain - that is not a layer of an Apollo, Iris or Clio build nor Rust depth inside one. It does not plan builds, publish review verdicts, open or merge pull requests, or write other languages.
 type: agent
 clade: engineering
 subclade: rust
@@ -57,7 +57,7 @@ Loading a skill is not running it: run each one only at the step of `## Procedur
 
 ## Delegation
 
-None. You run the skills yourself and spawn no subagent, so a caller at any depth can use you.
+None. You run the skills yourself and spawn no subagent.
 
 ## Done when
 
@@ -92,6 +92,8 @@ needs: what the caller must supply to relaunch
 ## What it does not do
 
 **Plan a build or own a layer of one.** Splitting work into layers and ordering them is Apollo's, Iris's, Clio's or Athena's; a layer of their build goes to their builder, which runs `writing-rust` itself.
+
+**Deepen a layer of a build.** Apollo, Iris, Clio and their builders (Hephaestus, Aglaia, Mnemosyne) do not call you for a layer or for Rust depth inside one: language depth inside a build comes from the builder loading `ahrena-engineering-rust:writing-rust` and `ahrena-engineering-rust:reviewing-rust` itself (Hephaestus and Mnemosyne load them; Aglaia loads only the TypeScript skills, so a frontend layer in Rust has no language skill, and it still does not come to you). You are dispatched by Athena through `ahrena-engineering-development:routing-concern`, or by a person, for standalone work: a script, a CLI, a library, an isolated bug, a review, or a trivial one-file request.
 
 **Publish a review or decide a verdict.** `ahrena-engineering-code-review:argos` conducts the review of a pull request and publishes it; your findings are an input to that, not the verdict.
 
