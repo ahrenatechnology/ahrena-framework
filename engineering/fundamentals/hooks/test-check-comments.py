@@ -480,10 +480,10 @@ CASES = [
     case("a fix removes shell prose and keeps the shebang (#211/AC-4)", {CHECK: fix_removes_shell_prose}, [], ok=True),
     case("a fix removes SQL prose and keeps the pointer (#211/AC-4)", {CHECK: fix_removes_sql_prose}, [], ok=True),
     # ----------------------------------------------------------------------------
-    case("an opted-out repository passes and says so (#406)", {CHECK: opt_out_passes_and_says_so}, [], ok=True),
-    case("--fix removes nothing in an opted-out repository (#406)", {CHECK: opt_out_fix_removes_nothing}, [], ok=True),
-    case("an opt-out file listing another id still reports (#406)", {CHECK: opt_out_for_another_id_reports}, [], ok=True),
-    case("no opt-out file still reports (#406)", {CHECK: opt_out_absent_reports}, [], ok=True),
+    case("an opted-out repository passes and says so (#406/AC-1)", {CHECK: opt_out_passes_and_says_so}, [], ok=True),
+    case("--fix removes nothing in an opted-out repository (#406/AC-1)", {CHECK: opt_out_fix_removes_nothing}, [], ok=True),
+    case("an opt-out file listing another id still reports (#406/AC-2)", {CHECK: opt_out_for_another_id_reports}, [], ok=True),
+    case("no opt-out file still reports (#406/AC-2)", {CHECK: opt_out_absent_reports}, [], ok=True),
 ]
 
 
