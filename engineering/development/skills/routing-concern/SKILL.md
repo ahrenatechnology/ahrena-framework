@@ -20,6 +20,8 @@ Before placing anything, run [`ahrena-engineering-fundamentals:skills/reading-th
 
 Then ask whether the concern is a layer of a frontend, backend or data build at all. A concern that is not — a function, a script, a library, a CLI, a bug fix inside one language, or a file in a folder with no component map — goes to the specialist for its language: Python to `ahrena-engineering-python:pythia`, TypeScript or JavaScript to `ahrena-engineering-typescript:proteus`, Go to `ahrena-engineering-go:ariadne`, Rust to `ahrena-engineering-rust:talos`. Record the stage as `specialist: <language>` and go to step 5; the route table, Clef and the human are for concerns that are layers of a build. A concern in a language none of the four writes is not placed here: name the language and stop.
 
+The specialist route is Athena's dispatch for standalone work, and only for a concern the paragraph above sends there. A layer of a build is never routed to a specialist, and neither is a coordinator's or a builder's need for language depth inside a layer: the builder loads the language plugin's `writing-*` and `reviewing-*` skills itself and calls no specialist. Route such a concern by steps 2 to 4 to the clade that owns the layer.
+
 ## 2. Apply the deterministic route table first
 
 Match the concern against the route table: its stated kind and the paths it touches, mapped to a clade by rules a person wrote. When a rule matches, the table decides, and you route there without consulting Clef. The table is where most concerns are placed, because a deterministic rule is reproducible and auditable in a way a probability is not.
