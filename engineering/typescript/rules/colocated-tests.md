@@ -25,7 +25,7 @@ A unit is a TypeScript source file — `.ts`, `.tsx`, `.mts`, `.cts` — whose c
 
 Each of these is decided by `hooks/check-tests.py`.
 
-1. **A file that holds a unit has a test file beside it**: same directory, same stem, `.test.` or `.spec.` before a TypeScript extension. `order.ts` is tested by `order.test.ts`; `Button.tsx` by `Button.test.tsx` or `Button.spec.tsx`. A test for the same unit in another folder does not count, because a reader who opens the unit does not find it.
+1. **A file that holds a unit has a test file beside it**: same directory, same stem, optionally one runner qualifier segment (`browser`, `node` or `e2e`, as in `Button.browser.test.tsx`), then `.test.` or `.spec.` before a TypeScript extension. `order.ts` is tested by `order.test.ts`; `Button.tsx` by `Button.test.tsx`, `Button.spec.tsx` or `Button.browser.test.tsx`. A test for the same unit in another folder does not count, because a reader who opens the unit does not find it.
 
 2. **A test file in a source directory has its unit beside it.** `order.test.ts` with no `order.ts` beside it tests something that moved or was renamed, or several units under one name; it moves with its unit, takes the unit's name, or moves to `test/` as the multi-unit test it is.
 

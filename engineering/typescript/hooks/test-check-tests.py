@@ -86,6 +86,46 @@ CASES: list[Case] = [
         ["no failures"],
         ok=True,
     ),
+    # --- runner qualifiers #415
+    case(
+        "a browser-qualified test beside a tsx unit passes",
+        {"src/Button.tsx": "export function Button(): null {\n  return null;\n}\n", "src/Button.browser.test.tsx": TEST},
+        ["no failures"],
+        ok=True,
+    ),
+    case(
+        "a node-qualified spec beside a ts unit passes",
+        {"src/order.ts": FUNCTION, "src/order.node.spec.ts": TEST},
+        ["no failures"],
+        ok=True,
+    ),
+    case("a qualified test with no unit beside it fails", {"src/order.browser.test.ts": TEST}, ["condition 2", "src/order.browser.test.ts"]),
+    case(
+        "a qualified test in another folder does not count",
+        {"src/order.ts": FUNCTION, "other/order.browser.test.ts": TEST},
+        ["condition 1", "src/order.ts"],
+    ),
+    case(
+        "two qualifier segments are not a runner qualifier",
+        {"src/order.ts": FUNCTION, "src/order.a.b.test.ts": TEST},
+        ["condition 1", "src/order.ts"],
+    ),
+    case(
+        "the plain test of a sibling unit is not a qualified test of the shorter stem",
+        {"src/order.ts": FUNCTION, "src/order.schema.ts": FUNCTION, "src/order.schema.test.ts": TEST},
+        ["condition 1", "src/order.ts"],
+    ),
+    case(
+        "a test named for a non-runner segment is an orphan, not the test of the shorter stem",
+        {"src/order.ts": FUNCTION, "src/order.schema.test.ts": TEST},
+        ["condition 2", "src/order.schema.test.ts"],
+    ),
+    case(
+        "a unit whose own name carries a qualifier keeps its plain test",
+        {"src/order.browser.ts": FUNCTION, "src/order.browser.test.ts": TEST},
+        ["no failures"],
+        ok=True,
+    ),
     # --- condition 2 #289
     case("a test whose unit is gone fails", {"src/order.test.ts": TEST}, ["condition 2", "src/order.test.ts", "order.ts"]),
     case(
