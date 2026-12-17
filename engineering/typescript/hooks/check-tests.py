@@ -5,7 +5,9 @@ Decides both conditions stated in engineering/typescript/rules/colocated-tests.m
 
     1. a TypeScript source file that holds a unit - a function, an arrow
        function, a class - has a test file beside it: same directory, same
-       stem, `.test.` or `.spec.` before a TypeScript extension
+       stem, optionally one runner qualifier segment (`browser`, `node` or
+       `e2e`, as in `Button.browser.test.tsx`), then `.test.` or `.spec.`
+       before a TypeScript extension
     2. a test file in a source directory has the unit it is named for beside it
 
 A file holds a unit when its code, with comments, strings, interfaces and
@@ -35,6 +37,8 @@ RULE = "colocated-tests"
 
 SUPPORT_DIRECTORIES = frozenset({"test", "tests", "__tests__", "__mocks__", "__fixtures__", "fixtures", "e2e", "mocks"})
 TEST_MARK = re.compile(r"\.(test|spec)\.[cm]?tsx?$")
+QUALIFIER = r"(?:browser|node|e2e)"
+QUALIFIED_MARK = re.compile(rf"\.{QUALIFIER}(\.(test|spec)\.[cm]?tsx?)$")
 CONFIG_MARK = re.compile(r"\.config\.[cm]?tsx?$")
 UNIT = re.compile(r"\bfunction\b|\bclass\b|=>")
 INTERFACE = re.compile(r"\binterface\s+[A-Za-z_$][\w$]*[^{]*\{")
@@ -100,13 +104,30 @@ def stem_of(path: Path) -> str:
 
 
 def tests_beside(path: Path) -> list[Path]:
+    """The test files that count for `path`: `foo.test.ts`, or `foo.<runner>.test.ts` with one runner segment."""
     stem = stem_of(path)
-    return [path.with_name(f"{stem}.{mark}{suffix}") for mark in ("test", "spec") for suffix in TYPESCRIPT]
+    plain = [path.with_name(f"{stem}.{mark}{suffix}") for mark in ("test", "spec") for suffix in TYPESCRIPT]
+    qualified = re.compile(rf"{re.escape(stem)}\.{QUALIFIER}\.(test|spec)\.[cm]?tsx?$")
+    siblings = sorted(path.parent.iterdir()) if path.parent.is_dir() else []
+    return plain + [
+        sibling
+        for sibling in siblings
+        if qualified.fullmatch(sibling.name) and not has_own_unit(sibling)
+    ]
+
+
+def has_own_unit(test: Path) -> bool:
+    """Whether a qualified test is the plain test of a unit beside it: `order.schema.test.ts` of `order.schema.ts`."""
+    own = TEST_MARK.sub("", test.name)
+    return any(test.with_name(own + suffix).is_file() for suffix in TYPESCRIPT)
 
 
 def unit_for(test: Path) -> list[Path]:
-    stem = TEST_MARK.sub("", test.name)
-    return [test.with_name(stem + suffix) for suffix in TYPESCRIPT]
+    """The units a test may be named for: its stem, or its stem less one runner qualifier segment."""
+    stems = [TEST_MARK.sub("", test.name)]
+    if QUALIFIED_MARK.search(test.name):
+        stems.append(QUALIFIED_MARK.sub("", test.name))
+    return [test.with_name(stem + suffix) for stem in stems for suffix in TYPESCRIPT]
 
 
 def holds_unit(path: Path, base: Path) -> bool:

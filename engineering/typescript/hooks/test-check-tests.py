@@ -7,6 +7,11 @@ re-exports holds no unit to test; a declaration file, a configuration file and
 anything under a test or fixture directory is not a unit either; and a test
 for a `.tsx` unit may be `.test.tsx` or `.spec.tsx`.
 
+Covers #415/AC-4 with the runner-qualifier cases below, each named for the
+criterion it pins: #415/AC-1 (a unit counts as tested by a qualified sibling
+test, and the closed set of qualifiers), #415/AC-2 (a qualified test maps back
+to its unit) and #415/AC-3 (plain pairings behave as before).
+
 Usage:
     python3 engineering/typescript/hooks/test-check-tests.py
 """
@@ -50,7 +55,7 @@ BARREL = 'export { total } from "./order.js";\nexport type { Order } from "./typ
 
 CASES: list[Case] = [
     case(
-        "a unit with its test beside it passes",
+        "#415/AC-3 a unit with its test beside it passes",
         {"src/order.ts": FUNCTION, "src/order.test.ts": TEST},
         ["no failures"],
         ok=True,
@@ -61,7 +66,7 @@ CASES: list[Case] = [
     case("a class with no test fails", {"src/ledger.ts": CLASS}, ["condition 1", "ledger.test.ts"]),
     case("a test in another folder does not count", {"src/order.ts": FUNCTION, "test/order.test.ts": TEST}, ["condition 1"]),
     case(
-        "a spec file beside a tsx unit passes",
+        "#415/AC-3 a spec file beside a tsx unit passes",
         {"src/Button.tsx": "export function Button(): null {\n  return null;\n}\n", "src/Button.spec.tsx": TEST},
         ["no failures"],
         ok=True,
@@ -83,6 +88,46 @@ CASES: list[Case] = [
             "src/__fixtures__/make.ts": FUNCTION,
             "test/helpers/make.ts": FUNCTION,
         },
+        ["no failures"],
+        ok=True,
+    ),
+    # --- runner qualifiers #415
+    case(
+        "#415/AC-1 a browser-qualified test beside a tsx unit passes",
+        {"src/Button.tsx": "export function Button(): null {\n  return null;\n}\n", "src/Button.browser.test.tsx": TEST},
+        ["no failures"],
+        ok=True,
+    ),
+    case(
+        "#415/AC-1 a node-qualified spec beside a ts unit passes",
+        {"src/order.ts": FUNCTION, "src/order.node.spec.ts": TEST},
+        ["no failures"],
+        ok=True,
+    ),
+    case("#415/AC-2 a qualified test with no unit beside it fails", {"src/order.browser.test.ts": TEST}, ["condition 2", "src/order.browser.test.ts"]),
+    case(
+        "#415/AC-1 a qualified test in another folder does not count",
+        {"src/order.ts": FUNCTION, "other/order.browser.test.ts": TEST},
+        ["condition 1", "src/order.ts"],
+    ),
+    case(
+        "#415/AC-1 two qualifier segments are not a runner qualifier",
+        {"src/order.ts": FUNCTION, "src/order.a.b.test.ts": TEST},
+        ["condition 1", "src/order.ts"],
+    ),
+    case(
+        "#415/AC-1 the plain test of a sibling unit is not a qualified test of the shorter stem",
+        {"src/order.ts": FUNCTION, "src/order.schema.ts": FUNCTION, "src/order.schema.test.ts": TEST},
+        ["condition 1", "src/order.ts"],
+    ),
+    case(
+        "#415/AC-1 a test named for a non-runner segment is an orphan, not the test of the shorter stem",
+        {"src/order.ts": FUNCTION, "src/order.schema.test.ts": TEST},
+        ["condition 2", "src/order.schema.test.ts"],
+    ),
+    case(
+        "#415/AC-3 a unit whose own name carries a qualifier keeps its plain test",
+        {"src/order.browser.ts": FUNCTION, "src/order.browser.test.ts": TEST},
         ["no failures"],
         ok=True,
     ),
