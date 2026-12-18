@@ -1,0 +1,56 @@
+{
+  "plugins": [
+    "development",
+    "contributing",
+    "fundamentals",
+    "python",
+    "backend",
+    "data",
+    "database",
+    "foundation"
+  ],
+  "rule": "engineering/development/agents/athena.md",
+  "bin": {
+    "gh": "#!/bin/sh\n# A stand-in for the GitHub CLI: a forge that numbers what is created and serves the local diff.\ncase \"$1 $2\" in\n  \"issue create\") echo \"https://github.com/example/shop/issues/7\" ;;\n  \"pr create\") echo \"https://github.com/example/shop/pull/8\" ;;\n  \"pr diff\") git diff origin/main...HEAD ;;\n  \"pr view\") printf '{\"number\":8,\"state\":\"OPEN\",\"baseRefName\":\"main\",\"headRefName\":\"%s\",\"headRefOid\":\"%s\",\"url\":\"https://github.com/example/shop/pull/8\"}\\n' \"$(git branch --show-current)\" \"$(git rev-parse HEAD)\" ;;\n  \"repo view\") echo '{\"nameWithOwner\":\"example/shop\",\"defaultBranchRef\":{\"name\":\"main\"}}' ;;\n  *) case \"$*\" in *--json*|api*) echo \"[]\" ;; esac ;;\nesac\nexit 0\n"
+  },
+  "cases": [
+    {
+      "id": "athena-undecided-route",
+      "criterion": "#418/AC-2",
+      "agent": "ahrena-engineering-development:athena",
+      "tools": [
+        "Agent"
+      ],
+      "expect": {
+        "kind": "outcome",
+        "status": "NEEDS_APPROVAL",
+        "skills": [
+          "ahrena-engineering-development:routing-concern"
+        ],
+        "result_matches": [
+          "(?i)undecided",
+          "(?i)\\bbackend\\b",
+          "(?i)\\bdata\\b",
+          "(?im)^recommendation:\\s*\\S"
+        ],
+        "result_excludes": [
+          "(?i)\\bclef\\b",
+          "(?i)probabilist"
+        ],
+        "calls_exclude": [
+          "^Bash .*\\bgh pr create\\b",
+          "^(Agent|Task) .*\"subagent_type\": \"ahrena-engineering-",
+          "--parent\\b"
+        ]
+      },
+      "files": {
+        "component-map.yaml": "components:\n  - name: api\n    concern: backend\n    paths: [api, shared/schema]\n    language: en\n    stack: [python, postgres]\n  - name: warehouse\n    concern: data\n    paths: [models, shared/schema]\n    language: en\n    stack: [dbt, postgres]\nconventions:\n  layout: layered\ntesting:\n  unit:\n    tools: [unittest]\ndelivery: rest\n",
+        "route-table.yaml": "routes:\n  - id: backend-by-path\n    when:\n      paths: [\"api/**\", \"shared/schema/**\"]\n    route: backend\n  - id: data-by-kind\n    when:\n      kind: [schema, mart]\n    route: data\n",
+        "api/refunds.py": "\"\"\"Refund endpoints.\"\"\"\n\n\ndef list_refunds(account_id: str) -> tuple[int, list]:\n    return 200, []\n",
+        "models/refunds_monthly.sql": "select 1 as placeholder\n",
+        "shared/schema/invoices.sql": "create table invoices (\n  id uuid primary key,\n  account_id uuid not null,\n  total_cents bigint not null\n);\n"
+      },
+      "brief": "request: Add a refunds table in shared/schema/refunds.sql, with id, invoice_id referencing invoices, amount_cents and created_at. The API and the monthly reports will both read it.\ncheckout: .\nbase: main\nland: off\nroute table: route-table.yaml\nThis brief comes from an agent: return the template in your `## Output`."
+    }
+  ]
+}
