@@ -285,13 +285,12 @@ jobs:
 
       # The comment-pointer rule applies to the framework's own hooks too, but
       # change-scoped: only a comment this pull request adds or edits is in scope,
-      # so existing prose is grandfathered and a brand-new hook is checked line by
-      # line. This is why the detector and its test carry their rationale in
-      # docstrings and their dividers without words. It is a pull-request check,
-      # because there is no change to scope to on a push to trunk. The range
-      # arrives through the environment rather than being interpolated into the
-      # command, the same safety the commit and branch checks take, and the hook
-      # reports a comment that points at nothing durable with condition 1 of
+      # so existing comments are grandfathered and a brand-new hook is checked
+      # line by line. It is a pull-request check, because there is no change to
+      # scope to on a push to trunk. The range arrives through the environment
+      # rather than being interpolated into the command, the same safety the
+      # commit and branch checks take, and the hook reports a comment that
+      # carries an issue number instead of its reason with condition 1 of
       # engineering/fundamentals/rules/comment-pointers.md.
       - name: Check the comments on this pull request
         if: github.event_name == 'pull_request'

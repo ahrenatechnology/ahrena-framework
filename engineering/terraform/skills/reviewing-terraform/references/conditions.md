@@ -46,5 +46,5 @@ These are the Terraform form of the exposure rule, [`layer-exposure.md`](../../.
 ## Drift and change
 
 - **TF-18** (review) — `rules/drift.md` 4. A resource address renamed without a `moved` block, an object adopted without an `import` block, or one dropped from code without a `removed` block, so the plan destroys or recreates something the author meant to keep. Read the posted plan for `must be replaced` and `destroy`, or the base revision when no plan is posted. Correction: the block that says what was meant.
-- **TF-19** (review) — `rules/drift.md` 6. `lifecycle { ignore_changes = all }`, or an `ignore_changes` list with no comment pointing at the issue that names the system owning those attributes. Correction: name the attributes another system legitimately owns, and only those, with the pointer.
+- **TF-19** (review) — `rules/drift.md` 6. `lifecycle { ignore_changes = all }`, or an `ignore_changes` list with no comment naming, in words, the system that owns those attributes. Correction: name the attributes another system legitimately owns, and only those, with the comment that names it.
 - **TF-20** (review, question) — `rules/drift.md` 3. The change reconciles a change made outside code. Ask which: was it wanted (code edited to match, refresh-only apply), or is the apply meant to revert it?

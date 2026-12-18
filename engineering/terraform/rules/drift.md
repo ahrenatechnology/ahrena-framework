@@ -29,7 +29,7 @@ So the rule is not "never touch the console". It is that a change outside code i
 
 5. **Each resource is managed by one configuration, with one tool.** Decided by review. Two configurations, or Terraform and another provisioning tool, managing the same object will each see the other's changes as drift and revert them in turn.
 
-6. **`ignore_changes` names the attributes another system owns, and says which system.** Decided by review. Some drift is expected: an autoscaling group's desired count, a tag a cost tool adds. Excluding it in code, with `lifecycle { ignore_changes = [...] }`, is how condition 2 stays quiet about it, and the exclusion is reviewed like any other line. The list names attributes, never `all`, and a comment beside it points at the issue that records which system owns them; `ignore_changes = all` turns this rule off for that resource.
+6. **`ignore_changes` names the attributes another system owns, and says which system.** Decided by review. Some drift is expected: an autoscaling group's desired count, a tag a cost tool adds. Excluding it in code, with `lifecycle { ignore_changes = [...] }`, is how condition 2 stays quiet about it, and the exclusion is reviewed like any other line. The list names attributes, never `all`, and a comment beside it names, in words, the system that owns them; `ignore_changes = all` turns this rule off for that resource.
 
 ## Where this stops
 

@@ -10,7 +10,7 @@ enforcement: judgment
 
 # Comments stay a small share of the code
 
-One condition, a ratio over the diff. [`comment-pointers.md`](comment-pointers.md) decides whether each comment is allowed; this rule decides how much of a change is comment. A change can pass the first and fail the second by carrying forty pointer-bearing comments in a hundred lines.
+One condition, a ratio over the diff. [`comment-pointers.md`](comment-pointers.md) decides whether each comment is allowed; this rule decides how much of a change is comment. A change can pass the first and fail the second by carrying forty well-worded comments in a hundred lines.
 
 ## Conditions
 
@@ -18,7 +18,7 @@ One condition, a ratio over the diff. [`comment-pointers.md`](comment-pointers.m
 
 ## How this composes with comment-pointers
 
-The two conditions judge different things and never the same line twice. `comment-pointers` condition 1 asks of each added comment: does it point at an ADR or an issue, or is it an exemption? CLN-9 asks of the whole diff: how many comment lines are there? A comment must pass both. A comment that points but pushes the diff past 0.10 is a CLN-9 finding for the diff, and the fix is to delete the comments that restate the code, not to remove their pointers. Exempt comments (shebang, coding declaration, license, directive, separator) are not counted by CLN-9, since they are not prose, so adding a license header never fails the ratio. A change with no code lines added has no ratio and passes.
+The two conditions judge different things and never the same line twice. `comment-pointers` condition 1 asks of each added comment: does it carry an issue number it should not, or is it an exemption? CLN-9 asks of the whole diff: how many comment lines are there? A comment must pass both. A comment that passes `comment-pointers` but pushes the diff past 0.10 is a CLN-9 finding for the diff, and the fix is to delete the comments that restate the code. Exempt comments (shebang, coding declaration, license, directive, separator) are not counted by CLN-9, since they are not prose, so adding a license header never fails the ratio. A change with no code lines added has no ratio and passes.
 
 ## Where this stops
 
