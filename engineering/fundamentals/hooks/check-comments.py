@@ -93,6 +93,7 @@ import re
 import subprocess
 import sys
 import tokenize
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
@@ -273,7 +274,7 @@ def _delegated(comment: str) -> bool:
     return DEBT_MARKER.search(QUOTED.sub("", comment)) is not None
 
 
-def _offending(src: Source):
+def _offending(src: Source) -> Iterator[tokenize.TokenInfo]:
     """Each in-scope Python comment this condition flags: an issue reference, no exemption."""
     for token in _comments(src.text):
         line = token.start[0]
