@@ -191,7 +191,8 @@
       "skill": "ahrena-engineering-security:skills/reviewing-secrets/SKILL.md",
       "why": "every added line of every file type is swept for a credential",
       "opens": [
-        "ahrena-engineering-security:skills/reviewing-secrets/references/conditions.md"
+        "ahrena-engineering-security:skills/reviewing-secrets/references/conditions.md",
+        "ahrena-engineering-security:hooks/check-credentials.py"
       ],
       "baseline": true
     },

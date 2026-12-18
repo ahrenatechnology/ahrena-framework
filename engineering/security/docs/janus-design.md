@@ -27,6 +27,10 @@ It applies the six security disciplines and nothing else. The engineering rules 
 
 The routed disciplines are selected by what a change's lines look like, and the incident behind `rules/layer-exposure.md` is the case where that selection failed: the line that returned a provider's error to a client was not the line any route pointed at. So at a threshold Janus does not wait to be routed to exposure. It always runs the access and sensitive-data disciplines, runs the exposure hook, and reads every exit the layer adds against the rule, because a layer is the unit that owns its data and the threshold is the last point where the layer's own author can still change what it emits. A dependency's error passed through is `ACC-8`; any other sensitive datum or whole object at an exit is `DAT-1`; both block, because the line is in the layer's diff.
 
+## A script reads the credential shapes first
+
+The secret sweep used to be a reading alone, and a reading passed two lines a scanner later reported: a connection string in a test, and an unquoted encryption key in a compose file. Both have a shape a script decides, so `hooks/check-credentials.py` decides it. The hook runs from `reviewing-secrets` and not from a step of Janus's own, because Janus is called on the layers marked for security, and a compose file is rarely marked; Argos runs the same skill on every change. What has no shape, a password of readable words, stays with the reader.
+
 ## It does not fix what it finds
 
 A reviewer that applied its own findings would read its own edit on the next pass, and the second reading is the value of the review. The build agent writes the change, and Erodos applies the mechanically applicable findings once the layer is a pull request.
