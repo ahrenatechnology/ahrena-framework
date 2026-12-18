@@ -1,62 +1,59 @@
 #!/usr/bin/env python3
-"""Detector for rules/comment-pointers.md: a comment points, or it goes.
+"""Detector for rules/comment-pointers.md: a comment carries no issue number.
 
 Decides one condition stated in one rule:
 
     engineering/fundamentals/rules/comment-pointers.md
-      1. a comment a change adds or edits that carries no durable pointer and is
-         no permitted exemption
+      1. a comment a change adds or edits that carries an unquoted issue
+         reference and is no permitted exemption
 
-The condition began as part 3 of Barte's check-comments.py and was generalised
-into this framework for Python; this module generalises it again, across the
-five languages that detector reads: Python, TypeScript, JavaScript, shell and
-SQL. The readers are ported from the same downstream engine, so a consumer can
-retire its own copy and consume this one, which is the whole point of a generic,
-deterministic check living upstream.
+The readers began as part of Barte's check-comments.py and were generalised into
+this framework across the five languages that detector reads: Python,
+TypeScript, JavaScript, shell and SQL, so a consumer can retire its own copy and
+consume this one. ADR-023 reverses what the condition asks of a comment: an
+issue reference belongs in the commit message, the pull-request body and the
+issue, which already record it, and a comment explains why in words. The
+condition is the same one the ahrena-code lint t3code/no-low-value-comments
+decides for TypeScript, so an agent working there meets one answer, not two.
 
-A durable pointer is an ADR or an issue. ADR-N names a decision record that
-lives in the repository and records what was refused; its number is zero-padded
-here, so the pattern allows a leading zero. #N names a unit of work on the
-forge; its number carries no leading zero, the spelling rules/debt-markers.md
-and contributing/rules/branch-naming.md already require. A URL is not durable:
-it points outside the repository at something nobody here controls, so it rots
-as silently as the prose it would replace, and it is refused. The comment need
-only contain a pointer, not be only a pointer, so a pointer followed by a brief
-single-line description is clean. A pointer quoted in backticks is prose about
-pointers and does not count, the backtick escape rules/debt-markers.md takes
-from foundation/rules/completeness.md.
+An issue reference is `#N`, with N a decimal number and no leading zero, the
+spelling rules/debt-markers.md and contributing/rules/branch-naming.md already
+require. It counts only as a bare token: a `#` directly after a word character,
+a slash, an ampersand, a hyphen or another `#` is not one, so `owner/repo#N`,
+which names another project's tracker, an HTML entity and a URL fragment pass,
+as they do in the lint. A reference quoted in backticks is prose about
+references and does not count, the backtick escape rules/debt-markers.md takes
+from foundation/rules/completeness.md. ADR-N is not an issue reference: a
+decision record lives in the repository, so a comment may still name one. Plain
+prose with no reference at all is clean.
 
-A comment is exempt when it is not explanatory prose at all: a shebang, a PEP
-263 coding declaration, a license header, a directive to another tool matched
-by prefix, the documentation block directly above a TypeScript or JavaScript
-`export`, or a separator with no alphabetic word. Each is machinery, a legal
-notice, an interface or visual structure wearing a comment's syntax, and each is
-asserted rather than measured, the way rules/debt-markers.md asserts its marker
-list.
+A comment carrying a debt marker, TODO, TBD, FIXME, XXX or HACK, is not this
+condition's finding in any language, because the marker's own issue is the one
+number a comment carries. A comment is also exempt when it is not explanatory
+prose at all: a shebang, a PEP 263 coding declaration, a license header, a
+directive to another tool matched by prefix, the documentation block directly
+above a TypeScript or JavaScript `export`, or a separator with no alphabetic
+word and no issue reference. Each is asserted rather than measured, the way
+rules/debt-markers.md asserts its marker list.
 
 Python is read through the standard library's tokenizer, so a `#` inside a
 string is never a comment, and the Python path alone delegates: a comment whose
 text parses as Python is commented-out code, owned by condition 3 of
 rules/clean-code.md, and a comment carrying a bare TODO, TBD, FIXME or XXX is a
 debt marker, owned by condition 1 of rules/debt-markers.md. Those two rules are
-Python-only, so for the other four languages there is nothing to delegate to and
-nothing is delegated: a non-Python comment is a durable pointer or a permitted
-exemption, or it is this condition's finding. There is no second condition; a
-bare marker in a non-Python comment is simply pointerless prose. TypeScript and
-JavaScript go through a lexer that tracks strings, template literals, regular
-expressions and both comment forms; shell and SQL are read for whole-line
-comments only. Every reader is conservative in the same direction: where it
-cannot tell a comment from data it returns None and the file is skipped by name,
-because --fix deletes what is reported and a deleted piece of a string is a
-defect this hook would have written itself.
+Python-only, so for the other four languages there is nothing to delegate to.
+TypeScript and JavaScript go through a lexer that tracks strings, template
+literals, regular expressions and both comment forms; shell and SQL are read for
+whole-line comments only. Every reader is conservative in the same direction:
+where it cannot tell a comment from data it returns None and the file is skipped
+by name, rather than reported on a guess.
 
-Comments only, and this module and its test carry all of their own rationale in
+Comments only, and this module and its test carry their rationale in
 docstrings, with no bare prose `#` or `//` comment, because the PR-scoped
-self-check runs this detector over the framework's own hooks and a prose comment
-here would redden its own pull request. The only inline comments it allows
-itself are word-free separators. A docstring is a string literal rather than a
-comment: it is the documented interface of the thing it opens, reached by
-tooling, and it does not rot the way an inline aside does.
+self-check runs this detector over the framework's own hooks. The only inline
+comments it allows itself are word-free separators. A docstring is a string
+literal rather than a comment: it is the documented interface of the thing it
+opens, reached by tooling, and it is out of this condition's reach.
 
 The condition's subject is a change rather than a file, so the change is a
 second, explicit input. `--changed <spec>` passes the spec to a pinned git diff
@@ -67,21 +64,19 @@ it was handed is a gate that passes by seeing nothing. The diff machinery is
 check-structure.py's, and lives in changes.py beside both, so the change-scoped
 detectors scope a change the same way and a local run agrees with CI.
 
-`--fix` removes the offending comment. A full-line comment, one with only
-whitespace before it, is deleted line and all; an inline comment is stripped
-with the code kept; a block comment goes whole; the fix is idempotent, and it
-invents no pointer, because it cannot know which ADR or issue the author meant.
-A repository whose own lint owns comment policy opts out by listing
-`comment-pointers` in a committed `.ahrena-opt-out` at its git top-level (#406):
-the hook then prints one line saying so and exits 0, in report mode and under
-`--fix`, before it scans or touches any file, so an opted-out repository is
-never rewritten by a rule it declined. The file holds one rule id per line;
-whitespace, empty lines and lines starting with `#` are ignored, and any other
-id is another rule's opt-out and changes nothing here. Without a git top-level
-no opt-out applies, so a run outside a repository behaves as it always did.
-The review route runs this detector report-only; `--fix` belongs to the fixer
-agent Erodos (ADR-014) and to a pre-commit hook, so that a reviewer never reads
-its own edit.
+The condition is report-only. `--fix` is accepted, so a pre-commit hook or a
+fixer that passes it keeps working, and it changes no file: it says so in one
+line and reports as a plain run does, exiting non-zero on a finding. Removing
+the number alone leaves a sentence with a hole in it, such as "see for the
+rationale", and removing the comment deletes the reason it gave; the words that
+replace the number are the author's. A repository whose own lint owns comment
+policy opts out by listing `comment-pointers` in a committed `.ahrena-opt-out`
+at its git top-level: the hook then prints one line saying so and exits 0, with
+or without `--fix`, before it scans any file. The file holds one rule id per
+line; whitespace, empty lines and lines starting with `#` are ignored, and any
+other id is another rule's opt-out and changes nothing here. Without a git
+top-level no opt-out applies, so a run outside a repository behaves as it
+always did.
 
 Usage:
     python3 engineering/fundamentals/hooks/check-comments.py [path ...]
@@ -98,6 +93,7 @@ import re
 import subprocess
 import sys
 import tokenize
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
@@ -208,7 +204,9 @@ MARKERS = ("TODO", "TBD", "FIXME", "XXX")
 
 DEBT_MARKER = re.compile(r"(?<![A-Za-z0-9_])(?:" + "|".join(MARKERS) + r")(?![A-Za-z0-9_])")
 
-POINTER = re.compile(r"(?<![0-9A-Za-z])(?:ADR-[0-9]+|#[1-9][0-9]*)")
+TASK_MARKER = re.compile(r"(?<![A-Za-z0-9_])(?:" + "|".join((*MARKERS, "HACK")) + r")(?![A-Za-z0-9_])")
+
+ISSUE_REFERENCE = re.compile(r"(?<![\w/&#-])#[1-9][0-9]*(?![\w-])")
 
 QUOTED = re.compile(r"(`+)(?:(?!\1)[\s\S])*?\1")
 
@@ -255,7 +253,18 @@ def _exempt(comment: str) -> bool:
         return True
     if body.startswith(EXEMPT_PREFIXES):
         return True
-    return ALPHABETIC.search(body) is None
+    return _separator(body)
+
+
+def _separator(body: str) -> bool:
+    """Whether a comment body is visual structure: no alphabetic word, no issue reference."""
+    return ALPHABETIC.search(body) is None and ISSUE_REFERENCE.search(body) is None
+
+
+def _references(text: str) -> bool:
+    """Whether a comment's own text carries an unquoted issue reference and no task marker."""
+    unquoted = QUOTED.sub("", text)
+    return TASK_MARKER.search(unquoted) is None and ISSUE_REFERENCE.search(unquoted) is not None
 
 
 def _delegated(comment: str) -> bool:
@@ -265,8 +274,8 @@ def _delegated(comment: str) -> bool:
     return DEBT_MARKER.search(QUOTED.sub("", comment)) is not None
 
 
-def _offending(src: Source):
-    """Each in-scope Python comment this condition flags: prose, no pointer, no exemption."""
+def _offending(src: Source) -> Iterator[tokenize.TokenInfo]:
+    """Each in-scope Python comment this condition flags: an issue reference, no exemption."""
     for token in _comments(src.text):
         line = token.start[0]
         if not src.in_scope(line):
@@ -274,15 +283,13 @@ def _offending(src: Source):
         comment = token.string
         if _exempt(comment) or _delegated(comment):
             continue
-        if POINTER.search(QUOTED.sub("", comment)):
-            continue
-        yield token
+        if _references(comment[1:]):
+            yield token
 
 
 MESSAGE = (
-    "this comment is prose with no durable pointer: {text!r}. Point it at an ADR or an issue — "
-    "ADR-N or #N, a brief description after it is fine — or do what it says and delete it; a "
-    "comment that explains code rots against every change that passes it"
+    "this comment carries an issue number: {text!r}. Drop the number and keep the reason in "
+    "words; the commit, the pull request and the issue already record it, and an ADR-N may stay"
 )
 
 
@@ -296,31 +303,6 @@ def check_python(src: Source, findings: list[Finding]) -> None:
                 MESSAGE.format(text=token.string.strip()),
             )
         )
-
-
-def fix_python(src: Source, path: Path) -> list[str]:
-    """Remove each offending Python comment and rewrite the file. Returns what was removed.
-
-    A full-line comment is dropped line and all; an inline comment is stripped
-    from the `#` to end-of-line with the code kept and trailing space removed.
-    Idempotent, because the second run finds nothing left to remove.
-    """
-    offenders = {token.start[0]: token.start[1] for token in _offending(src)}
-    if not offenders:
-        return []
-    removed: list[str] = []
-    out: list[str] = []
-    for number, raw in enumerate(src.text.splitlines(keepends=True), 1):
-        col = offenders.get(number)
-        if col is None:
-            out.append(raw)
-            continue
-        removed.append(f"{src.rel}:{number} removed: {raw[col:].strip()!r}")
-        code = raw[:col].rstrip()
-        if code:
-            out.append(code + "\n" if raw.endswith("\n") else code)
-    path.write_text("".join(out), encoding="utf-8")
-    return removed
 
 
 # ----------------------------------------------------------------------------
@@ -798,63 +780,20 @@ def _exempt_other(comment: Comment, directives: re.Pattern) -> bool:
         return True
     if directives.match(body):
         return True
-    return ALPHABETIC.search(body) is None
+    return _separator(body)
 
 
 def _other_offending(src: Source, reader: Reader, comments: list[Comment]) -> list[Comment]:
-    """Each in-scope non-Python comment this condition flags: prose, no pointer, no exemption."""
+    """Each in-scope non-Python comment this condition flags: an issue reference, no exemption."""
     out: list[Comment] = []
     for comment in comments:
         if not src.touches(comment.line, comment.last):
             continue
         if _exempt_other(comment, reader.directives):
             continue
-        if POINTER.search(QUOTED.sub("", comment.text)):
-            continue
-        out.append(comment)
+        if _references(comment.body):
+            out.append(comment)
     return out
-
-
-def cut(text: str, comment: Comment) -> tuple[int, int, str]:
-    """The span to replace so the comment is gone, and what goes in its place."""
-    head = text.rfind("\n", 0, comment.start) + 1
-    tail = text.find("\n", comment.end)
-    tail = len(text) if tail < 0 else tail
-    before, after = text[head : comment.start], text[comment.end : tail]
-    if not before.strip() and not after.strip():
-        return head, min(tail + 1, len(text)), ""
-    if not after.strip():
-        return head + len(before.rstrip()), comment.end + len(after) - len(after.lstrip(" \t")), ""
-    return inline(text, comment, before)
-
-
-def inline(text: str, comment: Comment, before: str) -> tuple[int, int, str]:
-    """A block comment with code after it on its last line.
-
-    The two tokens around it must stay two tokens, and a line break inside it
-    must stay a line break, because JavaScript reads one as the end of a
-    statement.
-    """
-    gap = len(text) - comment.end - len(text[comment.end :].lstrip(" \t"))
-    if before.strip() and comment.last > comment.line:
-        return comment.start, comment.end, "\r\n" if "\r\n" in comment.text else "\n"
-    if not before.strip() or before[-1] in " \t":
-        return comment.start, comment.end + gap, ""
-    return comment.start, comment.end, "" if gap else " "
-
-
-def fix_other(src: Source, path: Path, offenders: list[Comment]) -> list[str]:
-    """Remove each offending non-Python comment and rewrite the file. Returns what was removed."""
-    if not offenders:
-        return []
-    text = src.text
-    removed: list[str] = []
-    for comment in sorted(offenders, key=lambda found: found.start, reverse=True):
-        start, end, filler = cut(text, comment)
-        removed.append(f"{src.rel}:{comment.line} removed: {comment.shown!r}")
-        text = text[:start] + filler + text[end:]
-    path.write_text(text, encoding="utf-8")
-    return removed
 
 
 # ----------------------------------------------------------------------------
@@ -874,17 +813,6 @@ def check_source(src: Source, findings: list[Finding]) -> bool:
             Finding(f"{src.rel}:{comment.line}", "comment-pointers", 1, MESSAGE.format(text=comment.shown))
         )
     return True
-
-
-def fix_one(src: Source, path: Path) -> list[str] | None:
-    """Remove this file's offending comments; None when a reader could not tell them from data."""
-    if src.suffix in PYTHON_SUFFIXES:
-        return fix_python(src, path)
-    reader = READERS[src.suffix]
-    comments = reader.read(src.text)
-    if comments is None:
-        return None
-    return fix_other(src, path, _other_offending(src, reader, comments))
 
 
 # ----------------------------------------------------------------------------
@@ -955,24 +883,6 @@ def read(argv: list[str]) -> tuple[list[Path], dict[Path, frozenset[int]], str |
     return paths, scope, spec
 
 
-def run_fix(paths: list[Path], scope: dict[Path, frozenset[int]], spec: str | None, base: Path) -> int:
-    removed: list[str] = []
-    for path in paths:
-        lines = None if spec is None else scope.get(path, frozenset())
-        source = load(path, display_path(path, base), lines)
-        if source is None:
-            continue
-        taken = fix_one(source, path)
-        if taken is None:
-            skipped(source.rel)
-            continue
-        removed.extend(taken)
-    for line in removed:
-        print(line)
-    print(f"removed {len(removed)} comment(s).")
-    return 0
-
-
 def run_report(paths: list[Path], scope: dict[Path, frozenset[int]], spec: str | None, base: Path) -> int:
     findings: list[Finding] = []
     checked = 0
@@ -1003,7 +913,7 @@ def main(argv: list[str]) -> int:
         print(f"{CHANGED_FLAG}: {exc}", file=sys.stderr)
         return 2
     if fix:
-        return run_fix(paths, scope, spec, base)
+        print(f"{FIX_FLAG} changes no file: the reason that replaces an issue number is the author's to write.")
     return run_report(paths, scope, spec, base)
 
 

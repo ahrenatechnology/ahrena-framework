@@ -31,7 +31,7 @@ The limits are maintainer policy (the standard of issue 34), not measured: a lin
 
 ## Why silencing and loosening are conditions of their own
 
-A rule switched off in the line or in the configuration passes LNT-1 by construction. Without LNT-2 and LNT-3 the cheapest way to turn a pull request green is to remove the check, so the two conditions close the two ways of doing that. A pointer makes the exception a recorded decision that can be reviewed and revisited, instead of a private one.
+A rule switched off in the line or in the configuration passes LNT-1 by construction. Without LNT-2 and LNT-3 the cheapest way to turn a pull request green is to remove the check, so the two conditions close the two ways of doing that. A reason written beside the switch makes the exception a stated decision that a reviewer can read and a later change can revisit, instead of a private one. It is written in words, or as an `ADR-N` when the decision is recorded; an issue number does not count, because it moves the reason somewhere else and the commit and the pull request already carry it, the argument `engineering/fundamentals/docs/comment-pointers.md` makes for every comment.
 
 ## Where this stops
 

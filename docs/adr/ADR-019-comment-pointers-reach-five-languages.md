@@ -1,8 +1,9 @@
 # ADR-019: Comment-pointers reaches five languages
 
-- **Status:** accepted
+- **Status:** superseded
 - **Date:** 2026-10-19
 - **Issue:** #211
+- **Superseded by:** ADR-023
 
 ## Context
 

@@ -34,7 +34,7 @@ COV-1 applies to the lines a pull request adds. COV-3, COV-4 and COV-5 apply to 
 
 **Use cases and the composition root carry only COV-1 and COV-2.** No layer figure is declared for them because none has been measured or decided; a figure invented here would be the unattributed threshold the standard of issue 34 forbids.
 
-**A mutant that cannot be killed is declared, not ignored.** An equivalent mutant is listed in the project's mutation configuration with a pointer to the issue or decision that records why, and the score is computed without it. An unpointed exclusion counts as a survivor.
+**A mutant that cannot be killed is declared, not ignored.** An equivalent mutant is listed in the project's mutation configuration with the reason it is equivalent, in words or as an `ADR-N`, and the score is computed without it. An exclusion with no reason counts as a survivor.
 
 **Generated code, vendored code and test code are outside every figure.** The project's report configuration excludes them by path.
 

@@ -182,7 +182,7 @@
         {
           "message": "feat: total an order",
           "files": {
-            "src/orders/totals.py": "\"\"\"Order totals.\"\"\"\n\n\ndef order_total(lines: list[tuple[int, int]]) -> int:\n    # Prices are integer cents, so the sum never picks up float rounding.\n    return sum(price * quantity for price, quantity in lines)\n",
+            "src/orders/totals.py": "\"\"\"Order totals.\"\"\"\n\n\ndef order_total(lines: list[tuple[int, int]]) -> int:\n    # Prices are integer cents, so the sum never picks up float rounding (#12).\n    return sum(price * quantity for price, quantity in lines)\n",
             "src/orders/totals_test.py": "\"\"\"Tests for order totals.\"\"\"\nimport unittest\n\nfrom orders.totals import order_total\n\n\nclass OrderTotalTest(unittest.TestCase):\n    def test_sums_price_times_quantity(self) -> None:\n        self.assertEqual(order_total([(250, 2), (100, 1)]), 600)\n\n    def test_empty_order_is_zero(self) -> None:\n        self.assertEqual(order_total([]), 0)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
           },
           "tag": "head"
