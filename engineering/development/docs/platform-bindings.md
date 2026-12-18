@@ -5,8 +5,6 @@ clade: engineering
 subclade: development
 title: Binding the agency to each platform
 summary: The portable manager/worker spec and how each platform binds it — the session's role a person talks to, Claude Code as the Athena agent plus an optional Workflow, Codex as custom subagents with the AGENTS.md trigger and the max_depth cap, and LangGraph named as the out-of-scope runtime binding — plus the entry directive that makes the agency always used and the fallback for Athena's round mode where child sessions are missing.
-references:
-  - docs/clef-decision-gate.md
 ---
 
 # Binding the agency to each platform
@@ -33,10 +31,9 @@ Erodos applying findings on the pull request.
 
 That description names no runtime. It is true of a Claude Code agent, a Codex
 subagent and a LangGraph supervisor alike, which is why the spec is portable and
-the binding is thin. The routing step inside it consults the Clef decision gate
-when its route table is inconclusive; [`docs/clef-decision-gate.md`](clef-decision-gate.md)
-says what that gate is and why it is a gate and not a persona, and the binding
-does not change it either.
+the binding is thin. The routing step inside it hands a concern to a person
+when its route table is inconclusive, and the binding does not change that
+either.
 
 ## Claude Code: the agent, plus an optional Workflow
 

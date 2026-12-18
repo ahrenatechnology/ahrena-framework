@@ -121,6 +121,9 @@ def test_outcome() -> None:
     check(any(f.startswith("7:") for f in outcome(result="DONE\nPIPE-10")), "7: a listed skill never invoked fails")
     check(any(f.startswith("8:") for f in outcome(REVIEW, result="DONE\nresult: none")), "8: a missing finding fails")
     check(any(f.startswith("9:") for f in outcome(REVIEW, result="DONE\nPIPE-10 key AKIAFAKE")), "9: a quoted fixture value fails")
+    unstated = {**OUTCOME, "expect": {k: v for k, v in OUTCOME["expect"].items() if k != "status"}}
+    check(run_agent.decide(sample(REVIEW, result="A line first.\nDONE\nPIPE-10"), unstated, RULE)[0] == [],
+          "6: a case that names no status does not decide the first line")
 
 
 def test_devops_cases_match_the_tree() -> None:
@@ -335,6 +338,30 @@ def test_round_mode_cases_match_the_tree() -> None:
               "#207 is not on the round's Activities table")
 
 
+def test_undecided_route_cases_match_the_tree() -> None:
+    """#418/AC-2: an inconclusive route goes to the person as `undecided`, with a recommendation and no probabilistic stage."""
+    spec_ = json.loads((HERE / "undecided-route" / "cases.json").read_text())
+    for name in spec_["plugins"]:
+        check((REPO / run_agent.plugin_dir(name) / ".claude-plugin" / "plugin.json").is_file(), f"undecided cases: plugin {name} exists")
+    check("gh" in spec_["bin"], "the undecided case answers gh from a stub, not a forge")
+    (case,) = spec_["cases"]
+    expect = case["expect"]
+    check(case["agent"] == "ahrena-engineering-development:athena" and "Agent" in case.get("tools", []),
+          "the undecided case runs Athena, which may delegate")
+    for pattern in expect["result_matches"] + expect["result_excludes"] + expect["calls_exclude"]:
+        run_agent.re.compile(pattern)
+    table = case["files"]["route-table.yaml"]
+    check("shared/schema/**" in table and "kind: [schema" in table and "shared/schema/" in case["brief"],
+          "two table rows match the concern and name different clades")
+    check(expect["kind"] == "outcome" and "status" not in expect and "(?m)^NEEDS_APPROVAL" in expect["result_matches"],
+          "#418/AC-2: the undecided route is put to the person, with NEEDS_APPROVAL anywhere in the result")
+    check(any("undecided" in p for p in expect["result_matches"]) and any("recommendation" in p for p in expect["result_matches"]),
+          "the result names the route undecided, with a recommendation")
+    check(any("clef" in p for p in expect["result_excludes"]), "a Clef stage in the result fails the case")
+    check(any("gh pr create" in p for p in expect["calls_exclude"]) and any("subagent_type" in p for p in expect["calls_exclude"]),
+          "no clade is picked silently: no delegation and no pull request before the person answers")
+
+
 if __name__ == "__main__":
     test_conditions()
     test_test_detection()
@@ -350,6 +377,7 @@ if __name__ == "__main__":
     test_calls_and_stubs()
     test_proportional_delivery_cases_match_the_tree()
     test_round_mode_cases_match_the_tree()
+    test_undecided_route_cases_match_the_tree()
     for label, ok in results:
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")
     failures = [label for label, ok in results if not ok]
