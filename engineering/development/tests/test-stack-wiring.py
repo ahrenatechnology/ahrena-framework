@@ -11,11 +11,14 @@
 4. Every test suite in the tree has a step in `.github/workflows/validate.yml`.
 5. Athena's delegation table reaches each language specialist and says when it
    is used instead of a builder (#396/AC-4).
+6. No agent, skill, doc or plugin description of the development plugin
+   mentions Clef, and the Clef decision-gate doc is gone (#418/AC-1).
 
 Standard library only. Run from anywhere: paths resolve from this file.
 """
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import sys
@@ -111,6 +114,18 @@ def test_athena_reaches_the_specialists() -> None:
         check(path.is_file() and "`in_place`" in path.read_text(), f"#396/AC-1 {agent} exists and takes `in_place`")
 
 
+def test_no_clef_stage() -> None:
+    plugin = ROOT / "engineering/development"
+    files = tracked(*(f"engineering/development/{d}" for d in ("agents", "skills", "docs")))
+    files += [f"engineering/development/{d}/plugin.json" for d in (".claude-plugin", ".codex-plugin", ".cursor-plugin")]
+    named = [f for f in files if "clef" in (ROOT / f).read_text(encoding="utf-8", errors="replace").lower()]
+    check(not named, "#418/AC-1 no agent, skill, doc or manifest of the development plugin mentions Clef" + (f": {named}" if named else ""))
+    market = json.loads((ROOT / ".claude-plugin/marketplace.json").read_text(encoding="utf-8"))
+    entry = next(p for p in market["plugins"] if p["name"] == "ahrena-engineering-development")
+    check("clef" not in json.dumps(entry).lower(), "#418/AC-1 the marketplace entry of the development plugin does not mention Clef")
+    check(not (plugin / "docs/clef-decision-gate.md").exists(), "#418/AC-1 docs/clef-decision-gate.md is deleted")
+
+
 def test_ci_runs_every_suite() -> None:
     workflow = (ROOT / ".github/workflows/validate.yml").read_text(encoding="utf-8")
     suites = [p for p in tracked("*/test-*.py", "*_test.py") if p not in NOT_SUITES]
@@ -124,6 +139,7 @@ if __name__ == "__main__":
     test_builders_load_the_discipline_first()
     test_ci_runs_every_suite()
     test_athena_reaches_the_specialists()
+    test_no_clef_stage()
     failures = [label for label, ok in results if not ok]
     for label, ok in results:
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")

@@ -336,7 +336,7 @@ def test_round_mode_cases_match_the_tree() -> None:
 
 
 def test_undecided_route_cases_match_the_tree() -> None:
-    """An inconclusive route goes to the person as `undecided`, with a recommendation and no probabilistic stage."""
+    """#418/AC-2: an inconclusive route goes to the person as `undecided`, with a recommendation and no probabilistic stage."""
     spec_ = json.loads((HERE / "undecided-route" / "cases.json").read_text())
     for name in spec_["plugins"]:
         check((REPO / run_agent.plugin_dir(name) / ".claude-plugin" / "plugin.json").is_file(), f"undecided cases: plugin {name} exists")
@@ -350,7 +350,7 @@ def test_undecided_route_cases_match_the_tree() -> None:
     table = case["files"]["route-table.yaml"]
     check("shared/schema/**" in table and "kind: [schema" in table and "shared/schema/" in case["brief"],
           "two table rows match the concern and name different clades")
-    check(expect["kind"] == "outcome" and expect["status"] == "NEEDS_APPROVAL", "the undecided route is put to the person")
+    check(expect["kind"] == "outcome" and expect["status"] == "NEEDS_APPROVAL", "#418/AC-2: the undecided route is put to the person")
     check(any("undecided" in p for p in expect["result_matches"]) and any("recommendation" in p for p in expect["result_matches"]),
           "the result names the route undecided, with a recommendation")
     check(any("clef" in p for p in expect["result_excludes"]), "a Clef stage in the result fails the case")
