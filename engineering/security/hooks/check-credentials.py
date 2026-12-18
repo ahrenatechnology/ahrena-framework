@@ -21,8 +21,15 @@ password equal to its user, the default of a local database. A line carrying
 an `ADR-N` pointer is exempt: the decision that the value is not live was
 recorded.
 
-A secret of readable words (`local-development-secret`) and one under a name
-that says nothing pass this script. They are the reader's, in the same step.
+What it leaves to the reader, in the same step: a secret of readable words
+(`local-development-secret`), one under a name that says nothing, a value of
+fewer than 16 characters, a hex value of fewer than 32 digits, and a lower-case
+value that has a separator, that is shorter than 20 characters or that reads as
+words. A line of any length is read in time linear in its length.
+
+With `--changed`, it exits 2 when a file the range adds lines to is missing from
+the working tree, because the text is read from the files on disk and the
+working tree must be at the head the range ends at.
 
 Usage:
     python3 engineering/security/hooks/check-credentials.py [path ...]
@@ -33,9 +40,11 @@ Usage:
 from __future__ import annotations
 
 import math
+import os
 import re
 import sys
 from collections import Counter
+from collections.abc import Iterator
 from pathlib import Path
 
 from added_lines import Unavailable, changed_lines, split_argv
@@ -53,12 +62,16 @@ PROVIDER_KEY = re.compile(
     r")(?![A-Za-z0-9])"
 )
 PRIVATE_KEY = re.compile(r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY")
-URL_PASSWORD = re.compile(r"\b[a-z][a-z0-9+.-]*://([^\s/:@\"'`]*):([^\s/@\"'`]+)@", re.IGNORECASE)
+URL_PASSWORD = re.compile(r"(?<![a-z0-9+.-])[a-z][a-z0-9+.-]*://([^\s/:@\"'`]*):([^\s/@\"'`]+)@", re.IGNORECASE)
 
-NAME = r"""(?P<name>[A-Za-z_][\w.-]*)["']?"""
+QUOTES = "\"'"
+NAME = r"""(?<![\w.-])-{0,2}(?P<name>[A-Za-z_][\w.-]*)["']?\]?"""
 SEPARATOR = r"""(?:\s*:\s*[A-Za-z][\w.\[\]| ]*=|\s*(?::=|=>|[:=,]))\s*(?:\$\{\w+:?-)?"""
-QUOTED = re.compile(NAME + SEPARATOR + r"""[rbuf]?(?P<quote>["'`])(?P<value>[^\s"'`]{16,})(?P=quote)""")
-UNQUOTED = re.compile(NAME + SEPARATOR + r"""(?P<value>[^\s"'`,;(){}\[\]]{16,})(?=[\s},;]|$)""")
+VALUE_STARTS = r"""(?=[rbuf]?["'`]|[^\s"'`,;(){}\[\]]{16})"""
+HEAD = re.compile(NAME + SEPARATOR + VALUE_STARTS)
+QUOTED = re.compile(r"""[rbuf]?(?P<quote>["'`])(?P<value>[^\s"'`]{16,})(?P=quote)""")
+UNQUOTED = re.compile(r"""(?P<value>[^\s"'`,;(){}\[\]]{16,})(?=[\s},;"']|$)""")
+UNQUOTED_RUN = re.compile(r"""[^\s"'`,;(){}\[\]]*""")
 
 HOLDS_SECRET = re.compile(r"passw(or)?d|passphrase|secret|token|credential|api_?key|private_?key|access_?key|[a-z0-9]_key$")
 POINTS_ELSEWHERE = re.compile(
@@ -70,7 +83,9 @@ WORD_START = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
 PLACEHOLDER = re.compile(r"example|change[-_]?me|placeholder|redacted|your[-_]|^(password|passwd|pass|pwd|secret|token)$|^(.)\2+$", re.IGNORECASE)
 NOT_LITERAL = re.compile(r"^[$%]|[{}<>\[\]\\]|://")
 HEX = re.compile(r"[0-9a-fA-F]{32,}")
+LOWER = re.compile(r"(?=.*[a-z])(?=.*[0-9])[a-z0-9]{20,}")
 MIN_BITS_PER_CHARACTER = 3.5
+MIN_BITS_LOWER_CASE = 4.0
 
 CORRECTION = {
     "provider-key": "a provider's key is written here. Read it from the environment or the secret store, and rotate it if it reached a commit.",
@@ -92,7 +107,7 @@ def generated(value: str) -> bool:
     counts = Counter(value)
     bits = -sum(n / len(value) * math.log2(n / len(value)) for n in counts.values())
     mixed = all(re.search(kind, value) for kind in ("[a-z]", "[A-Z]", "[0-9]"))
-    return mixed and bits >= MIN_BITS_PER_CHARACTER
+    return (mixed and bits >= MIN_BITS_PER_CHARACTER) or (bool(LOWER.fullmatch(value)) and bits >= MIN_BITS_LOWER_CASE)
 
 
 def holds_secret(name: str) -> bool:
@@ -100,10 +115,38 @@ def holds_secret(name: str) -> bool:
     return bool(HOLDS_SECRET.search(snake)) and not POINTS_ELSEWHERE.search(snake)
 
 
+def assignments(line: str, tail: re.Pattern[str], source: bool) -> Iterator[tuple[str, str]]:
+    """The (name, value) pairs of one shape of assignment, in time linear in the line.
+
+    A name is anchored at the start of a word, so no word is read from each of
+    its characters. After an unquoted value fails, the run it was read from is
+    skipped, because a name inside the run would end at the same place and fail
+    the same way.
+    """
+    unquoted = tail is UNQUOTED
+    at = skip = 0
+    while head := HEAD.search(line, at):
+        at = head.end()
+        if at < skip:
+            continue
+        value = tail.match(line, at)
+        if value is None:
+            skip = UNQUOTED_RUN.match(line, at).end() if unquoted else skip
+            continue
+        at = value.end()
+        before = head.start("name") - 1
+        item = before >= 0 and line[before] in QUOTES and line[at : at + 1] == line[before]
+        if source and unquoted and not item:
+            continue
+        yield head["name"], value["value"]
+
+
 def assigns_secret(line: str, source: bool) -> bool:
-    shapes = (QUOTED,) if source else (QUOTED, UNQUOTED)
-    matches = (match for shape in shapes for match in shape.finditer(line))
-    return any(holds_secret(m["name"]) and literal(m["value"]) and generated(m["value"]) for m in matches)
+    return any(
+        holds_secret(name) and literal(value) and generated(value)
+        for tail in (QUOTED, UNQUOTED)
+        for name, value in assignments(line, tail, source)
+    )
 
 
 def credential(line: str, source: bool) -> str | None:
@@ -124,8 +167,21 @@ def walk(paths: list[str]) -> list[Path]:
     return files
 
 
+def absent_files(scopes: dict[Path, frozenset[int]], paths: list[str]) -> list[str]:
+    """The files a run over `paths` should read, whose added lines the working tree does not hold."""
+    roots = [Path(path).resolve() for path in paths or ["."]]
+    return sorted(
+        os.path.relpath(path)
+        for path, lines in scopes.items()
+        if lines and not path.is_file() and any(root == path or root in path.parents for root in roots)
+    )
+
+
 def findings(paths: list[str], spec: str | None) -> list[str]:
     scopes = changed_lines(spec) if spec else None
+    absent = [] if scopes is None else absent_files(scopes, paths)
+    if absent:
+        raise Unavailable(f"{absent[0]} gains lines in the range and is not in the working tree, which must be at the head the range ends at ({len(absent)} such file(s))")
     found = []
     for path in walk(paths):
         scope = None if scopes is None else scopes.get(path.resolve(), frozenset())

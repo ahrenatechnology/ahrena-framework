@@ -17,10 +17,12 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import os
 import re
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 HOOK = Path(__file__).resolve().parent / "check-credentials.py"
@@ -31,6 +33,8 @@ KEY = base64.urlsafe_b64encode(DIGEST).decode()
 PHRASE_KEY = base64.urlsafe_b64encode(b"a-readable-phrase-for-this-test!").decode()
 MIXED = "Aa1" + base64.b64encode(DIGEST).decode()[:21].replace("/", "x").replace("+", "y")
 HEX = DIGEST.hex()
+BASE32 = base64.b32encode(DIGEST).decode().lower().rstrip("=")
+LOWER_WORDS = "localdevelopment2024secretvalue"
 SHORT = "".join(("Qz", "7", "kLp"))
 AWS = "AK" + "IA" + HEX[:16].upper()
 FORGE = "gh" + "p_" + (HEX * 2)[:36]
@@ -59,6 +63,17 @@ CASES = [
     ("a forge token in a script", "run.sh", f"curl -H 'Authorization: {FORGE}'\n", ["1 provider-key"]),
     ("a private key block", "certs/dev.pem", f"{BLOCK}\n", ["1 private-key"]),
     ("two classes in two lines", "a.yml", f"URL: {url(SHORT)}\nTOKEN: {HEX}\n", ["1 url-password", "2 secret-assignment"]),
+    ("#424/AC-2 a double-quoted item of a compose list", "compose.yaml", f'environment:\n  - "STORE_KEY={KEY}"\n', ["2 secret-assignment"]),
+    ("#424/AC-2 a single-quoted item of a compose list", "compose.yaml", f"environment:\n  - 'STORE_KEY={KEY}'\n", ["2 secret-assignment"]),
+    ("#424/AC-2 a quoted assignment given to a container", "run.sh", f'docker run -e "API_TOKEN={KEY}" web\n', ["1 secret-assignment"]),
+    ("#424/AC-2 a single-quoted assignment given to a container", "run.sh", f"docker run -e 'API_TOKEN={KEY}' web\n", ["1 secret-assignment"]),
+    ("#424/AC-2 a quoted item in source", "app/env.py", f'ENV = ["STORE_KEY={KEY}"]\n', ["1 secret-assignment"]),
+    ("#424/AC-2 an option with a value", "run.sh", f"tool --api-token={KEY} run\n", ["1 secret-assignment"]),
+    ("a subscript assignment, double quotes", "app/settings.py", f'cfg["api_key"] = "{MIXED}"\n', ["1 secret-assignment"]),
+    ("a subscript assignment, single quotes", "app/settings.py", f"cfg['api_key'] = '{MIXED}'\n", ["1 secret-assignment"]),
+    ("a lower-case base32 token, unquoted", "compose.yml", f"API_TOKEN: {BASE32}\n", ["1 secret-assignment"]),
+    ("a lower-case base32 token, quoted", "app/settings.py", f'API_TOKEN = "{BASE32}"\n', ["1 secret-assignment"]),
+    ("a secret in a path with a non-ASCII character", "configuração.yml", f"STORE_KEY: {KEY}\n", ["1 secret-assignment"]),
     ("#424/AC-4 a placeholder password", "README.md", "\n".join(url(p) for p in ("password", "changeme", "<password>", "***", "your-password")) + "\n", []),
     ("#424/AC-4 a password equal to its user, the local default", "compose.yml", f"URL: {url('app')}\n", []),
     ("#424/AC-4 an interpolated password", "app/db.py", 'a = f"' + url("{password}") + '"\nb = "' + url("${DB_PASSWORD}") + '"\nc = "' + url("%s") + '"\n', []),
@@ -67,6 +82,8 @@ CASES = [
     ("#424/AC-4 a line with a decision pointer", "compose.yml", f"STORE_KEY: {KEY} # development only, ADR-12\n", []),
     ("a value read in code is not a literal", "app/auth.py", "token = request.headers.get(AUTHORIZATION_HEADER_V2)\nsecret = settings.SigningSecretV2\n", []),
     ("a readable development word", "compose.yml", "JWT_SECRET: local-development-secret\n", []),
+    ("lower-case words and digits under a secret name", "compose.yml", f"JWT_SECRET: {LOWER_WORDS}\n", []),
+    ("a quoted item that is not a secret", "compose.yaml", '  - "STORE_KEY=${STORE_KEY}"\n  - "CACHE_KEY=orders-by-customer-2024"\n', []),
     ("a digest under another name", "package-lock.json", f'"integrity": "sha256-{base64.b64encode(DIGEST).decode()}"\n', []),
     ("a key that is an identifier", "app/cache.py", 'cache_key = "orders-by-customer-2024"\n', []),
     ("an address with a port and an at sign in the path", "docs/a.md", "See https://example.com:8080/@scope/package\n", []),
@@ -96,7 +113,7 @@ def verdict(code: int, output: str, path: str, expected: list[str]) -> list[str]
     wanted = [f"{path}:{row}" for row in expected]
     wrong = [] if found == wanted else [f"expected {wanted}, found {found}"]
     wrong += [] if code == (1 if expected else 0) else [f"exit {code}"]
-    values = (KEY, PHRASE_KEY, MIXED, HEX, SHORT, AWS, FORGE)
+    values = (KEY, PHRASE_KEY, MIXED, HEX, SHORT, AWS, FORGE, BASE32)
     return wrong + ["#424/AC-3 the output carries a value" for value in values if value in output]
 
 
@@ -136,8 +153,76 @@ def unknown_revision_is_not_clean() -> list[str]:
         return [] if code == 2 else [f"exit {code}, expected 2"]
 
 
+def missing_file_is_not_clean() -> list[str]:
+    with tempfile.TemporaryDirectory() as root:
+        repo = scratch(root)
+        commit(repo, "compose.yml", f"STORE_KEY: {KEY}\n")
+        os.remove(repo / "compose.yml")
+        code, output = hook(repo, "--changed", "HEAD~1...HEAD")
+        wrong = [] if code == 2 else [f"exit {code}, expected 2"]
+        return wrong + ["the output carries a value" for value in (KEY,) if value in output]
+
+
+def space_in_path_is_found() -> list[str]:
+    with tempfile.TemporaryDirectory() as root:
+        repo = scratch(root)
+        commit(repo, "with space.yml", f"STORE_KEY: {KEY}\n")
+        code, output = hook(repo, "--changed", "HEAD~1...HEAD")
+        return [] if code == 1 and "with space.yml:1" in output else [f"exit {code}: {output}"]
+
+
+def long_lines_are_read_in_time() -> list[str]:
+    """Each shape of 200,000 characters on one line is read in under two seconds."""
+    size = 200_000
+    shapes = {
+        "letters": "a" * size,
+        "hex": "f" * size,
+        "dotted": "a." * (size // 2),
+        "hyphenated": "a-" * (size // 2),
+        "underscored": "a_" * (size // 2),
+        "whitespace": "a" + " " * size + "b",
+        "after name": "a" + " " * size + ":",
+        "schemes": "a://" * (size // 4),
+        "scheme with dots": "a.b" * (size // 3) + "://",
+        "userinfo": "a://a:" + "a:" * (size // 2),
+        "quoted run": 'a="' + "b" * size,
+        "assignments": "a=" * (size // 2) + "(",
+        "named assignments": "token=" * (size // 6) + "(",
+        "typed": "a: " + "b " * (size // 2),
+        "private key words": "-----BEGIN " + "A " * (size // 2),
+        "provider prefix": "ghp_" * (size // 4),
+        "long option": "--" + "a-" * (size // 2),
+    }
+    with tempfile.TemporaryDirectory() as root:
+        repo = scratch(root)
+        for name, line in shapes.items():
+            (repo / f"{name.replace(' ', '-')}.yml").write_text(line + "\n", encoding="utf-8")
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "-m", "long lines")
+        wrong = []
+        for name in shapes:
+            started = time.monotonic()
+            code, _ = hook(repo, "--changed", "HEAD~1...HEAD", f"{name.replace(' ', '-')}.yml")
+            elapsed = time.monotonic() - started
+            wrong += [f"{name}: {elapsed:.1f} s"] if elapsed > 2 else []
+            wrong += [f"{name}: exit {code}"] if code not in (0, 1) else []
+        return wrong
+
+
+def docs_carry_the_hook() -> list[str]:
+    """#424/AC-6: the skill names the hook in its sweep, and Janus's procedure permits running it."""
+    plugin = HOOK.parent.parent
+    skill = (plugin / "skills" / "reviewing-secrets" / "SKILL.md").read_text(encoding="utf-8")
+    sweep = skill.split("## 3. ", 1)[-1].split("\n## ", 1)[0]
+    janus = (plugin / "agents" / "janus.md").read_text(encoding="utf-8")
+    step = next((row for row in janus.split("\n") if row.startswith("4. ")), "")
+    wrong = [] if "check-credentials.py" in sweep else ["the sweep step does not name check-credentials.py"]
+    return wrong + ([] if "the credential hook" in step and "Bash runs only" in step else ["step 4 of janus.md does not permit the credential hook"])
+
+
 def own_files_are_clean() -> list[str]:
-    code, output = hook(HOOK.parent, str(HOOK), str(Path(__file__).resolve()))
+    here = Path(__file__).resolve()
+    code, output = hook(HOOK.parent, str(HOOK), str(here), str(here.with_name("added_lines.py")), str(here.with_name("added_lines_test.py")))
     return [] if code == 0 else [output]
 
 
@@ -147,6 +232,10 @@ def main() -> int:
         ("a line the change did not add is not reported", older_line_is_quiet()),
         ("the paths given limit the run", paths_limit_the_run()),
         ("a revision git cannot resolve exits 2", unknown_revision_is_not_clean()),
+        ("a file the range adds to and the tree lacks exits 2", missing_file_is_not_clean()),
+        ("a path with a space is found", space_in_path_is_found()),
+        ("a line of 200,000 characters is read in time, whatever its shape", long_lines_are_read_in_time()),
+        ("#424/AC-6 the skill names the hook and Janus permits it", docs_carry_the_hook()),
         ("#424/AC-5 the hook and this file carry no literal", own_files_are_clean()),
     ]
     failed = [(name, wrong) for name, wrong in results if wrong]

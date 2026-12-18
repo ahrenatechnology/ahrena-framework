@@ -14,6 +14,9 @@ from pathlib import Path
 SPEC_OPTIONS = ("--cached", "--staged")
 PINNED = ("--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", "--unified=0")
 UNMERGED = ("diff --cc ", "diff --combined ", "* Unmerged path ")
+DST_PREFIX = "b/"
+ESCAPES = {"a": "\a", "b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t", "v": "\v"}
+OCTAL = "01234567"
 HUNK = re.compile(r"^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 
 
@@ -46,6 +49,41 @@ def changed_lines(spec: str) -> dict[Path, frozenset[int]]:
     return parse_diff(diff, top)
 
 
+def unquote(field: str) -> str:
+    """The path a file header names, with git's C-style quoting undone.
+
+    git quotes a path holding a double quote, a backslash, a control character
+    or a byte above ASCII, and ends an unquoted path that holds a space with a
+    tab; both forms are read here, as `engineering/fundamentals/hooks/changes.py`
+    reads them. A quoting that cannot be read raises `Unavailable`, because a
+    path the hook cannot name is a file it cannot scope.
+    """
+    if len(field) < 2 or not (field.startswith('"') and field.endswith('"')):
+        return field.rstrip("\t")
+    body, out, at = field[1:-1], bytearray(), 0
+    try:
+        while at < len(body):
+            if body[at] != "\\":
+                out.extend(body[at].encode("utf-8"))
+                at += 1
+            elif body[at + 1] in OCTAL:
+                out.append(int(body[at + 1 : at + 4], 8))
+                at += 4
+            else:
+                out.extend(ESCAPES.get(body[at + 1], body[at + 1]).encode("utf-8"))
+                at += 2
+    except (IndexError, ValueError) as exc:
+        raise Unavailable(f"git named a path this hook cannot read: {field} ({exc})") from exc
+    return out.decode("utf-8", errors="replace")
+
+
+def target_path(top: Path, target: str) -> Path:
+    """The `+++ b/<path>` side of a file header, as an absolute path."""
+    if not target.startswith(DST_PREFIX):
+        raise Unavailable(f"git named the changed file {target!r}, which does not carry the {DST_PREFIX!r} prefix this run pins, so the scope cannot be trusted")
+    return (top / target[len(DST_PREFIX) :]).resolve()
+
+
 def parse_diff(diff: str, top: Path) -> dict[Path, frozenset[int]]:
     added: dict[Path, set[int]] = {}
     current: set[int] | None = None
@@ -54,10 +92,9 @@ def parse_diff(diff: str, top: Path) -> dict[Path, frozenset[int]]:
         if remaining:
             remaining -= 0 if row.startswith("\\") else 1
             continue
-        if row.startswith("+++ b/"):
-            current = added.setdefault((top / row[6:]).resolve(), set())
-        elif row.startswith("+++ /dev/null"):
-            current = None
+        if row.startswith("+++ "):
+            target = unquote(row[4:])
+            current = None if target == "/dev/null" else added.setdefault(target_path(top, target), set())
         hunk = HUNK.match(row)
         if hunk:
             removed, start, count = int(hunk.group(1) or 1), int(hunk.group(2)), int(hunk.group(3) or 1)
