@@ -4,9 +4,8 @@ type: doc
 clade: engineering
 subclade: development
 title: How Athena decides
-summary: The arguments behind the tech-lead's procedure - why it triages each request by size first and reaches the language specialists, reads the component map, opens the issue before the plan, routes deterministic-first, treats an unreachable Clef as not confident, runs a bounded loop inside each layer, delegates rather than builds, keeps nesting bounded, asks the person in the session instead of being relaunched, never waits on CI, and runs a round's technical side as a mode of the same agent.
+summary: The arguments behind the tech-lead's procedure - why it triages each request by size first and reaches the language specialists, reads the component map, opens the issue before the plan, routes deterministic-first and hands what the route table cannot decide to a person, runs a bounded loop inside each layer, delegates rather than builds, keeps nesting bounded, asks the person in the session instead of being relaunched, never waits on CI, and runs a round's technical side as a mode of the same agent.
 references:
-  - docs/clef-decision-gate.md
   - docs/platform-bindings.md
 ---
 
@@ -32,9 +31,11 @@ The language specialists, Pythia, Proteus, Ariadne and Talos, are reached direct
 
 The branch, the stack and every pull request carry the issue's number, so there is nothing to name the work by until the issue exists. A trivial request has no branch or pull request, and so no issue. A small issue that is one pull request stays one; the plan is for a change that genuinely splits, and a plan manufactured for a one-layer issue is ceremony.
 
-## Deterministic-first routing, and a Clef that cannot be reached
+## Deterministic-first routing, then a person
 
-A deterministic rule is reproducible and auditable, a probability is neither, so the route table runs first and the Clef gate only where a fixed rule cannot decide. [`clef-decision-gate.md`](clef-decision-gate.md) says what the gate is. This framework ships no client for it: no tool, endpoint or command reaches Clef. An agent told to "consult Clef" with nothing to call would invent a result, which is the low-confidence routing that looks settled. So an inconclusive route is treated as one Clef is not confident on, and goes to the person with the candidate clades and a recommendation. The description keeps the three-stage cascade because that is the design; the body says what the executor can actually do today.
+A fixed rule is reproducible and auditable: two runs on the same concern route it the same way, and a reviewer can read afterwards which rule did it. So the route table runs first, and it decides most concerns. When it cannot decide, because no rule matches or two rules disagree, a person decides rather than a guess. A route the agent picked on its own would look settled while resting on nothing a reviewer can check, and the work would go to a builder that may not be able to finish it. Widening the table until it matches everything is the same guess written down as a rule. So an inconclusive route goes to the person with its candidate clades and a recommendation, recorded as `undecided: <candidates>`, and the person's choice is recorded with stage `human`.
+
+An earlier design put a probabilistic gate between the table and the person. Nothing in the framework could reach it, so every inconclusive route already went to the person, and the stage was removed.
 
 ## The plan is approved before anything is created
 
@@ -72,5 +73,3 @@ Running a round's technical side, one child session per approved issue, unblocki
 ## Where this stops
 
 **It does not change the procedure.** The steps are `agents/athena.md` and the skills it loads. This doc argues them; editing it changes nothing an executor does.
-
-**It does not specify Clef.** What the gate is, takes and returns is `clef-decision-gate.md`. A future client for it would change step 4 of the agent, and this doc's section on it.

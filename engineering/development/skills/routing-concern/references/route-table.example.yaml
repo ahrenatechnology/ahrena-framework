@@ -8,7 +8,7 @@
 # Rows are tried top to bottom. The first row whose every declared signal
 # matches decides, and routing stops there. A concern that matches no row, or
 # matches two rows that name different clades, is INCONCLUSIVE: it does not fall
-# through to a looser row, it goes to the Clef gate (step 3 of the skill).
+# through to a looser row, it goes to a person (step 3 of the skill).
 
 routes:
   # --- single-signal rows: the common, cheap case ---
@@ -75,6 +75,6 @@ routes:
     why: a screen backed by a new mart is two layers in a stack, lowest first
 
 # A concern that reaches here unmatched, or that matches rows naming different
-# single clades (not a declared split), is inconclusive. Hand it to Clef with
-# the candidate clades those rows named; do not invent a catch-all row, which is
+# single clades (not a declared split), is inconclusive. Hand it to a person with
+# the candidate clades those rows named and the one you recommend; do not invent a catch-all row, which is
 # the route-table equivalent of a tolerance widened until it cannot fail.

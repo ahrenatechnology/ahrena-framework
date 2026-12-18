@@ -41,7 +41,7 @@ Order the layers against the real dependency structure, not an assumed one. Thro
 
 ## 5. Route each layer to the clade that owns it
 
-For each layer, place it with its build clade through [`skills/routing-concern/SKILL.md`](../routing-concern/SKILL.md): the deterministic route table first, the Clef gate when the table is inconclusive, a human when Clef is not confident. A layer that spans clades is not forced onto one builder; it is split into further layers, each routed in turn. Routing is where a layer is matched to the specialist that can finish it, so a misroute here wastes the whole layer below.
+For each layer, place it with its build clade through [`skills/routing-concern/SKILL.md`](../routing-concern/SKILL.md): the deterministic route table first, a person when the table is inconclusive. A layer that spans clades is not forced onto one builder; it is split into further layers, each routed in turn. Routing is where a layer is matched to the specialist that can finish it, so a misroute here wastes the whole layer below.
 
 ## 6. Delegate each layer to its build agent
 
