@@ -40,7 +40,7 @@ Ground the table's path rows in the actual structure, not a glob alone. Through 
 
 ## 3. Escalate to a person when the table is inconclusive
 
-When no table rule matches, or two match and disagree, the concern is inconclusive. Do not widen a table rule until it matches, and do not pick a clade yourself: a low-confidence routing is escalated, never guessed, because a concern placed on a near-guess is wrong work that looks assigned. Record the stage as `undecided: <candidates>`, naming the clades the table left open, or the cross-concern split, with the candidate you recommend and why. Put that to the person. Their choice routes the concern and is final for it: record it with stage `human`, and do not re-run the table to get past it.
+When no table rule matches, or two match and disagree, the concern is inconclusive. Do not widen a table rule until it matches, and do not pick a clade yourself: an undecided routing is escalated, never guessed, because a concern placed on a near-guess is wrong work that looks assigned. Record the stage as `undecided: <candidates>`, naming the clades the table left open, or the cross-concern split, with the candidate you recommend and why. Put that to the person. Their choice routes the concern and is final for it: record it with stage `human`, and do not re-run the table to get past it.
 
 ## 4. Hand back the placement and the stage that made it
 

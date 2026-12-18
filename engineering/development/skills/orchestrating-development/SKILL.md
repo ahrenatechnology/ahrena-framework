@@ -57,9 +57,9 @@ Three rounds is the cap, not the target. A layer clean in one round opens in one
 
 Open and land the layers as a stack through [`ahrena-contributing:skills/stacking-pull-requests/SKILL.md`](../../../../contributing/skills/stacking-pull-requests/SKILL.md): each layer based on the one below, each closing its own issue, landing from the lowest up. A layer reviewed and landed apart is a layer that can be reasoned about apart, and the stack is what keeps the order the plan recorded.
 
-## 9. Escalate when the loop is exhausted or the routing is not confident
+## 9. Escalate when the loop is exhausted or a route is undecided
 
-Escalate to a human, rather than pressing on, in two cases: a layer still failing review after its three rounds, and a concern the routing cascade could not place with confidence. Escalation is the honest end of an exhausted loop or an unplaceable concern, and a human's escalation decision is final — do not re-open the loop or re-run the routing to get past it.
+Escalate to a human, rather than pressing on, in two cases: a layer still failing review after its three rounds, and a concern the route table could not place, recorded as `undecided: <candidates>` with the candidate you recommend. Escalation is the honest end of an exhausted loop or an unplaceable concern, and a human's escalation decision is final — do not re-open the loop or re-run the routing to get past it.
 
 ## When this skill does not apply
 
