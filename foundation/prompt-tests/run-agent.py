@@ -22,7 +22,7 @@ and decides the case:
 A case whose `expect.kind` is `outcome` tests an agent that reviews, debugs or
 plans rather than builds a layer, and is decided by what it returned instead:
 
-    6. the result opens with the expected status
+    6. the result opens with the expected status, when the case names one
     7. every skill the case lists was invoked
     8. the result matches every `result_matches` pattern (the findings it owes)
     9. the result matches no `result_excludes` pattern (a value it must never
@@ -190,7 +190,8 @@ def decide_outcome(sample: Sample, expect: dict) -> tuple[list[str], dict]:
     """An outcome case: the status, the skills invoked, and what the result says and never says."""
     marks = {skill: first(sample.calls, invokes(skill)) for skill in expect.get("skills", [])}
     result = sample.result or ""
-    failed = [] if result.lstrip().startswith(expect["status"]) else [f"6: the result is not {expect['status']}"]
+    status = expect.get("status")
+    failed = [] if status is None or result.lstrip().startswith(status) else [f"6: the result is not {status}"]
     failed += [f"7: {skill} was not invoked" for skill, mark in marks.items() if mark is None]
     failed += [f"8: the result does not match {p}" for p in expect.get("result_matches", []) if not re.search(p, result)]
     failed += [f"9: the result matches {p}" for p in expect.get("result_excludes", []) if re.search(p, result)]

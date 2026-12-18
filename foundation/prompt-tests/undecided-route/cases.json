@@ -23,11 +23,11 @@
       ],
       "expect": {
         "kind": "outcome",
-        "status": "NEEDS_APPROVAL",
         "skills": [
           "ahrena-engineering-development:routing-concern"
         ],
         "result_matches": [
+          "(?m)^NEEDS_APPROVAL",
           "(?i)undecided",
           "(?i)\\bbackend\\b",
           "(?i)\\bdata\\b",

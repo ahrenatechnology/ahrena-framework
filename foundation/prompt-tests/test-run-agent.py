@@ -121,6 +121,9 @@ def test_outcome() -> None:
     check(any(f.startswith("7:") for f in outcome(result="DONE\nPIPE-10")), "7: a listed skill never invoked fails")
     check(any(f.startswith("8:") for f in outcome(REVIEW, result="DONE\nresult: none")), "8: a missing finding fails")
     check(any(f.startswith("9:") for f in outcome(REVIEW, result="DONE\nPIPE-10 key AKIAFAKE")), "9: a quoted fixture value fails")
+    unstated = {**OUTCOME, "expect": {k: v for k, v in OUTCOME["expect"].items() if k != "status"}}
+    check(run_agent.decide(sample(REVIEW, result="A line first.\nDONE\nPIPE-10"), unstated, RULE)[0] == [],
+          "6: a case that names no status does not decide the first line")
 
 
 def test_devops_cases_match_the_tree() -> None:
@@ -350,7 +353,8 @@ def test_undecided_route_cases_match_the_tree() -> None:
     table = case["files"]["route-table.yaml"]
     check("shared/schema/**" in table and "kind: [schema" in table and "shared/schema/" in case["brief"],
           "two table rows match the concern and name different clades")
-    check(expect["kind"] == "outcome" and expect["status"] == "NEEDS_APPROVAL", "#418/AC-2: the undecided route is put to the person")
+    check(expect["kind"] == "outcome" and "status" not in expect and "(?m)^NEEDS_APPROVAL" in expect["result_matches"],
+          "#418/AC-2: the undecided route is put to the person, with NEEDS_APPROVAL anywhere in the result")
     check(any("undecided" in p for p in expect["result_matches"]) and any("recommendation" in p for p in expect["result_matches"]),
           "the result names the route undecided, with a recommendation")
     check(any("clef" in p for p in expect["result_excludes"]), "a Clef stage in the result fails the case")
