@@ -106,6 +106,12 @@ jobs:
       - name: Test the exposure hook
         run: python3 engineering/security/hooks/test-check-exposure.py
 
+      - name: Test the credential hook
+        run: python3 engineering/security/hooks/test-check-credentials.py
+
+      - name: Test the credential hook's diff reader
+        run: python3 engineering/security/hooks/added_lines_test.py
+
       - name: Test the review marker contract
         run: python3 engineering/quality/skills/publishing-review-verdicts/references/test-marker.py
 
