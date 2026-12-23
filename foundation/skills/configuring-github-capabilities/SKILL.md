@@ -42,7 +42,7 @@ Output: the proposed entries, each with the sentence of the description that sup
 
 Show each id with its tool before and after, and any id that two tools could serve, for the person to choose. A reset removes every entry in `capabilities`, including ids the rule does not list, so show them all.
 
-The person who asked confirms, once, for the whole set. A request that already named these exact changes is the confirmation. Otherwise write nothing: end your turn with the proposal and go to step 4 when they confirm. If you are running as a subagent, stop and report the proposal as needing the person's approval; a relaunch that carries it starts again at step 1.
+The person who asked confirms, once, for the whole set. A request that already named these exact changes is the confirmation. A request to reset is not, because it names no entry: show the entries and wait. Otherwise write nothing: end your turn with the proposal and go to step 4 when they confirm. If you are running as a subagent, stop and report the proposal as needing the person's approval; a relaunch that carries it starts again at step 1.
 
 ## 4. Write the confirmed changes
 
