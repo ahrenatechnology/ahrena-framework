@@ -49,7 +49,7 @@ This table is the only list of capability ids, and the only place that maps a co
 }
 ```
 
-The app that provides the tools writes its own entries. An agent only reads the file, and never creates or changes it. A settings file inside a repository is not this file and maps nothing.
+The app that provides the tools writes its own entries. An agent reads the file, and creates or changes it only by running [`configuring-github-capabilities`](../skills/configuring-github-capabilities/SKILL.md) when a person asks for it. A settings file inside a repository is not this file and maps nothing.
 
 ## Conditions
 
