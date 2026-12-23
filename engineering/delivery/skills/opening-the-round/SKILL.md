@@ -16,6 +16,8 @@ A round is a work window with objectives the person approved, held in a Round is
 
 Everything here is `gh` and the script. Run commands from the project's repository; the script path is the installed plugin's.
 
+In a session that exposes Ahrena Code's tools (`mcp__ahrena-code__*`), call them in place of the `gh` commands below, as [`ahrena-foundation:rules/github-tools.md`](../../../../foundation/rules/github-tools.md) maps them.
+
 ## 1. Read what the round starts from
 
 Fetch the project's closed Round issues, which carry the last closing and the calibration history:

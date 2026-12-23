@@ -15,6 +15,8 @@ One review, one comment, one verdict. The reasoning behind the three rows is in 
 
 Nothing in this procedure changes the content of the pull request. It makes two writes: the review itself, as a comment, and a commit status on the head that was read, which is what a ruleset can require. Landing an approved change is a separate procedure.
 
+In a session that exposes Ahrena Code's tools (`mcp__ahrena-code__*`), call them in place of the `gh` commands below, as [`ahrena-foundation:rules/github-tools.md`](../../../../foundation/rules/github-tools.md) maps them.
+
 ## 1. Build the marker
 
 The marker is the first line of the comment body, inside an HTML comment so it does not render. It is the only part of the comment a tool may read:

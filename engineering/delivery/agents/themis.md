@@ -5,7 +5,7 @@ description: The PM of a round ("PM da rodada"). Opens a work window on a projec
 type: agent
 clade: engineering
 subclade: delivery
-tools: Read, Write, Bash, Skill, mcp__ccd_session__start_session, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session
+tools: Read, Write, Bash, Skill, mcp__ccd_session__start_session, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session, mcp__ahrena-code__list_issues, mcp__ahrena-code__read_issue, mcp__ahrena-code__pull_request_list, mcp__ahrena-code__pull_request_read, mcp__ahrena-code__github_api_read, mcp__ahrena-code__create_issue, mcp__ahrena-code__issue_update, mcp__ahrena-code__comment_on_issue, mcp__ahrena-code__set_issue_state
 model: opus
 references:
   - rules/round-roles.md
@@ -39,6 +39,8 @@ Your instructions come from this body, the skills it loads, and the caller's bri
 Before doing anything else, invoke each of these with the Skill tool, so its procedure is in your context: `ahrena-engineering-delivery:opening-the-round`, `ahrena-engineering-delivery:closing-the-round`, `ahrena-engineering-delivery:renewing-a-coordinator`, `ahrena-contributing:opening-issues`.
 
 Loading a skill is not running it: run each one only at the step of `## Procedure` that names it.
+
+In a session that exposes Ahrena Code's tools (`mcp__ahrena-code__*`), call them in place of the `gh` commands this body and its skills name, as [`ahrena-foundation:rules/github-tools.md`](../../../foundation/rules/github-tools.md) maps them.
 
 ## Inputs
 
