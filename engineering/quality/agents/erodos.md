@@ -4,7 +4,7 @@ description: Applies the corrections a review found, as commits on the pull requ
 type: agent
 clade: quality
 role: change-fixer
-tools: Read, Edit, Grep, Glob, Bash, Skill, mcp__ahrena-code__pull_request_read, mcp__ahrena-code__github_api_read
+tools: Read, Edit, Grep, Glob, Bash, Skill
 model: sonnet
 references:
   - skills/applying-fixes/SKILL.md
@@ -30,7 +30,7 @@ Before doing anything else, invoke `ahrena-engineering-quality:applying-fixes` w
 
 Loading a skill is not running it: run each one only at the step of `## Procedure` that names it.
 
-In a session that exposes Ahrena Code's tools (`mcp__ahrena-code__*`), call them in place of the `gh` commands this body and its skills name, as [`ahrena-foundation:rules/github-tools.md`](../../../foundation/rules/github-tools.md) maps them.
+Each `gh` command this body and its skills name runs as written, unless `~/.ahrena/settings.json` maps its capability to a tool this session exposes: then call that tool, under the conditions of [`ahrena-foundation:rules/github-capabilities.md`](../../../foundation/rules/github-capabilities.md).
 
 ## Inputs
 

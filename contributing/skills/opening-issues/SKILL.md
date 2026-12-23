@@ -18,7 +18,7 @@ The repository's own issue templates come first. Where it has none for the type 
 
 Everything here is `gh`. No MCP server is needed. Use what access is present, and say what could not be read rather than stopping.
 
-In a session that exposes Ahrena Code's tools (`mcp__ahrena-code__*`), call them in place of the `gh` commands below, as [`ahrena-foundation:rules/github-tools.md`](../../../foundation/rules/github-tools.md) maps them.
+Each `gh` command below runs as written, unless `~/.ahrena/settings.json` maps its capability to a tool this session exposes: then call that tool, under the conditions of [`ahrena-foundation:rules/github-capabilities.md`](../../../foundation/rules/github-capabilities.md).
 
 ## 1. Look for the issue that already owns the work
 

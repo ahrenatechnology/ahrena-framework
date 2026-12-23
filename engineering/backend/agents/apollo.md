@@ -5,7 +5,7 @@ description: Builds a backend feature inside-out, as stacked layers in a fixed o
 type: agent
 clade: engineering
 subclade: backend
-tools: Skill, Agent, Read, Grep, Glob, Bash, mcp__ahrena-code__list_issues, mcp__ahrena-code__read_issue, mcp__ahrena-code__pull_request_read, mcp__ahrena-code__github_api_read, mcp__ahrena-code__create_issue, mcp__ahrena-code__issue_update, mcp__ahrena-code__comment_on_issue, mcp__ahrena-code__pull_request_create, mcp__ahrena-code__pull_request_update
+tools: Skill, Agent, Read, Grep, Glob, Bash
 model: opus
 references:
   - skills/building-backend-inside-out/SKILL.md
