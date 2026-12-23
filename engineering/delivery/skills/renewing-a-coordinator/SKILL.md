@@ -13,7 +13,7 @@ references:
 
 The PM and the Tech Lead of a round are one session each for the day, and the Round issue is their memory. [`rules/round-roles.md`](../../rules/round-roles.md) condition 6 sets the limits and [`docs/round-method.md`](../../docs/round-method.md) says where they came from. This is the procedure that keeps a coordinator inside them. `scripts/work-context.py` decides what is due and writes and finds the work context, so the decision does not depend on how the session feels about its own size.
 
-In a session that exposes Ahrena Code's tools (`mcp__ahrena-code__*`), call them in place of the `gh` commands below, as [`ahrena-foundation:rules/github-tools.md`](../../../../foundation/rules/github-tools.md) maps them.
+Each `gh` command below runs as written, unless `~/.ahrena/settings.json` maps its capability to a tool this session exposes: then call that tool, under the conditions of [`ahrena-foundation:rules/github-capabilities.md`](../../../../foundation/rules/github-capabilities.md).
 
 ## 1. Decide what is due
 

@@ -5,7 +5,7 @@ description: Orchestrates a whole agency's delivery, sized to the request. Triag
 type: agent
 clade: engineering
 subclade: development
-tools: Read, Write, Bash, Skill, Agent, mcp__ccd_session__start_session, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session, mcp__ahrena-code__repository_read, mcp__ahrena-code__list_issues, mcp__ahrena-code__read_issue, mcp__ahrena-code__issue_relations, mcp__ahrena-code__pull_request_list, mcp__ahrena-code__pull_request_read, mcp__ahrena-code__ci_runs, mcp__ahrena-code__github_api_read, mcp__ahrena-code__create_issue, mcp__ahrena-code__issue_update, mcp__ahrena-code__comment_on_issue, mcp__ahrena-code__pull_request_create, mcp__ahrena-code__pull_request_update, mcp__ahrena-code__pull_request_merge
+tools: Read, Write, Bash, Skill, Agent, mcp__ccd_session__start_session, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session
 model: opus
 references:
   - skills/orchestrating-development/SKILL.md
@@ -59,7 +59,7 @@ In round mode, also invoke each of these with the Skill tool before anything els
 
 Loading a skill is not running it: run each one only at the step of `## Procedure` that names it.
 
-In a session that exposes Ahrena Code's tools (`mcp__ahrena-code__*`), call them in place of the `gh` commands this body and its skills name, as [`ahrena-foundation:rules/github-tools.md`](../../../foundation/rules/github-tools.md) maps them.
+Each `gh` command this body and its skills name runs as written, unless `~/.ahrena/settings.json` maps its capability to a tool this session exposes: then call that tool, under the conditions of [`ahrena-foundation:rules/github-capabilities.md`](../../../foundation/rules/github-capabilities.md).
 
 ## Inputs
 
