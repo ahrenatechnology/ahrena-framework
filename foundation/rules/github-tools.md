@@ -36,8 +36,8 @@ In a session that exposes Ahrena Code's tools (`mcp__ahrena-code__<name>`), a `g
 Each is decided by a reviewer reading the session's calls.
 
 1. **A mapped command goes to its tool when the session exposes that tool.** When it does not, run the `gh` command as written.
-2. **A merge keeps its head pin.** `--match-head-commit <sha>` becomes `expectedHeadSha`, with the same sha. Set `auto` only where the step's command has `--auto`.
-3. **What no tool covers runs as written.** Creating a sub-issue or a dependency, setting a commit status or an issue type, changing a pull request's base, editing a comment, GraphQL and `gh stack` have no tool. When a tool covers part of a command, call it for that part and run `gh` for the rest only.
+2. **A call keeps the command's target and flags.** `gh` takes the repository from the checkout and a tool takes it from the thread, so name it: `repository` on the pull-request tools, `scope` on `create_issue`, `url` on the other issue tools. When the thread is on another repository and the tool accepts none of these, run the `gh` command. On a merge, `--squash` becomes `method: squash` and `--match-head-commit <sha>` becomes `expectedHeadSha`, with the same sha. Set `auto` only where the step's command has `--auto`.
+3. **What no tool covers runs as written.** Creating a sub-issue or a dependency, setting a commit status or an issue type, changing a pull request's base, editing a comment, GraphQL and `gh stack` have no tool. When a tool covers part of a command, call it for that part and run `gh` for the rest only. A field the step needs and the tool does not return is read afterwards with a GET: a new comment's `html_url` comes from `repos/<owner>/<repo>/issues/<n>/comments`, never from the tool's `url`, which is the pull request's, and never built from the tool's comment `id`, which is not the number in the link.
 4. **A denied command is reported, not worked around.** Name the command and the denial in the output, and do not try another route: `curl`, a token, a wrapper.
 5. **The tool changes the route, not the permission.** What an agent's body forbids through `gh` it also forbids through a tool.
 
