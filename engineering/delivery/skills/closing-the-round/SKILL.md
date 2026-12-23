@@ -14,6 +14,8 @@ references:
 
 A round ends in a written closing, fifteen minutes before its window does. This is how the PM of the round writes it. [`docs/round-method.md`](../../docs/round-method.md) says what the closing is for and [`rules/round-roles.md`](../../rules/round-roles.md) who may accept and merge. The decidable parts are the same `round.py` that [`opening-the-round`](../opening-the-round/SKILL.md) runs, so the numbers a closing writes are the numbers the next opening reads.
 
+In a session that exposes Ahrena Code's tools (`mcp__ahrena-code__*`), call them in place of the `gh` commands below, as [`ahrena-foundation:rules/github-tools.md`](../../../../foundation/rules/github-tools.md) maps them.
+
 ## 1. Recover the round from its issue
 
 The plan lives in the Round issue's body, not in a session:

@@ -16,6 +16,8 @@ A stack is a set of pull requests, each based on the one below, landing on trunk
 
 Stack only when the layers are worth reviewing apart. Deciding how a change splits is `planning-changes`, not this skill.
 
+In a session that exposes Ahrena Code's tools (`mcp__ahrena-code__*`), call them in place of the `gh` commands below, as [`ahrena-foundation:rules/github-tools.md`](../../../foundation/rules/github-tools.md) maps them.
+
 ## 0. Find out which path applies
 
 Ask the forge, rather than assuming:

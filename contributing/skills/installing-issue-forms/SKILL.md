@@ -13,6 +13,8 @@ Agents write issues from the repository's templates, or from Ahrena's defaults w
 
 The forms are the ones `opening-issues` uses: `references/issue-forms/` beside its `SKILL.md`. Every form but `round` carries `Acceptance criteria` and `Left to other issues`, which the framework's checks read; a Round issue is closed by its round's closing, not by a pull request.
 
+In a session that exposes Ahrena Code's tools (`mcp__ahrena-code__*`), call them in place of the `gh` commands below, as [`ahrena-foundation:rules/github-tools.md`](../../../foundation/rules/github-tools.md) maps them.
+
 ## 1. See what the repository already has
 
 ```sh

@@ -12,6 +12,8 @@ references:
 
 An approved pull request is merged by the forge, by squash, at the commit the review read. This procedure asks for that merge and does nothing else to the pull request. `docs/review-verdicts.md` says what the approval asserts, and this repository's `ADR-013` records why a review lands a change.
 
+In a session that exposes Ahrena Code's tools (`mcp__ahrena-code__*`), call them in place of the `gh` commands below, as [`ahrena-foundation:rules/github-tools.md`](../../../../foundation/rules/github-tools.md) maps them.
+
 ## 1. Confirm the verdict is for this head
 
 Read the pull request's head now and compare it with the commit in the marker of the review just published.

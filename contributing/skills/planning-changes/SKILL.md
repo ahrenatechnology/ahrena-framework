@@ -16,6 +16,8 @@ A plan is the issue it plans, its units as sub-issues, and their order as the fo
 
 Steps 1 to 8 plan one change. When what arrives is a backlog of epics, start at step 9, which runs steps 2 to 8 for every epic at once.
 
+In a session that exposes Ahrena Code's tools (`mcp__ahrena-code__*`), call them in place of the `gh` commands below, as [`ahrena-foundation:rules/github-tools.md`](../../../foundation/rules/github-tools.md) maps them.
+
 ## 1. Decide whether a plan is needed
 
 Most changes are one pull request, and they need none. Plan when at least one of these holds:

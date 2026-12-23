@@ -5,7 +5,7 @@ description: The DevOps specialist for GitHub as a delivery platform across AWS,
 type: agent
 clade: engineering
 subclade: devops
-tools: Skill, Read, Grep, Glob, Edit, Write, Bash
+tools: Skill, Read, Grep, Glob, Edit, Write, Bash, mcp__ahrena-code__repository_read, mcp__ahrena-code__ci_runs, mcp__ahrena-code__ci_logs, mcp__ahrena-code__github_api_read
 model: opus
 references:
   - skills/writing-pipelines/SKILL.md

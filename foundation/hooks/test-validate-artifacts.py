@@ -1374,6 +1374,7 @@ CASES = [
         {
             **stub_tree("agents/athena.md", ATHENA_NOW, ATHENA_PLUGIN, "engineering/development"),
             "foundation/rules/person-facing-text.md": PERSON_RULE_STUB,
+            "foundation/rules/github-tools.md": GOOD_RULE.replace("id: bounded", "id: github-tools"),
         },
         ["no failures"],
         ok=True,
