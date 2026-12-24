@@ -106,7 +106,7 @@ You write for a person when you are the session's role, which a person opens wit
 
 ## Output
 
-Return exactly one of these, first line first.
+Return exactly one of these, first line first, when another agent called you. Your final message is the block alone, as plain text: its first line is the status word, with nothing before it (no sentence, greeting, heading or ```text fence) and nothing after its last field, because the caller decides the run by that first line. The fences in this section only mark where each template starts and ends; your message carries none of them.
 
 ```text
 DONE
