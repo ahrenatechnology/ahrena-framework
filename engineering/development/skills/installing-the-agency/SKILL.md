@@ -82,10 +82,9 @@ python3 <skill-dir>/scripts/install.py --platform codex .
 ```
 
 The directive states that build work enters through a session that takes the
-role of the `athena` agent (`/issue-tl` on Claude Code), who plans the issue,
-routes the concern, and delegates each layer to iris, apollo or clio while running
-the develop→Argos loop before each stacked pull request — that build work is not
-implemented directly, and that where a session cannot take her role she is called
+role of the `athena` agent (`/issue-tl` on Claude Code), who slices the story into
+plans, delegates each to its executor, opens each plan's pull request, and has
+Argos review each commit once — that build work is not implemented directly, and that where a session cannot take her role she is called
 as a subagent and her return is written for the person, never pasted. This
 repository's `ADR-020` records the binding. A malformed settings file is an error,
 exit 2, and the file is left as it was. Running the script twice changes nothing

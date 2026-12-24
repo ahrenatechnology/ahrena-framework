@@ -16,6 +16,8 @@ This is the companion to step 2 of `skills/reviewing-diffs/SKILL.md`. That step 
 
 [`docs/review-findings.md`](review-findings.md) argues why a review routes at all: reading every rule against every diff examines nothing closely. The same argument holds one level up. A reviewer with a skill for security and a skill for prompts, loading both on a change to a build script, spends its attention on conditions that cannot fire.
 
+When Argos runs `skills/reviewing-diffs/SKILL.md`, the security routes go to `ahrena-engineering-security:janus`, which Argos calls once.
+
 ## A route is data
 
 The table is `skills/reviewing-diffs/references/routes.json`. One route is one object.
