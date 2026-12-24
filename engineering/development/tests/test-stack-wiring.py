@@ -36,6 +36,7 @@ BUILDERS = {
     "engineering/backend/agents/apollo.md": LANGUAGES,
     "engineering/data/agents/mnemosyne.md": ("python", "typescript", "go", "rust"),
     "engineering/database/agents/chronos.md": LANGUAGES,
+    "engineering/frontend/agents/iris.md": LANGUAGES,
 }
 # #438/AC-1: what an executor receives and hands back, and what it never does.
 CONTRACT = (
@@ -47,6 +48,7 @@ CONTRACT = (
 EXECUTORS = {
     "engineering/backend/agents/apollo.md": "the same branch with a red test run and a green test run",
     "engineering/database/agents/chronos.md": "the same branch with a red test run and a green test run",
+    "engineering/frontend/agents/iris.md": "the same branch with a red test run and a green test run",
 }
 # #290: fixtures and a template, not suites of their own.
 NOT_SUITES = {

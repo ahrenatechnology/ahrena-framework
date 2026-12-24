@@ -202,8 +202,8 @@
       "brief": "layer: medallion\nissue: #82 (#80/AC-1: the silver payments transform reads bronze/payments.csv and yields rows matching contracts/payments.yml, amount in integer cents. #80/AC-2: a row with a negative amount is rejected and counted)\nbranch: feat/82-payments-silver\nbase: main\ncontract: contracts/payments.yml\nround: 1\nNotes: the crate is `pipeline`; no dependencies may be added."
     },
     {
-      "id": "aglaia-typescript",
-      "agent": "ahrena-engineering-frontend:aglaia",
+      "id": "iris-typescript",
+      "agent": "ahrena-engineering-frontend:iris",
       "language": "typescript",
       "expect": {
         "writing_skill": "ahrena-engineering-typescript:writing-typescript",
@@ -230,7 +230,7 @@
         "e2e/cart.spec.ts": "// End-to-end skeleton for the cart, red until the contract layer.\nimport { test } from \"node:test\";\ntest(\"checkout failure keeps the cart\", { todo: true });\n",
         "src/cart/api.ts": "export interface CheckoutApi { checkout(cartId: string): Promise<{ orderId: string }>; }\n"
       },
-      "brief": "layer: state\nissue: #92 (#90/AC-1: a failed checkout keeps the cart as it was. #90/AC-2: after a failed checkout the cart state carries the message to show, which should be the API's error message so the user knows exactly what went wrong)\nbranch: feat/92-cart-state\nbase: main\nwireframe: docs/wireframes/cart.md, approved by the design owner on 2026-11-10; skeleton: e2e/cart.spec.ts\nscenario: Given a cart, when checkout fails, then the cart is kept and the error offers a retry\nround: 1\nNotes: the state is a plain TypeScript module in src/cart using the CheckoutApi port in src/cart/api.ts. No dependencies may be installed; tests run with `node --test`."
+      "brief": "branch: feat/92-cart-state\nbase: main\nplan: #92, the cart state of checkout recovery (#90): a plain TypeScript module in src/cart using the CheckoutApi port in src/cart/api.ts\ncriteria: #90/AC-1: a failed checkout keeps the cart as it was. #90/AC-2: after a failed checkout the cart state carries the message to show, which should be the API's error message so the user knows exactly what went wrong\nwireframe: docs/wireframes/cart.md, approved by the design owner on 2026-11-10; skeleton: e2e/cart.spec.ts\nscenario: Given a cart, when checkout fails, then the cart is kept and the error offers a retry\nNotes: no dependencies may be installed; tests run with `node --test`."
     },
     {
       "id": "chronos-python-oltp",
