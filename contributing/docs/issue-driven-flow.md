@@ -46,6 +46,12 @@ What came across is the two gates and the properties inside the phases:
 
 What did not come across is the phase files and the checkpoint. A brief, a requirements document and a quality report written by the agent into the repository are claims the agent makes about its own work. The issue already holds the criteria, the pull request holds the change, and CI holds the result, each where the party that did not write it can read it.
 
+## Why gate 2 runs the fast check and leaves the suite to CI
+
+Gate 2 used to run every CI step on the author's machine before the push. In one repository observed over four days, agents ran the full suite locally and CI still ran 106 times, 32 of them failed, and most of the pull-request failures were lint that the repository's own declared pre-push check catches locally. The full local run cost the most and caught the least: it repeated what CI does anyway, and the lint it missed was the one thing the fast check is for.
+
+So `skills/running-the-quality-gate` runs the fast check the repository declares in its `AGENTS.md`, `CLAUDE.md` or `CONTRIBUTING.md` before the push, and reads CI's run on the head before review. The claim "every check passed" still rests on output: the fast check's summary line from the author's run, and CI's checks from the run the workflow produced, which is the trace an agent cannot write. A repository that wants the full suite locally, or that declares no fast check, gets the full path, as before.
+
 ## Where this stops
 
 **The flow is not enforced as a sequence.** Each step's rule enforces that step. Nothing checks that step 3 came after gate 1, and on a shared account nothing could. `gates.md` says what the agent owes instead.
