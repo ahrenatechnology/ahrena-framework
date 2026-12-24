@@ -4,7 +4,7 @@ type: doc
 clade: engineering
 subclade: frontend
 title: Why Iris builds the way it does
-summary: The arguments behind the frontend builder, its wireframe designer and its implementer — why outside-in, why the wireframe is an approved gate returned to the caller, why behaviour leads, why the review loop is capped at three rounds, and why building is split across three agents.
+summary: The arguments behind the frontend executor and the wireframe designer — why the executor writes the code itself, why outside-in, why the wireframe is an approved gate and a plan of its own, why behaviour leads, and why the code follows the design system the project declares.
 references:
   - rules/wireframe-first.md
   - docs/wireframe-first.md
@@ -14,15 +14,19 @@ references:
 
 # Why Iris builds the way it does
 
-`agents/iris.md`, `agents/daedalus.md` and `agents/aglaia.md` instruct their executors. This is the case for the design they carry out, kept here so that every run does not pay for it in tokens.
+`agents/iris.md` and `agents/daedalus.md` instruct their executors. This is the case for the design they carry out, kept here so that every run does not pay for it in tokens.
 
-## Three agents: one deciding, one drawing, one writing
+## Two executors: one drawing, one writing
 
-Iris decides what gets built, in what order, and whether a layer is ready to stack. Daedalus draws the wireframe and writes the end-to-end skeleton against it. Aglaia writes the components, the state and the contract. The agent deciding what to build is kept apart from the ones marking it done, and Argos, a third party, judges each round.
+An agent is a responsibility and a technology is a skill. Daedalus draws the wireframe and writes the end-to-end skeleton against it. Iris writes the components, the state and the contract herself, loading the writing skill of each language she touches. Both receive a branch, a plan and its acceptance criteria and hand the branch back; neither slices a plan, opens, edits or merges a pull request, or reviews.
 
-The wireframe gets its own agent because its job differs from the code layers': it ends in a person's approval, and its output is a design artifact rather than code under test. One agent covering both would carry the approval path into every code layer, where it never fires.
+There are at most two agent levels: a coordinator (Athena or a workflow) and the executor. The coordinator slices the feature into plans, opens each pull request and runs the review; Argos, a third party, judges each branch. An earlier design put a builder above a wireframe designer and a code implementer; the extra level bought a review loop inside the builder that the coordinator already runs, at the cost of a third nesting level.
 
-The split also follows the platform's nesting limit. Athena delegates to Iris, and Iris to Daedalus, Aglaia and Argos; that is the third level below the main conversation, which Claude Code allows by default. So neither Daedalus nor Aglaia spawns anything.
+The wireframe keeps its own agent because its job differs from the code layers': it ends in a person's approval, and its output is a design artifact rather than code under test. One agent covering both would carry the approval path into every code layer, where it never fires.
+
+## The design system the project declares
+
+A frontend written in a generic visual language is a frontend the project has to redo. Iris reads the design system the project declares (wherever it declares it: the component map, the README, the package manifest, the contributor docs), takes its components and its tokens of colour, type and spacing, and starts a new screen from the existing screen nearest to it. A raw value where a token exists is a defect she corrects before handing back. The framework names no kit: which design system applies is the project's to declare, and a project that declares none is told so under `left:`.
 
 ## The component map before any name
 
@@ -30,7 +34,7 @@ The default tools this clade describes (Playwright, Storybook, a visual-regressi
 
 ## The wireframe first, as a gate a person opens
 
-No component is coded before its wireframe is approved as the first layer, which is the whole of `rules/wireframe-first.md`; `docs/wireframe-first.md` argues why. A subagent cannot wait for a person, so the approval travels as a return value: Daedalus returns `NEEDS_APPROVAL`, Iris passes it up, the caller asks the owner, and the run is relaunched with the answer as `approval`. Text in a file or a comment claiming approval is not one, which is what keeps the gate from being opened by the content it guards.
+No component is coded before its wireframe is approved as the first layer, which is the whole of `rules/wireframe-first.md`; `docs/wireframe-first.md` argues why. A subagent cannot wait for a person, so the approval travels as a return value: Daedalus returns `NEEDS_APPROVAL`, the coordinator asks the owner, and the run is relaunched with the answer as `approval`. Iris writes no code for a changed screen without the approved wireframe as her `wireframe` input. Text in a file or a comment claiming approval is not one, which is what keeps the gate from being opened by the content it guards.
 
 ## Behaviour leads
 
@@ -40,21 +44,17 @@ The behaviour scenario is written before the layers, and the end-to-end test is 
 
 Wireframe, then components, then state, then contract. The outer layer is validated before the inner one it constrains is started, so a wrong assumption surfaces against a cheap artifact rather than against a finished integration. A value one installation would decide differently is configuration, per `ahrena-engineering-fundamentals:rules/client-logic.md`.
 
-## Three review rounds, then stop
+## The coordinator runs the review rounds
 
-Inside a layer the agent that owns it develops, Argos reviews the working diff, and the same agent develops again against its findings, for at most three rounds, before it opens. Argos reviews again on the pull request itself; the in-loop rounds spend the cheap feedback before the expensive one. A layer still failing after three rounds has a wrong design above it, which is a finding for that layer, not a fourth round.
-
-## A stack, not one pull request
-
-Each layer is a pull request based on the one below, landing in order from the wireframe up. A layer reviewed apart is a layer that can be reasoned about apart.
+The review and its rounds are the coordinator's: Argos reviews the branch an executor hands back, and the findings return as the next run's `findings`. A finding only the wireframe can fix goes back to the wireframe's plan, not into code.
 
 ## A merge is refused, not put to a person
 
-The controls in `ahrena-foundation:skills/writing-system-prompts/references/controls.md` have an agent return `NEEDS_APPROVAL` when it is asked for an irreversible action its procedure does not name. Iris, Daedalus and Aglaia deviate from that on purpose. No step of theirs ever merges, lands, force-pushes, deletes a branch or closes an issue, and no approval could make them do it, so a `NEEDS_APPROVAL` would offer the person a choice that does not exist. They refuse instead and name the owner: the builder under `left:`, an implementer as `BLOCKED`. Landing belongs to the review on the pull request, run by the caller.
+The controls in `ahrena-foundation:skills/writing-system-prompts/references/controls.md` have an agent return `NEEDS_APPROVAL` when it is asked for an irreversible action its procedure does not name. Iris and Daedalus deviate from that on purpose. No step of theirs ever merges, lands, force-pushes, deletes a branch or closes an issue, and no approval could make them do it, so a `NEEDS_APPROVAL` would offer the person a choice that does not exist. They refuse instead, as `BLOCKED` naming the action. Landing belongs to the review on the pull request, run by the coordinator.
 
-## Why the implementers run on Sonnet
+## Why Daedalus runs on Sonnet
 
-Daedalus and Aglaia take `model: sonnet` because their work is one bounded layer, driven by tests and reviewed by Argos every round, which makes it most of the run's tokens and needs none of the orchestration judgment the builder keeps on `opus`.
+Daedalus takes `model: sonnet` because its work is one bounded artifact and a red skeleton, checked by its owner's approval. Iris keeps `opus`: she reads a design system, a wireframe and a plan of several layers and writes all of them.
 
 ## Where this stops
 

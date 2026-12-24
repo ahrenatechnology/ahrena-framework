@@ -63,7 +63,7 @@ need a credential; CI runs them on the pull request that changes a set
 
 Usage:
     python3 foundation/prompt-tests/run-agent.py foundation/prompt-tests/layer-builders/cases.json
-    python3 foundation/prompt-tests/run-agent.py <cases.json> --only heph-python,aglaia-typescript --jobs 3 --out report.md
+    python3 foundation/prompt-tests/run-agent.py <cases.json> --only apollo-python,iris-typescript --jobs 3 --out report.md
 """
 
 from __future__ import annotations

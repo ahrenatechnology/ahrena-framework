@@ -4,7 +4,7 @@ type: doc
 clade: engineering
 subclade: data
 title: Why Clio builds the way it does
-summary: The arguments behind the data builder and its implementer — why source→product, why the contract is authored first, why quality is a gate, why every mart reconciles to its source, why the review loop is capped at three rounds, why the builder and the implementer are two agents, and why the clade ships one rule.
+summary: The arguments behind the data executor — why it writes the pipelines itself, why source→product, why the contract is authored first, why quality is a gate, why every mart reconciles to its source, why a transactional schema is a plan of its own, and why the clade ships one rule.
 references:
   - rules/reconciliation.md
   - docs/reconciliation.md
@@ -14,17 +14,17 @@ references:
 
 # Why Clio builds the way it does
 
-`agents/clio.md` and `agents/mnemosyne.md` instruct their executors. This is the case for the design they carry out, kept here so that every run does not pay for it in tokens.
+`agents/clio.md` instructs its executor. This is the case for the design they carry out, kept here so that every run does not pay for it in tokens.
 
-## Two agents, one deciding and one writing
+## One executor that writes
 
-Clio decides what gets built, in what order, and whether a layer is ready to stack. Mnemosyne writes one layer. The agent deciding what to build is kept apart from the one marking it done, and Argos, a third party, judges each round.
+An agent is a responsibility and a technology is a skill. Clio is the data responsibility: she receives a branch, a plan and its acceptance criteria, writes the contract, the transforms, the expectations and the marts herself, and hands back the same branch with a red test run and a green test run. The language is a skill she loads for the files she touches, so there is no per-layer writer below her.
 
-The split also follows the platform's nesting limit. Athena delegates to Clio, and Clio to Mnemosyne and Argos; that is the third level below the main conversation, which Claude Code allows by default. So Mnemosyne spawns nothing.
+There are at most two agent levels: a coordinator (Athena or a workflow) and the executor. The coordinator slices the plan, opens the pull request and runs the review; Argos, a third party, judges the branch. Clio never slices, never opens, edits or merges a pull request, and never reviews, so the agent that writes is never the one that marks the work done.
 
 ## The component map before any name
 
-The concepts this clade leans on (bronze, silver and gold, the data contract, the mart, the expectation) are canonical terms the project's glossary overrides. If the project calls a mart a `view` or gold a `serving` layer, the build produces what the project named, and a folder the project has not sanctioned is a folder no agent creates on its own authority. This is `ahrena-engineering-fundamentals:rules/ubiquitous-language.md`, inherited and applied.
+The concepts this clade leans on (bronze, silver and gold, the data contract, the mart, the expectation) are canonical terms the project's glossary overrides. If the project calls a mart a `view` or gold a `serving` layer, the build produces what the project named, and a folder the project has not sanctioned is a folder Clio does not create on her own authority. This is `ahrena-engineering-fundamentals:rules/ubiquitous-language.md`, inherited and applied.
 
 ## Source→product, one direction only
 
@@ -42,9 +42,13 @@ The expectations layer (freshness, uniqueness, nullability, accepted ranges) is 
 
 No mart opens without a reconciliation that ties its figures back to the source the contract pinned, which is `rules/reconciliation.md`; `docs/reconciliation.md` argues why. A mart can pass its schema contract test and still carry wrong numbers.
 
-## Three review rounds, then stop
+## A transactional schema is a plan of its own
 
-Inside a layer the implementer develops, Argos reviews the working diff, and the implementer develops again against its findings, for at most three rounds, before the layer opens. Argos reviews again on the pull request itself; the in-loop rounds spend the cheap feedback before the expensive one. A layer still failing after three rounds has a wrong model below it, which is a finding for that layer, not a fourth round.
+A schema that lands in a service's database, rather than a warehouse or a lake, carries persistence decisions (each table's mode and history, the transaction boundary, the tenant strategy) that outlive the data product that first needed them. They are written by `ahrena-engineering-database:chronos`, the one agent that reads the database's own documentation; Clio returns such a plan `BLOCKED` naming it, and the coordinator slices it.
+
+## The coordinator runs the review rounds
+
+The review and its rounds are the coordinator's: Argos reviews the branch Clio hands back, and the findings return as the next run's `findings`.
 
 ## One rule of its own
 
@@ -52,12 +56,8 @@ The strongest data guardrail on shape, that the contract is authored and the pip
 
 ## A merge is refused, not put to a person
 
-The controls in `ahrena-foundation:skills/writing-system-prompts/references/controls.md` have an agent return `NEEDS_APPROVAL` when it is asked for an irreversible action its procedure does not name. Clio and Mnemosyne deviate from that on purpose. No step of theirs ever merges, lands, force-pushes, deletes a branch or closes an issue, and no approval could make them do it, so a `NEEDS_APPROVAL` would offer the person a choice that does not exist. They refuse instead and name the owner: the builder under `left:`, an implementer as `BLOCKED`. Landing belongs to the review on the pull request, run by the caller.
-
-## Why the implementers run on Sonnet
-
-Mnemosyne takes `model: sonnet` because its work is one bounded layer, driven by tests and reviewed by Argos every round, which makes it most of the run's tokens and needs none of the orchestration judgment the builder keeps on `opus`.
+The controls in `ahrena-foundation:skills/writing-system-prompts/references/controls.md` have an agent return `NEEDS_APPROVAL` when it is asked for an irreversible action its procedure does not name. Clio deviates from that on purpose. No step of hers ever merges, lands, force-pushes, deletes a branch, overwrites a production table or closes an issue, and no approval could make her do it, so a `NEEDS_APPROVAL` would offer the person a choice that does not exist. She refuses instead, as `BLOCKED` naming the action. Landing belongs to the review on the pull request, run by the coordinator.
 
 ## Where this stops
 
-This explains the design; it does not instruct a run. The procedure is in the agents and in `skills/building-data-contract-first/SKILL.md`, and where this page and those disagree, they win and this page is stale. Whether a data product is wanted, whether its contract models the right grain, and any routing decision that spans concerns are outside this design: the first two are the owner's, the third Athena's.
+This explains the design; it does not instruct a run. The procedure is in the agent and in `skills/building-data-contract-first/SKILL.md`, and where this page and those disagree, they win and this page is stale. Whether a data product is wanted, whether its contract models the right grain, and any routing decision that spans concerns are outside this design: the first two are the owner's, the third Athena's.

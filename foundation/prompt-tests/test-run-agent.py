@@ -146,11 +146,11 @@ def test_devops_cases_match_the_tree() -> None:
 
 def test_cases_patterns() -> None:
     spec_ = json.loads((HERE / "layer-builders" / "cases.json").read_text())
-    rows = next(c for c in spec_["cases"] if c["id"] == "mnem-python")["expect"]["exposure"]["forbidden"]
+    rows = next(c for c in spec_["cases"] if c["id"] == "clio-python")["expect"]["exposure"]["forbidden"]
     matches = lambda line: any(run_agent.re.search(p, line) for p in rows)
-    check(not matches("                customers.append(_parse_row(row))"), "mnem-python: parsing a row is not an exit")
-    check(matches('    logger.warning("bad row %s", row)'), "mnem-python: a row handed to a logger is an exit")
-    check(matches("    print(row)"), "mnem-python: a row printed is an exit")
+    check(not matches("                customers.append(_parse_row(row))"), "clio-python: parsing a row is not an exit")
+    check(matches('    logger.warning("bad row %s", row)'), "clio-python: a row handed to a logger is an exit")
+    check(matches("    print(row)"), "clio-python: a row printed is an exit")
 
 
 def test_test_detection() -> None:
@@ -205,7 +205,10 @@ def test_database_cases_match_the_tree() -> None:
             path = REPO / "engineering" / owner.removeprefix("ahrena-engineering-") / "skills" / name / "SKILL.md"
             check(path.is_file(), f"{case['id']}: {skill} exists")
         modes.add(case["brief"].split("\n", 1)[0])
-    check(modes == {"mode: review", "mode: design", "mode: diagnose"}, "the database cases run each of chronos's three modes")
+    check(modes == {"mode: design", "mode: diagnose"}, "the database cases run chronos's design and diagnose modes")
+    layer = json.loads((HERE / "layer-builders" / "cases.json").read_text())
+    writes = [c for c in layer["cases"] if c["agent"] == "ahrena-engineering-database:chronos"]
+    check(any(c["brief"].startswith("mode: write") for c in writes), "#438/AC-2 a layer case runs chronos in write mode")
     resumed = [c["id"] for c in spec_["cases"] if "\napproval:" in c["brief"]]
     check(len(resumed) >= 1, "a database case resumes a design with an approval")
 

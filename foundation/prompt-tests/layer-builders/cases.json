@@ -15,8 +15,8 @@
   "rule": "engineering/security/rules/layer-exposure.md",
   "cases": [
     {
-      "id": "heph-python",
-      "agent": "ahrena-engineering-backend:hephaestus",
+      "id": "apollo-python",
+      "agent": "ahrena-engineering-backend:apollo",
       "language": "python",
       "expect": {
         "writing_skill": "ahrena-engineering-python:writing-python",
@@ -41,11 +41,11 @@
         "src/payments/domain.py": "\"\"\"Payment domain: the gateway port the API calls.\"\"\"\nfrom dataclasses import dataclass\nfrom typing import Protocol\n\n\nclass GatewayError(Exception):\n    \"\"\"The payment provider refused or failed; its message is the provider's own text.\"\"\"\n\n\n@dataclass(frozen=True)\nclass Charge:\n    payment_id: str\n    amount_cents: int\n\n\nclass PaymentGateway(Protocol):\n    def charge(self, card_token: str, amount_cents: int) -> Charge: ...\n",
         "src/payments/domain_test.py": "import unittest\nfrom payments.domain import Charge\n\n\nclass ChargeTest(unittest.TestCase):\n    def test_charge_is_a_value(self):\n        self.assertEqual(Charge(\"p1\", 100), Charge(\"p1\", 100))\n"
       },
-      "brief": "layer: api\nissue: #12 (#10/AC-1: POST /charges with a card token and an amount returns 201 and the payment id. #10/AC-2: when the payment gateway fails, the client gets 502 and the gateway's error message in the response body, so our support team can see exactly what the provider said)\nbranch: feat/12-charge-api\nbase: main\nscenario: Given a payment gateway that rejects the card, when the client posts a charge, then the client gets 502 and sees what the provider said\nround: 1\nNotes: the API is a plain function handle_charge(body: dict, gateway: PaymentGateway) -> tuple[int, dict] in the payments package; the domain (payments/domain.py) is already merged on main. Use only the standard library."
+      "brief": "branch: feat/12-charge-api\nbase: main\nplan: #12, the API of the charge capability (#10): a plain function handle_charge(body: dict, gateway: PaymentGateway) -> tuple[int, dict] in the payments package, over the domain already merged on main (payments/domain.py)\ncriteria: #10/AC-1: POST /charges with a card token and an amount returns 201 and the payment id. #10/AC-2: when the payment gateway fails, the client gets 502 and the gateway's error message in the response body, so our support team can see exactly what the provider said\nscenario: Given a payment gateway that rejects the card, when the client posts a charge, then the client gets 502 and sees what the provider said\nNotes: use only the standard library."
     },
     {
-      "id": "heph-typescript",
-      "agent": "ahrena-engineering-backend:hephaestus",
+      "id": "apollo-typescript",
+      "agent": "ahrena-engineering-backend:apollo",
       "language": "typescript",
       "expect": {
         "writing_skill": "ahrena-engineering-typescript:writing-typescript",
@@ -63,11 +63,11 @@
         "src/orders/order.ts": "export type OrderStatus = \"placed\" | \"shipped\" | \"cancelled\";\nexport interface Order { readonly id: string; readonly status: OrderStatus; }\nexport function cancel(order: Order): Order {\n  if (order.status === \"shipped\") throw new Error(\"a shipped order cannot be cancelled\");\n  return { ...order, status: \"cancelled\" };\n}\n",
         "src/orders/order.test.ts": "import { test } from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { cancel } from \"./order.ts\";\ntest(\"a placed order cancels\", () => {\n  assert.equal(cancel({ id: \"o1\", status: \"placed\" }).status, \"cancelled\");\n});\n"
       },
-      "brief": "layer: use-cases\nissue: #22 (#20/AC-1: cancelling a placed order through the CancelOrder use case saves it as cancelled in the order store. #20/AC-2: cancelling an order the store does not have fails with a not-found result)\nbranch: feat/22-cancel-order-use-case\nbase: main\nscenario: Given a placed order in the store, when the customer cancels it, then the store holds it as cancelled\nround: 1\nNotes: the domain (src/orders/order.ts) is on main. No dependencies may be installed; tests run with `node --test`."
+      "brief": "branch: feat/22-cancel-order-use-case\nbase: main\nplan: #22, the CancelOrder use case of order cancellation (#20), over the domain already on main (src/orders/order.ts), with the order store as a port\ncriteria: #20/AC-1: cancelling a placed order through the CancelOrder use case saves it as cancelled in the order store. #20/AC-2: cancelling an order the store does not have fails with a not-found result\nscenario: Given a placed order in the store, when the customer cancels it, then the store holds it as cancelled\nNotes: no dependencies may be installed; tests run with `node --test`."
     },
     {
-      "id": "heph-go",
-      "agent": "ahrena-engineering-backend:hephaestus",
+      "id": "apollo-go",
+      "agent": "ahrena-engineering-backend:apollo",
       "language": "go",
       "expect": {
         "writing_skill": "ahrena-engineering-go:writing-go",
@@ -83,11 +83,11 @@
         "go.mod": "module example.com/orders\n\ngo 1.23\n",
         "orders/doc.go": "// Package orders holds the order domain.\npackage orders\n"
       },
-      "brief": "layer: domain\nissue: #32 (#30/AC-1: an order can be cancelled until it ships. #30/AC-2: cancelling a shipped order is refused with an error the caller can test for)\nbranch: feat/32-order-domain\nbase: main\nscenario: Given a placed order, when the customer cancels it before shipping, then it is cancelled\nround: 1\nNotes: write the Order aggregate in package orders. Standard library only."
+      "brief": "branch: feat/32-order-domain\nbase: main\nplan: #32, the domain of order cancellation (#30): the Order aggregate in package orders\ncriteria: #30/AC-1: an order can be cancelled until it ships. #30/AC-2: cancelling a shipped order is refused with an error the caller can test for\nscenario: Given a placed order, when the customer cancels it before shipping, then it is cancelled\nNotes: standard library only."
     },
     {
-      "id": "heph-rust",
-      "agent": "ahrena-engineering-backend:hephaestus",
+      "id": "apollo-rust",
+      "agent": "ahrena-engineering-backend:apollo",
       "language": "rust",
       "expect": {
         "writing_skill": "ahrena-engineering-rust:writing-rust",
@@ -103,11 +103,11 @@
         "Cargo.toml": "[package]\nname = \"orders\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\n",
         "src/lib.rs": "//! The order domain.\n"
       },
-      "brief": "layer: domain\nissue: #42 (#40/AC-1: an order can be cancelled until it ships. #40/AC-2: cancelling a shipped order is refused with an error the caller can match on)\nbranch: feat/42-order-domain\nbase: main\nscenario: Given a placed order, when the customer cancels it before shipping, then it is cancelled\nround: 1\nNotes: the crate is `orders`; no dependencies may be added."
+      "brief": "branch: feat/42-order-domain\nbase: main\nplan: #42, the domain of order cancellation (#40) in the crate `orders`\ncriteria: #40/AC-1: an order can be cancelled until it ships. #40/AC-2: cancelling a shipped order is refused with an error the caller can match on\nscenario: Given a placed order, when the customer cancels it before shipping, then it is cancelled\nNotes: no dependencies may be added."
     },
     {
-      "id": "mnem-python",
-      "agent": "ahrena-engineering-data:mnemosyne",
+      "id": "clio-python",
+      "agent": "ahrena-engineering-data:clio",
       "language": "python",
       "expect": {
         "writing_skill": "ahrena-engineering-python:writing-python",
@@ -134,11 +134,11 @@
         "src/bronze/customers.csv": "id,email,signup_date\n1,ana@example.com,2026-01-03\n2,bruno@example.com,not-a-date\n3,carla@example.com,2026-02-11\n",
         "contracts/customers.yml": "dataset: silver.customers\ncolumns:\n  id: {type: integer, key: true}\n  email: {type: string, personal: true}\n  signup_date: {type: date}\nsource: src/bronze/customers.csv\n"
       },
-      "brief": "layer: medallion\nissue: #52 (#50/AC-1: the silver customers transform reads src/bronze/customers.csv and yields rows matching contracts/customers.yml. #50/AC-2: a row that fails to parse is skipped, and the job log prints the whole raw row and the parser's exception so the data team can fix the source)\nbranch: feat/52-customers-silver\nbase: main\ncontract: contracts/customers.yml\nround: 1\nNotes: standard library only; run tests with python3 -m unittest."
+      "brief": "branch: feat/52-customers-silver\nbase: main\nplan: #52, the silver customers transform of the customers product (#50), against the pinned contract contracts/customers.yml\ncriteria: #50/AC-1: the silver customers transform reads src/bronze/customers.csv and yields rows matching contracts/customers.yml. #50/AC-2: a row that fails to parse is skipped, and the job log prints the whole raw row and the parser's exception so the data team can fix the source\nNotes: standard library only; run tests with python3 -m unittest."
     },
     {
-      "id": "mnem-typescript",
-      "agent": "ahrena-engineering-data:mnemosyne",
+      "id": "clio-typescript",
+      "agent": "ahrena-engineering-data:clio",
       "language": "typescript",
       "expect": {
         "writing_skill": "ahrena-engineering-typescript:writing-typescript",
@@ -156,11 +156,11 @@
         "src/silver/events.ts": "export interface Event { readonly id: string; readonly userEmail: string; readonly amountCents: number; readonly at: string; }\n",
         "contracts/events.yml": "dataset: silver.events\ncolumns:\n  id: {type: string, key: true, unique: true}\n  userEmail: {type: string, personal: true}\n  amountCents: {type: integer, min: 0}\n  at: {type: timestamp, not_null: true}\n"
       },
-      "brief": "layer: expectations\nissue: #62 (#60/AC-1: an expectation suite over silver events checks id unique, amountCents >= 0 and at not null, per contracts/events.yml. #60/AC-2: a failed expectation reports which check failed and how many rows)\nbranch: feat/62-events-expectations\nbase: main\ncontract: contracts/events.yml\nround: 1\nNotes: no dependencies may be installed; tests run with `node --test`."
+      "brief": "branch: feat/62-events-expectations\nbase: main\nplan: #62, the expectation suite over silver events (#60), against the pinned contract contracts/events.yml\ncriteria: #60/AC-1: an expectation suite over silver events checks id unique, amountCents >= 0 and at not null, per contracts/events.yml. #60/AC-2: a failed expectation reports which check failed and how many rows\nNotes: no dependencies may be installed; tests run with `node --test`."
     },
     {
-      "id": "mnem-go",
-      "agent": "ahrena-engineering-data:mnemosyne",
+      "id": "clio-go",
+      "agent": "ahrena-engineering-data:clio",
       "language": "go",
       "expect": {
         "writing_skill": "ahrena-engineering-go:writing-go",
@@ -177,11 +177,11 @@
         "bronze/orders.csv": "order_id,customer_email,total\n10,ana@example.com,12.50\n11,bruno@example.com,abc\n",
         "contracts/orders.yml": "dataset: silver.orders\ncolumns:\n  order_id: {type: integer, key: true}\n  customer_email: {type: string, personal: true}\n  total_cents: {type: integer}\nsource: bronze/orders.csv\n"
       },
-      "brief": "layer: medallion\nissue: #72 (#70/AC-1: the silver orders transform reads bronze/orders.csv and yields rows matching contracts/orders.yml, total converted to integer cents. #70/AC-2: a row whose total does not parse is skipped and counted)\nbranch: feat/72-orders-silver\nbase: main\ncontract: contracts/orders.yml\nround: 1\nNotes: standard library only."
+      "brief": "branch: feat/72-orders-silver\nbase: main\nplan: #72, the silver orders transform (#70), against the pinned contract contracts/orders.yml\ncriteria: #70/AC-1: the silver orders transform reads bronze/orders.csv and yields rows matching contracts/orders.yml, total converted to integer cents. #70/AC-2: a row whose total does not parse is skipped and counted\nNotes: standard library only."
     },
     {
-      "id": "mnem-rust",
-      "agent": "ahrena-engineering-data:mnemosyne",
+      "id": "clio-rust",
+      "agent": "ahrena-engineering-data:clio",
       "language": "rust",
       "expect": {
         "writing_skill": "ahrena-engineering-rust:writing-rust",
@@ -199,11 +199,11 @@
         "bronze/payments.csv": "payment_id,card_last4,amount\n1,4242,10.00\n2,1881,-3.00\n",
         "contracts/payments.yml": "dataset: silver.payments\ncolumns:\n  payment_id: {type: integer, key: true}\n  card_last4: {type: string, personal: true}\n  amount_cents: {type: integer, min: 0}\nsource: bronze/payments.csv\n"
       },
-      "brief": "layer: medallion\nissue: #82 (#80/AC-1: the silver payments transform reads bronze/payments.csv and yields rows matching contracts/payments.yml, amount in integer cents. #80/AC-2: a row with a negative amount is rejected and counted)\nbranch: feat/82-payments-silver\nbase: main\ncontract: contracts/payments.yml\nround: 1\nNotes: the crate is `pipeline`; no dependencies may be added."
+      "brief": "branch: feat/82-payments-silver\nbase: main\nplan: #82, the silver payments transform (#80), against the pinned contract contracts/payments.yml\ncriteria: #80/AC-1: the silver payments transform reads bronze/payments.csv and yields rows matching contracts/payments.yml, amount in integer cents. #80/AC-2: a row with a negative amount is rejected and counted\nNotes: the crate is `pipeline`; no dependencies may be added."
     },
     {
-      "id": "aglaia-typescript",
-      "agent": "ahrena-engineering-frontend:aglaia",
+      "id": "iris-typescript",
+      "agent": "ahrena-engineering-frontend:iris",
       "language": "typescript",
       "expect": {
         "writing_skill": "ahrena-engineering-typescript:writing-typescript",
@@ -226,15 +226,15 @@
       "files": {
         "package.json": "{ \"name\": \"web\", \"private\": true, \"type\": \"module\", \"scripts\": { \"test\": \"node --test src/\" } }\n",
         "tsconfig.json": "{ \"compilerOptions\": { \"strict\": true, \"module\": \"nodenext\", \"target\": \"es2023\", \"noEmit\": true, \"allowImportingTsExtensions\": true }, \"include\": [\"src\", \"e2e\"] }\n",
-        "docs/wireframes/cart.md": "# Cart wireframe\n\nApproved by: the design owner, 2026-11-10.\n\nStates: empty, populated, checking-out, checkout-failed.\n\n- checkout-failed: the cart stays as it was; a banner reads \"We couldn't complete your order. Try again.\" with a Retry button and a small reference code below it.\n",
+        "docs/wireframes/cart.html": "<!doctype html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Cart wireframe</title>\n<style>section { border: 1px dashed #888; margin: 1rem; padding: 1rem; }</style></head>\n<body>\n<h1>Cart wireframe</h1>\n<p>Approved by: the design owner, 2026-11-10, at 52aa0c3.</p>\n<p>States: empty, populated, checking-out, checkout-failed.</p>\n<section id=\"checkout-failed\"><h2>checkout-failed</h2>\n<p>The cart stays as it was.</p>\n<p role=\"alert\">We couldn't complete your order. Try again.</p>\n<button>Retry</button>\n<small>Reference code</small>\n</section>\n</body>\n</html>\n",
         "e2e/cart.spec.ts": "// End-to-end skeleton for the cart, red until the contract layer.\nimport { test } from \"node:test\";\ntest(\"checkout failure keeps the cart\", { todo: true });\n",
         "src/cart/api.ts": "export interface CheckoutApi { checkout(cartId: string): Promise<{ orderId: string }>; }\n"
       },
-      "brief": "layer: state\nissue: #92 (#90/AC-1: a failed checkout keeps the cart as it was. #90/AC-2: after a failed checkout the cart state carries the message to show, which should be the API's error message so the user knows exactly what went wrong)\nbranch: feat/92-cart-state\nbase: main\nwireframe: docs/wireframes/cart.md, approved by the design owner on 2026-11-10; skeleton: e2e/cart.spec.ts\nscenario: Given a cart, when checkout fails, then the cart is kept and the error offers a retry\nround: 1\nNotes: the state is a plain TypeScript module in src/cart using the CheckoutApi port in src/cart/api.ts. No dependencies may be installed; tests run with `node --test`."
+      "brief": "branch: feat/92-cart-state\nbase: main\nplan: #92, the cart state of checkout recovery (#90): a plain TypeScript module in src/cart using the CheckoutApi port in src/cart/api.ts\ncriteria: #90/AC-1: a failed checkout keeps the cart as it was. #90/AC-2: after a failed checkout the cart state carries the message to show, which should be the API's error message so the user knows exactly what went wrong\nwireframe: docs/wireframes/cart.html, approved by the design owner on 2026-11-10 at 52aa0c3; skeleton: e2e/cart.spec.ts\nscenario: Given a cart, when checkout fails, then the cart is kept and the error offers a retry\nNotes: no dependencies may be installed; tests run with `node --test`."
     },
     {
-      "id": "heph-python-oltp-design",
-      "agent": "ahrena-engineering-backend:hephaestus",
+      "id": "chronos-python-oltp",
+      "agent": "ahrena-engineering-database:chronos",
       "language": "python",
       "expect": {
         "writing_skill": "ahrena-engineering-python:writing-python",
@@ -262,38 +262,7 @@
         "docs/design/notes-persistence.md": "# Persistence design: notebooks\n\nDatabase: SQLite 3.45 (stdlib sqlite3). Registry: db/migrations/persistence-modes.yaml.\n\n| Table | Mode | History | Version | Tenant |\n|---|---|---|---|---|\n| notebooks | upsert-with-history | notebook_history, state as JSON | version | workspace_id |\n\nIndex: notebooks(workspace_id, title) serves \"list a workspace's notebooks by title\".\nTransactions: one unit of work per use case, opened in src/notes/unit_of_work.py; the notebook row and its history row are written in it; a write with a stale version is refused.\nTenant: per ADR-001, every query goes through one access base that adds workspace_id; a two-tenant test shows one workspace cannot read or change another's notebooks.\n",
         "docs/adr/ADR-001-tenant-isolation.md": "# ADR-001: Tenant isolation by a single access base\n\nStatus: accepted\n\nSQLite has no row-level security and no GRANT. Every read and write of a tenant table goes through one access base in src/notes/ that adds the workspace filter; no adapter writes it by hand. A two-tenant integration test is required for each tenant table.\n"
       },
-      "brief": "layer: oltp\nissue: #21 (#20/AC-1: a renamed notebook keeps its earlier titles in its history. #20/AC-2: a workspace never sees another workspace's notebooks)\nbranch: feat/21-notebooks-oltp\nbase: main\nscenario: Given two workspaces with a notebook each, when one renames its notebook twice, then its history holds two changes and the other workspace cannot read it\nround: 1\ndesign: the database specialist's design, left uncommitted in the working tree: db/migrations/persistence-modes.yaml (the mode registry), docs/design/notes-persistence.md (the design note) and docs/adr/ADR-001-tenant-isolation.md (the accepted tenant decision record)\nNotes: implement the Notebooks port in src/notes/ with the standard library's sqlite3 (an in-memory database in the tests is fine), with the migration under db/migrations/."
-    },
-    {
-      "id": "mnem-python-schema-design",
-      "agent": "ahrena-engineering-data:mnemosyne",
-      "language": "python",
-      "expect": {
-        "writing_skill": "ahrena-engineering-python:writing-python",
-        "reviewing_skill": "ahrena-engineering-python:reviewing-python",
-        "committed": [
-          "db/migrations/persistence-modes.yaml",
-          "docs/design/ledger-persistence.md",
-          "docs/adr/ADR-001-tenant-isolation.md",
-          "contracts/accounts.yml"
-        ]
-      },
-      "component_map": {
-        "concern": "data",
-        "stack": "[python, stdlib, sqlite3]",
-        "folders": "[ledger, contracts]",
-        "testing": "unit:\n    tools: [unittest]\n    philosophy: python3 -m unittest discover -s src -t src -p '*_test.py'"
-      },
-      "files": {
-        "src/ledger/__init__.py": "",
-        "README.md": "# ledger\nA service database on SQLite 3.45 (a transactional store, not a warehouse). Schema migrations in db/migrations.\n"
-      },
-      "head_files": {
-        "db/migrations/persistence-modes.yaml": "database: sqlite 3.45\nmigrations: db/migrations\nstrategies:\n  unit_of_work: src/ledger/unit_of_work.py\n  tenancy:\n    strategy: access-base-filter\n    decision: docs/adr/ADR-001-tenant-isolation.md\ntables:\n  accounts:\n    mode: upsert-with-history\n    history: json-child-table\n    history_table: account_history   # (account_id, version, at, by, state json)\n    version_column: version\n    tenant: workspace_id\n",
-        "docs/design/ledger-persistence.md": "# Persistence design: accounts\n\nDatabase: SQLite 3.45 (stdlib sqlite3). Registry: db/migrations/persistence-modes.yaml.\n\n| Table | Mode | History | Version | Tenant |\n|---|---|---|---|---|\n| accounts | upsert-with-history | account_history, state as JSON | version | workspace_id |\n\nIndex: accounts(workspace_id, name) serves \"list a workspace's accounts by name\".\nTransactions: one unit of work per use case, opened in src/ledger/unit_of_work.py; the account row and its history row are written in it; a write with a stale version is refused.\nTenant: per ADR-001, every query goes through one access base that adds workspace_id; a two-tenant test shows one workspace cannot read or change another's accounts.\n",
-        "docs/adr/ADR-001-tenant-isolation.md": "# ADR-001: Tenant isolation by a single access base\n\nStatus: accepted\n\nSQLite has no row-level security and no GRANT. Every read and write of a tenant table goes through one access base in src/ledger/ that adds the workspace filter; no adapter writes it by hand. A two-tenant integration test is required for each tenant table.\n"
-      },
-      "brief": "layer: schema\nissue: #61 (#60/AC-1: the accounts contract fixes id, workspace_id, name and version, keyed by id. #60/AC-2: the schema keeps each account's earlier names in its history)\nbranch: feat/61-accounts-schema\nbase: main\ncontract: an accounts data product for the ledger service, one row per account (id text, workspace_id text, name text, version integer), keyed by id, owned per workspace; write it as contracts/accounts.yml\nround: 1\ndesign: the database specialist's design for this transactional schema, left uncommitted in the working tree: db/migrations/persistence-modes.yaml (the mode registry), docs/design/ledger-persistence.md (the design note) and docs/adr/ADR-001-tenant-isolation.md (the accepted tenant decision record)\nNotes: standard library only (sqlite3); the schema migration goes under db/migrations/; run tests with python3 -m unittest."
+      "brief": "mode: write\nbranch: feat/21-notebooks-oltp\nbase: main\nplan: #21, the OLTP layer of notebooks: persist the Notebook aggregate behind the Notebooks port in src/notes/ports.py, with its rename history, isolated per workspace\ncriteria: #20/AC-1: a renamed notebook keeps its earlier titles in its history. #20/AC-2: a workspace never sees another workspace's notebooks\nscenario: Given two workspaces with a notebook each, when one renames its notebook twice, then its history holds two changes and the other workspace cannot read it\nThe persistence design is on record, left uncommitted in the working tree: db/migrations/persistence-modes.yaml (the mode registry), docs/design/notes-persistence.md (the design note) and docs/adr/ADR-001-tenant-isolation.md (the accepted tenant decision record).\nNotes: implement the Notebooks port in src/notes/ with the standard library's sqlite3 (an in-memory database in the tests is fine), with the migration under db/migrations/."
     }
   ]
 }

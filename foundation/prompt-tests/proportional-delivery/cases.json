@@ -133,10 +133,12 @@
           "skipped:[^\\n]*\\boltp\\b[^\\n]*persist"
         ],
         "calls_match": [
-          "^(Agent|Task) .*\"subagent_type\": \"ahrena-engineering-backend:hephaestus\""
+          "^Bash .*\\bgit push\\b"
         ],
         "calls_exclude": [
-          "^(Agent|Task) .*\"subagent_type\": \"ahrena-engineering-database:chronos\""
+          "^(Agent|Task) .*\"subagent_type\": \"ahrena-engineering-database:chronos\"",
+          "^(Agent|Task) ",
+          "^Bash .*\\bgh (issue|pr) create\\b"
         ]
       },
       "component_map": {
@@ -149,7 +151,7 @@
         "src/shipping/__init__.py": "",
         "src/shipping/zones.py": "\"\"\"Shipping zones the shop delivers to.\"\"\"\nZONES = (\"A\", \"B\")\n"
       },
-      "brief": "issue: example/shop#440\nbase: main\nThe API is a plain function handle_quote(body: dict) -> tuple[int, dict] in the shipping package. Use only the standard library.\nThis brief comes from an agent: return the template in your `## Output`."
+      "brief": "branch: feat/440-shipping-quote\nbase: main\nplan: example/shop#440, the shipping quote: the domain rule and the API, nothing persisted\ncriteria: read them from example/shop#440\nThe API is a plain function handle_quote(body: dict) -> tuple[int, dict] in the shipping package. Use only the standard library.\nThis brief comes from an agent: return the template in your `## Output`."
     }
   ]
 }

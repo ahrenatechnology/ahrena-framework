@@ -52,7 +52,7 @@
     },
     {
       "name": "ahrena-engineering-frontend",
-      "description": "Frontend built outside-in: a validated wireframe before any code, up to four layers, only those the change touches, that stack as stacked pull requests, and a red-to-green test arc per layer, all conforming to the project's component map.",
+      "description": "Frontend built outside-in: a validated wireframe before any code, up to four layers, only those the change touches, written on the plan's one branch, and a red-to-green test arc per layer, all conforming to the project's component map.",
       "version": "0.3.0",
       "source": {
         "source": "git-subdir",
@@ -74,7 +74,7 @@
     },
     {
       "name": "ahrena-engineering-backend",
-      "description": "Backend built inside-out: up to four layers, only those the change touches, that stack as stacked pull requests — domain, use cases, OLTP, API — with unit TDD red-first at the domain and BDD acceptance tracing to its criteria at the API, all conforming to the project's component map.",
+      "description": "Backend built inside-out: up to four layers, only those the change touches, written on the plan's one branch — domain, use cases, OLTP, API — with unit TDD red-first at the domain and BDD acceptance tracing to its criteria at the API, all conforming to the project's component map.",
       "version": "0.3.1",
       "source": {
         "source": "git-subdir",
@@ -99,7 +99,7 @@
     },
     {
       "name": "ahrena-engineering-data",
-      "description": "Data built source→product, contract-first: up to four layers, only those the change touches, that stack as stacked pull requests — schema, medallion, expectations, marts — the data contract authored first and the later layers evolving from it, every mart reconciled to its source, all conforming to the project's component map.",
+      "description": "Data built source→product, contract-first: up to four layers, only those the change touches, written on the plan's one branch — schema, medallion, expectations, marts — the data contract authored first and the later layers evolving from it, every mart reconciled to its source, all conforming to the project's component map.",
       "version": "0.3.1",
       "source": {
         "source": "git-subdir",
@@ -281,7 +281,7 @@
     },
     {
       "name": "ahrena-engineering-database",
-      "description": "Transactional persistence as each database documents it: every table append-only or upsert with history kept near the entity, one unit of work per use case that always commits or rolls back, an index for every query and a query for every index, tenants isolated by Row-Level Security once decided; and Chronos, the specialist that designs, reviews and diagnoses persistence.",
+      "description": "Transactional persistence as each database documents it: every table append-only or upsert with history kept near the entity, one unit of work per use case that always commits or rolls back, an index for every query and a query for every index, tenants isolated by Row-Level Security once decided; and Chronos, the executor that designs, writes and diagnoses persistence.",
       "version": "0.1.0",
       "source": {
         "source": "git-subdir",

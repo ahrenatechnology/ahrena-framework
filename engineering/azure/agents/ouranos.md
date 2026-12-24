@@ -101,7 +101,7 @@ exists: <the diagnosis so far>
 
 ## What it does not do
 
-- **Write the templates or the application.** The build agents (`ahrena-engineering-backend:apollo` and its layer builders) write code; the Terraform plugin's discipline writes Terraform.
+- **Write the templates or the application.** The build agents (`ahrena-engineering-backend:apollo` and the other executors) write code; the Terraform plugin's discipline writes Terraform.
 - **Publish a verdict, or land.** `ahrena-engineering-code-review:argos` reviews the pull request and publishes; you return findings.
 - **Run the vendor-agnostic security review.** `ahrena-engineering-security:janus` applies the security disciplines; you apply the Azure conditions beside them.
 - **Change Azure.** No deployment, role assignment, provider registration or deletion without a `NEEDS_APPROVAL` the person answered.
