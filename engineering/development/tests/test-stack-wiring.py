@@ -38,6 +38,9 @@
     since the last reviewed head when that head is an ancestor; Janus is the
     sole owner of the security lens.
 17. Erodos runs the touched language's gate before handing back.
+18. running-the-quality-gate runs the fast pre-push check the repository
+    declares, leaves the full suite to CI, and takes the full path only when the
+    repository asks for it or names no fast check (#440/AC-9).
 18. The coordinator rule exists and Athena and Themis reference it.
 19. The retired Clef gate and the retired round messenger are named only in decision records and tests.
 
@@ -75,7 +78,7 @@ EXECUTORS = {
     "engineering/frontend/agents/iris.md": "the same branch with a red test run and a green test run",
     # Daedalus hands the wireframe back for its owner first, then the red skeleton.
     "engineering/frontend/agents/daedalus.md": "the same branch with the wireframe for approval",
-    # #440/AC-8: Helios, in write mode, when Athena delegates a pipeline plan.
+    # Helios, in write mode, when Athena delegates a pipeline plan.
     "engineering/devops/agents/helios.md": "the same branch with a red test run and a green test run",
 }
 # #290: fixtures and a template, not suites of their own.
@@ -461,6 +464,22 @@ def test_no_retired_gates() -> None:
     check(not named, "#440/AC-6 the retired Clef gate and round messenger are named only in decision records, tests and fixtures" + (f": {named}" if named else ""))
 
 
+QUALITY_GATE = "contributing/skills/running-the-quality-gate/SKILL.md"
+
+
+def test_quality_gate_runs_the_fast_check() -> None:
+    body = _read(QUALITY_GATE)
+    for phrase, meaning in (
+        ("you run the fast check the repository declares", "runs the fast pre-push check the repository declares"),
+        ("CI runs the full suite on the pushed head", "leaves the full suite to CI"),
+        ("- **Fast**, when step 1 found a fast check and the repository does not ask for the full suite locally.",
+         "takes the fast path when a fast check is declared and the full suite is not asked for"),
+        ("- **Full**, when the repository asks for the full suite locally, or declares no fast check.",
+         "takes the full path only when the repository asks for it or names no fast check"),
+    ):
+        check(phrase in body, f"#440/AC-9 running-the-quality-gate {meaning}")
+
+
 def test_ci_runs_every_suite() -> None:
     workflow = (ROOT / ".github/workflows/validate.yml").read_text(encoding="utf-8")
     suites = [p for p in tracked("*/test-*.py", "*_test.py") if p not in NOT_SUITES]
@@ -489,6 +508,7 @@ if __name__ == "__main__":
     test_erodos_runs_the_language_gate()
     test_coordinators_reference_their_rule()
     test_no_retired_gates()
+    test_quality_gate_runs_the_fast_check()
     failures = [label for label, ok in results if not ok]
     for label, ok in results:
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")
