@@ -49,6 +49,8 @@ EXECUTORS = {
     "engineering/backend/agents/apollo.md": "the same branch with a red test run and a green test run",
     "engineering/database/agents/chronos.md": "the same branch with a red test run and a green test run",
     "engineering/frontend/agents/iris.md": "the same branch with a red test run and a green test run",
+    # Daedalus hands the wireframe back for its owner first, then the red skeleton.
+    "engineering/frontend/agents/daedalus.md": "the same branch with the wireframe for approval",
 }
 # #290: fixtures and a template, not suites of their own.
 NOT_SUITES = {
