@@ -19,15 +19,15 @@ directive that routes build work through them.
 
 ## The portable spec is manager/worker
 
-The shape is a manager and its workers. The manager plans an issue into typed
-layers, routes each concern to the clade that owns it, delegates each layer to
-the build agent that can finish it, runs the develop→review loop at most three
-rounds before each layer opens, stacks the layers, and escalates what the loop or
-the cascade cannot settle. It never writes production code, passes a review
-verdict, or applies a fix. In this framework the manager is Athena and the
-workers are the executors Daedalus, Iris, Apollo, Clio and Chronos, each writing
-its plan itself on one branch, with Argos reviewing in the loop and Erodos
-applying findings on the pull request.
+The shape is a manager and its workers. The manager slices a story into plans
+that each belong to one clade, routes each plan to the executor that can finish
+it, opens each plan's pull request, has each commit on it reviewed once, stacks
+the plans, merges them under the person's authorization, and escalates what the
+review loop or the cascade cannot settle. It never writes production code,
+passes a review verdict, or applies a fix. In this framework the manager is
+Athena and the workers are the executors Daedalus, Iris, Apollo, Chronos, Clio
+and Mnemosyne, each writing its plan itself on one branch, with Argos reviewing
+each pull request and Erodos applying its findings.
 
 That description names no runtime. It is true of a Claude Code agent, a Codex
 subagent and a LangGraph supervisor alike, which is why the spec is portable and
@@ -141,9 +141,10 @@ A bound agent is available, not used. The lever that makes build work *enter*
 through the agency is one entry directive written into the platform's always-loaded
 instruction file — `CLAUDE.md` for Claude Code, `AGENTS.md` for Codex. It states,
 in one line plus the route, that build work enters through the `athena` agent, who
-plans the issue, routes the concern, and delegates each layer to iris, apollo or
-clio while running the develop→Argos loop before each stacked pull request, and
-that build work is not implemented directly. Being always-loaded is the point: it
+plans the issue, routes the concern, and delegates the work to the executor
+that owns it, with Argos reviewing each stacked pull request, and that build
+work is not implemented directly. The directive's own words are the installer's,
+in `installing-the-agency`. Being always-loaded is the point: it
 is the one place that reaches every request before an agent is chosen. The
 `installing-the-agency` skill writes it, between markers, idempotently.
 

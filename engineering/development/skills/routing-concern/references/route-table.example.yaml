@@ -33,11 +33,12 @@ routes:
   - id: persistence-by-kind
     when:
       kind: ["migration", "index", "transaction", "tenant-isolation", "persistence"]
-    route: backend
+    route: database
     why: >-
-      a transactional store is the backend's OLTP layer; Apollo has it designed
-      by the database specialist before the layer is briefed. An analytical
-      store (warehouse, medallion, mart) is the data clade's, by data-by-kind
+      a transactional store's migrations, indexes, transactions and tenant
+      isolation are the database clade's, written by Chronos as their own plan
+      below the service plan that uses them. An analytical store (warehouse,
+      medallion, mart) is the data clade's, by data-by-kind
 
   - id: frontend-by-kind
     when:

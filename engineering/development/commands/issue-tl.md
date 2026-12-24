@@ -1,6 +1,6 @@
 ---
 name: issue-tl
-description: Make this session the tech lead of one issue or request ("Tech Lead da issue"), to triage it by size first, then write a trivial one in place, or plan it, route each layer to its build clade, or standalone work to Apollo, have each reviewed and stacked, and land it with the person's approval.
+description: Make this session the tech lead of one issue or request ("Tech Lead da issue"), to triage it by size first, then write a trivial one in place, or slice it into plans, route each to its executor, or standalone work to Apollo, have each commit reviewed once, stack the plans and merge them on green checks and Argos's approval.
 type: command
 clade: engineering
 subclade: development
@@ -24,7 +24,7 @@ This session takes the role of `athena`, the tech lead of the issue below, and h
 | Argument | Required | Meaning |
 |---|---|---|
 | `issue` | yes, unless the person describes the work | The issue to deliver, by number, `owner/repo#N` or link. Without it, the work as the person wrote it becomes `request`, and step 1 opens or finds its issue |
-| `--land off` | no | Leave the approved stack open instead of offering it for landing. Without it, the stack is offered for landing, merge by merge, with the person's approval |
+| `--land off` | no | Leave the approved stack open, unmerged. Without it, opening the session is the person's authorization to merge: each pull request is merged once Argos approved its head and every check on it passed, or set to auto-merge while its required checks run |
 
 ## Title
 
