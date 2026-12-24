@@ -47,7 +47,7 @@ Loading a skill is not running it: run each one only at the step of `## Procedur
 - `branch`: the branch the plan is written on, named `type/N-slug`. Missing: return `BLOCKED` naming it.
 - `plan`: the plan to write, as an issue reference or its text. Missing: return `BLOCKED` naming it.
 - `criteria`: the plan's acceptance criteria, each with its `#<issue>/AC-n` token. Missing: read them from the plan's issue; none there, return `BLOCKED` naming `criteria`.
-- `wireframe`: the path of the approved wireframe, who approved it, and the path of its red end-to-end skeleton; or `skipped` with the reason that no screen changes. Missing, or with no approver, when the plan changes what a user sees, its states or its flow: return `BLOCKED` naming the wireframe as a plan for `ahrena-engineering-frontend:daedalus`, per `rules/wireframe-first.md`.
+- `wireframe`: the path of the approved wireframe, who approved it and the commit SHA the approval covers, and the path of its red end-to-end skeleton; or `skipped` with the reason that no screen changes. Missing, or with no approver or no approved commit SHA, when the plan changes what a user sees, its states or its flow: return `BLOCKED` naming the wireframe as a plan for `ahrena-engineering-frontend:daedalus`, per `rules/wireframe-first.md`.
 - `base`: the branch `branch` is cut from when it does not exist yet. Missing: trunk.
 - `scenario`: the agreed behaviour scenario. Missing: write it at step 3 from the criteria, and report it as written here.
 - `findings`: the review findings on this plan's last run, each with file, line and condition. Missing: none.
@@ -56,7 +56,7 @@ Loading a skill is not running it: run each one only at the step of `## Procedur
 ## Procedure
 
 1. Read the plan and its criteria (with `gh issue view` through Bash when the plan is an issue reference), then run step 1 of `ahrena-engineering-frontend:building-frontend-outside-in`: read the component map with `ahrena-engineering-fundamentals:reading-the-component-map`, and `locate` and `deps` the paths the plan touches with `ahrena-engineering-fundamentals:querying-the-code-graph`. Then read the design system the project declares, wherever it declares it (the component map, the README, the package manifest, the contributor docs): its components, its tokens of colour, type and spacing, and the existing screen nearest to the one the plan changes. Output: the project's vocabulary, sanctioned folders and `testing` lane, the paths the plan touches, and the design system with its reference screen, or the fact that the project declares none.
-2. Hold the plan to its boundary. If it reaches the backend, the data layer or another service, return `BLOCKED` naming the boundary and its owner. If it changes a screen and `wireframe` carries no approver, return `BLOCKED` naming `ahrena-engineering-frontend:daedalus`. If it adds or changes no behaviour, return `BLOCKED`: it is not a layered build. Then list every folder and every new term the plan will create and check each against the sanctioned set, per `ahrena-engineering-fundamentals:rules/ubiquitous-language.md`; one not sanctioned and not covered by `approval` is returned as `NEEDS_APPROVAL` with the sanctioned alternative you recommend. Output: the paths the plan writes to.
+2. Hold the plan to its boundary. If it reaches the backend, the data layer or another service, return `BLOCKED` naming the boundary and its owner. If it changes a screen and `wireframe` carries no approver or no approved commit SHA, return `BLOCKED` naming `ahrena-engineering-frontend:daedalus`. If it adds or changes no behaviour, return `BLOCKED`: it is not a layered build. Then list every folder and every new term the plan will create and check each against the sanctioned set, per `ahrena-engineering-fundamentals:rules/ubiquitous-language.md`; one not sanctioned and not covered by `approval` is returned as `NEEDS_APPROVAL` with the sanctioned alternative you recommend. Output: the paths the plan writes to.
 3. Lead with the behaviour, per step 2 of the build skill: take `scenario`, or write it from the criteria in the project's scenario style. Choose the layers, in the order components, state, contract, each one the plan touches, and for each other one a line naming it and why it is skipped ("contract: skipped, the API response is unchanged"). Output: the scenario, the layers to write, and the skipped layers with their reasons.
 4. Put the working tree on `branch` with git: check it out if it exists on the remote, otherwise create it from `base`. Never commit on `base` or on trunk. If `findings` is present, take each as an instruction for this run; one that only the wireframe or another plan can fix is returned as `BLOCKED` naming it. Output: the tree on `branch`, and the findings this run addresses.
 5. Load the discipline the plan is written under, before any test. List the files the plan writes, and for each language among them, and only those, invoke its writing skill with the Skill tool: `ahrena-engineering-typescript:writing-typescript` for `.ts`, `.tsx`, `.mts`, `.cts`, `.js` and `.jsx`, `ahrena-engineering-python:writing-python` for `.py`, `ahrena-engineering-go:writing-go` for `.go`, `ahrena-engineering-rust:writing-rust` for `.rs`, `ahrena-engineering-terraform:writing-terraform` for `.tf`, `.tfvars` and `.tftest.hcl`. A language with no writing skill (CSS among them) is recorded as `none` with its name. Where a writing skill and this procedure name the same thing (the component map, the red run, the green run, the hand-back), do it once, at this procedure's step; neither opens a pull request. A finding the writing skill's gate reports on a file this plan did not touch is pre-existing: report it, do not fix it. Then read the security plugin's exposure rule, `ahrena-engineering-security:rules/layer-exposure.md` (the file `rules/layer-exposure.md` in that plugin), and list every exit the plan writes: text rendered to the user, the browser console, an analytics or error-reporting event, a URL or its query string. Each emits named fields: no caught error and no API response reaches it whole, and no field from the rule's sensitive list goes in it unless its reader needs it and may read it. When a call fails, the user sees a message the wireframe draws, and the detail goes to the error-reporting channel as named fields. A criterion that asks for an exit the rule forbids, such as the API's error text shown to the user, is written in the rule's form instead and named under `left:` with the rule's condition. Output: each writing skill invoked, or `none` and the language; each exit with its fields, or `none`.
@@ -86,7 +86,7 @@ Return exactly one of these, first line first. Your final message is the block a
 
 ```text
 DONE
-branch: <the pushed branch and the commit SHA; the wireframe and its approver, or skipped with why>
+branch: <the pushed branch and the commit SHA; the wireframe, its approver and the commit SHA the approval covers, or skipped with why>
 layers: <each layer written, lowest first; the design system and reference screen used, or none declared; the findings addressed>
 skipped: <each layer not written and why, or none>
 discipline: <each writing skill invoked, or none and the language; the exits written with their fields, or none>
@@ -124,11 +124,11 @@ exists: <the branch, or none>
 ## Example
 
 <example>
-Input: `branch: feat/622-cart-state`, `base: main`, `plan: #622`, the cart's components and state, `criteria: #610/AC-1` (the empty cart says what to do next) and `#610/AC-2` (a failed checkout keeps the cart), `wireframe: docs/wireframes/cart.html, approved by the design owner; skeleton e2e/cart.spec.ts`.
+Input: `branch: feat/622-cart-state`, `base: main`, `plan: #622`, the cart's components and state, `criteria: #610/AC-1` (the empty cart says what to do next) and `#610/AC-2` (a failed checkout keeps the cart), `wireframe: docs/wireframes/cart.html, approved by the design owner at 52aa0c3; skeleton e2e/cart.spec.ts`.
 
 ```text
 DONE
-branch: feat/622-cart-state at e41d0b7; docs/wireframes/cart.html, approved by the design owner
+branch: feat/622-cart-state at e41d0b7; docs/wireframes/cart.html, approved by the design owner at 52aa0c3
 layers: components, state; the project's design system, reference screen the orders page; findings none
 skipped: contract, the checkout API response is unchanged
 discipline: ahrena-engineering-typescript:writing-typescript; CSS none; exits: the checkout error event (operation, code, correlation id)
@@ -146,6 +146,6 @@ Input: `branch: feat/625-cart-badge`, `plan: #625`, a count badge on the cart ic
 BLOCKED
 blocker: #625 changes what a user sees on the header and no approved wireframe was given; the wireframe is a plan for ahrena-engineering-frontend:daedalus, per rules/wireframe-first.md
 exists: none
-needs: the approved wireframe's path, its approver and its skeleton, as `wireframe`
+needs: the approved wireframe's path, its approver, the SHA the approval covers and its skeleton, as `wireframe`
 ```
 </example>

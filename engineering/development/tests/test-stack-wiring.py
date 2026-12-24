@@ -19,6 +19,9 @@
    (#438/AC-3).
 8. The per-layer writers are gone, and nothing outside the decision records
    names them (#438/AC-4).
+9. Daedalus states the wireframe delivery order on GitHub (the published page
+   before the file at its commit, the HTML file always versioned on the branch)
+   and its example wireframe is an HTML file (#438/AC-6).
 
 Standard library only. Run from anywhere: paths resolve from this file.
 """
@@ -199,6 +202,22 @@ def test_retired_writers_are_gone() -> None:
     check(not named, "#438/AC-4 no tracked file outside docs/adr names a retired writer" + (f": {named}" if named else ""))
 
 
+def test_daedalus_delivers_html_wireframe() -> None:
+    body = (ROOT / "engineering/frontend/agents/daedalus.md").read_text(encoding="utf-8")
+    for phrase, meaning in (
+        ("never paste the HTML", "skips rendering inline on GitHub"),
+        ("run `publish`", "delivers the published page"),
+        ("/blob/<sha>/", "falls back to the file at its commit"),
+        ("the HTML file stays versioned on `branch`", "keeps the HTML file versioned on the branch"),
+        ("why the earlier ones were not", "states the path used and why when asking for approval"),
+    ):
+        check(phrase in body, f"#438/AC-6 Daedalus {meaning}")
+    published, at_commit = body.find("run `publish`"), body.find("/blob/<sha>/")
+    check(0 <= published < at_commit, "#438/AC-6 Daedalus tries the published page before the file link")
+    examples = body[body.find("## Example"):]
+    check("docs/wireframes/cart.html" in examples, "#438/AC-6 Daedalus's example wireframe is an HTML file")
+
+
 def test_ci_runs_every_suite() -> None:
     workflow = (ROOT / ".github/workflows/validate.yml").read_text(encoding="utf-8")
     suites = [p for p in tracked("*/test-*.py", "*_test.py") if p not in NOT_SUITES]
@@ -216,6 +235,7 @@ if __name__ == "__main__":
     test_executor_contract()
     test_iris_follows_the_project_design_system()
     test_retired_writers_are_gone()
+    test_daedalus_delivers_html_wireframe()
     failures = [label for label, ok in results if not ok]
     for label, ok in results:
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")
