@@ -125,7 +125,7 @@ Input: `branch: feat/621-cart-wireframe`, `base: main`, `plan: #621`, `criteria:
 
 ```text
 NEEDS_APPROVAL
-approve: docs/wireframes/cart.md on feat/621-cart-wireframe; screens cart and checkout; states empty, loading, error, populated
+approve: docs/wireframes/cart.md on feat/621-cart-wireframe; screens cart and checkout; states empty, loading, error, populated; scenario given: Given a cart, when checkout fails, then the cart is kept and the error offers a retry
 recommendation: approve as drawn; the error state offers retry and keeps the cart, per #610/AC-2
 resume: relaunch with `approval`; the run resumes at step 6 for the wireframe, step 2 for a folder or term
 exists: feat/621-cart-wireframe at 52aa0c3, the wireframe commit
@@ -139,7 +139,7 @@ Input: the same brief, relaunched with `approval: approved as drawn, by the desi
 DONE
 layer: wireframe
 branch: feat/621-cart-wireframe at 9d3e7f0
-wireframe: docs/wireframes/cart.md, cart and checkout, four states, approved by the design owner
+wireframe: docs/wireframes/cart.md, cart and checkout, four states, approved by the design owner; scenario given: Given a cart, when checkout fails, then the cart is kept and the error offers a retry
 skeleton: e2e/cart.spec.ts
 red: npx playwright test e2e/cart.spec.ts, failing empty-cart-next-step, checkout-failure-keeps-cart
 findings: none
