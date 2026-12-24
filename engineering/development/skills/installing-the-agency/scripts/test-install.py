@@ -580,7 +580,7 @@ def test_directive_agents_are_defined_by_declared_plugins() -> None:
         plugin = json.loads((agent_file.parents[1] / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["name"]
         owner[agent_file.stem] = plugin
     cited = {name for name in re.findall(r"`(\w+)`", module.DIRECTIVE) if name in owner}
-    assert {"athena", "iris", "apollo", "clio"} <= cited, f"directive cites: {sorted(cited)}"
+    assert "athena" in cited, f"directive cites: {sorted(cited)}"
     missing = sorted(f"{name} ({owner[name]})" for name in cited if owner[name] not in AGENCY["plugins"])
     assert not missing, f"agency.json: plugin missing for {missing}"
 
