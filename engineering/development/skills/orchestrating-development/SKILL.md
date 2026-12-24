@@ -1,6 +1,6 @@
 ---
 name: orchestrating-development
-description: Take a request from a size triage to the work it calls for - written in place, one pull request, or a landed stack. Use when a tech-lead must turn a request or a received issue into reviewed, tested, merged work — triaging it as trivial, small or large, planning a large one into typed layers, routing each to the build clade or language specialist that owns it, running the develop→review loop before each layer opens, stacking the layers, and escalating when the loop is exhausted. It orchestrates; it does not implement, review or fix.
+description: Take a request from a size triage to the work it calls for - written in place, one pull request, or a landed stack. Use when a tech-lead must turn a request or a received issue into reviewed, tested, merged work — triaging it as trivial, small or large, planning a large one into typed layers, routing each to the build clade that owns it, or to Apollo when it is not a layer of a build, running the develop→review loop before each layer opens, stacking the layers, and escalating when the loop is exhausted. It orchestrates; it does not implement, review or fix.
 type: skill
 clade: engineering
 subclade: development
@@ -15,14 +15,14 @@ references:
 
 # Orchestrating development
 
-A request arrives and has to become working code. This is the procedure a tech-lead runs to get it there: triage it by size, so the flow is no heavier than the request, then plan a large one into typed layers, route each layer to the build clade that owns it, run a develop→review loop on each layer before it opens, and stack the layers so they land in order. The procedure orchestrates specialists and gates; it writes no production code, passes no review verdict, and applies no fix. Each of those belongs to an agent this procedure delegates to and names in prose, never to the orchestrator.
+A request arrives and has to become working code. This is the procedure a tech-lead runs to get it there: triage it by size, so the flow is no heavier than the request, then plan a large one into typed layers, route each layer to the build clade that owns it, run a develop→review loop on each layer before it opens, and stack the layers so they land in order. The procedure orchestrates executors and gates; it writes no production code, passes no review verdict, and applies no fix. Each of those belongs to an agent this procedure delegates to and names in prose, never to the orchestrator.
 
 ## 1. Triage the request by size, before anything else
 
 Decide the size first, and say it to the person with its reason before any work starts. Read the request or the issue, check whether the folder is a git repository, and in a repository read the component map and place each part with [`skills/routing-concern/SKILL.md`](../routing-concern/SKILL.md). Take the first size that holds:
 
-- **Trivial.** No issue was given, the work is one file in Python, TypeScript or JavaScript, Go or Rust, and the folder is not a git repository or the request states no acceptance criteria. Hand it to the language specialist (`ahrena-engineering-python:pythia`, `ahrena-engineering-typescript:proteus`, `ahrena-engineering-go:ariadne` or `ahrena-engineering-rust:talos`) to write in place, and skip every step below: no issue, branch, pull request, stack or review.
-- **Small.** One owner and one pull request: one layer of one builder's order, or work for one language specialist, with no undecided route. Open or find the one issue (step 2), delegate it (step 6), open its one pull request, and review it once (step 7). There is no plan to put to the person and nothing to stack.
+- **Trivial.** No issue was given, the work is one file in Python, TypeScript or JavaScript, Go or Rust, and the folder is not a git repository or the request states no acceptance criteria. Hand it to `ahrena-engineering-backend:apollo` with `in_place: yes` to write in place, and skip every step below: no issue, branch, pull request, stack or review.
+- **Small.** One owner and one pull request: one layer of one builder's order, or standalone work for Apollo, with no undecided route. Open or find the one issue (step 2), delegate it (step 6), open its one pull request, and review it once (step 7). There is no plan to put to the person and nothing to stack.
 - **Large.** Anything else: more than one clade, more than one layer, or a route the table cannot decide. Every step below applies, unchanged.
 
 ## 2. Start from an issue, or open one
@@ -41,11 +41,11 @@ Order the layers against the real dependency structure, not an assumed one. Thro
 
 ## 5. Route each layer to the clade that owns it
 
-For each layer, place it with its build clade through [`skills/routing-concern/SKILL.md`](../routing-concern/SKILL.md): the deterministic route table first, a person when the table is inconclusive. A layer that spans clades is not forced onto one builder; it is split into further layers, each routed in turn. Routing is where a layer is matched to the specialist that can finish it, so a misroute here wastes the whole layer below.
+For each layer, place it with its build clade through [`skills/routing-concern/SKILL.md`](../routing-concern/SKILL.md): the deterministic route table first, a person when the table is inconclusive. A layer that spans clades is not forced onto one builder; it is split into further layers, each routed in turn. Routing is where a layer is matched to the executor that can finish it, so a misroute here wastes the whole layer below.
 
 ## 6. Delegate each layer to its build agent
 
-Hand each routed layer to the build clade's agent — the frontend builder, the backend builder or the data builder — which owns the order its own layers are built in, chooses the ones the change needs, and follows the per-language discipline. Work that is not a layer of a frontend, backend or data build — a function, a script, a library, a CLI, a bug fix in one language — goes to that language's specialist instead, on a branch for the issue, and the tech-lead opens its one pull request. The orchestrator decides which agent gets the layer and in what order the layers go; it does not reach into a layer and write its code. The agent deciding what to build is kept separate from the one writing it.
+Hand each routed layer to the build clade's agent — the frontend builder, the backend builder or the data builder — which owns the order its own layers are built in, chooses the ones the change needs, and follows the per-language discipline. Work that is not a layer of a frontend, backend or data build — a function, a script, a library, a CLI, a bug fix in one language — goes to `ahrena-engineering-backend:apollo` instead, as standalone work on a branch for the issue, and the tech-lead opens its one pull request. The orchestrator decides which agent gets the layer and in what order the layers go; it does not reach into a layer and write its code. The agent deciding what to build is kept separate from the one writing it.
 
 ## 7. Run the develop→review loop before each layer opens
 
@@ -63,7 +63,7 @@ Escalate to a human, rather than pressing on, in two cases: a layer still failin
 
 ## When this skill does not apply
 
-**Writing the code of a trivial request.** Step 1 hands the one file to its language specialist; the specialist writes it, and nothing after step 1 runs.
+**Writing the code of a trivial request.** Step 1 hands the one file to Apollo in place; Apollo writes it, and nothing after step 1 runs.
 
 **Building a layer's code.** This procedure places and sequences layers; how a layer is built — its own internal order, its tests, its language discipline — is the build clade's skill, invoked by the agent this procedure delegates to.
 

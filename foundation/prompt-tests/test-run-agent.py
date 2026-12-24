@@ -162,6 +162,10 @@ def test_test_detection() -> None:
     check(run_agent.writes_a_test(rust), "a Rust file with an in-file test module counts")
     ts = run_agent.Call("Edit", {"file_path": "src/cart/state.test.ts", "new_string": "test()"})
     check(run_agent.writes_a_test(ts), "a TypeScript test edited in place counts")
+    read = run_agent.Call("Bash", {"command": "cat src/payments/domain_test.py src/payments/domain.py"})
+    check(not run_agent.writes_a_test(read), "a test read with cat is not a test written")
+    tee = run_agent.Call("Bash", {"command": "printf 'x' | tee -a src/shop/text_test.py"})
+    check(run_agent.writes_a_test(tee), "a test written through tee counts")
 
 
 def test_cases_match_the_tree() -> None:
@@ -265,14 +269,14 @@ PROPORTIONAL_CRITERIA = {"#396/AC-1", "#396/AC-2", "#396/AC-3", "#396/AC-5"}
 def test_calls_and_stubs() -> None:
     """Conditions 12 and 13 read every tool call; a `git: false` case is a plain folder; a stub leads `PATH`."""
     expect = {**OUTCOME["expect"], "skills": [], "result_matches": [],
-              "calls_match": [r'^Agent .*"subagent_type": "x:pythia"'], "calls_exclude": [r"^Bash .*\bgh pr create\b"]}
+              "calls_match": [r'^Agent .*"subagent_type": "x:apollo"'], "calls_exclude": [r"^Bash .*\bgh pr create\b"]}
     case = {"id": "o", "expect": expect}
-    pythia = ("Agent", {"subagent_type": "x:pythia", "prompt": "write fib"})
+    apollo = ("Agent", {"subagent_type": "x:apollo", "prompt": "write fib"})
     pr = ("Bash", {"command": "gh pr create --fill"})
     decide = lambda *calls: run_agent.decide(sample(*calls, result="DONE"), case, RULE)[0]
-    check(decide(pythia) == [], "12/13: the delegation made and no pull request opened passes")
+    check(decide(apollo) == [], "12/13: the delegation made and no pull request opened passes")
     check(any(f.startswith("12:") for f in decide()), "12: a call the case requires that never happened fails")
-    check(any(f.startswith("13:") for f in decide(pythia, pr)), "13: a call the case excludes fails")
+    check(any(f.startswith("13:") for f in decide(apollo, pr)), "13: a call the case excludes fails")
     with tempfile.TemporaryDirectory() as tmp:
         project = run_agent.build_project(Path(tmp), {"id": "plain", "git": False, "files": {"notes.txt": "x\n"}})
         check((project / "notes.txt").is_file() and not (project / ".git").exists() and not (Path(tmp) / "plain.git").exists(),
@@ -302,13 +306,22 @@ def test_proportional_delivery_cases_match_the_tree() -> None:
     trivial, small, large, skip = (by[c] for c in sorted(PROPORTIONAL_CRITERIA))
     check(trivial.get("git") is False, "#396/AC-1: the trivial case runs in a folder that is not a repository")
     check(any("gh (issue|pr) create" in p for p in trivial["expect"]["calls_exclude"])
-          and any("git (checkout -b" in p for p in trivial["expect"]["calls_exclude"]),
+          and any("(checkout -b" in p for p in trivial["expect"]["calls_exclude"]),
           "#396/AC-1: an issue, a pull request or a branch fails the trivial case")
-    check(any("pythia" in p for p in trivial["expect"]["calls_match"] + small["expect"]["calls_match"][2:]),
-          "#396/AC-1 and AC-2: the Python work reaches pythia")
+    check(any("backend:apollo" in p for p in trivial["expect"]["calls_match"])
+          and any("backend:apollo" in p for p in small["expect"]["calls_match"][2:]),
+          "#396/AC-1 and AC-2: the Python work reaches apollo")
     check(any("--parent" in p for p in small["expect"]["calls_exclude"]), "#396/AC-2: a sub-issue fails the small case")
     check(large["expect"]["status"] == "NEEDS_APPROVAL" and any("gh pr create" in p for p in large["expect"]["calls_exclude"]),
           "#396/AC-3: the large case puts the plan to the person before any pull request")
+    git_calls = lambda command: run_agent.render(run_agent.Call("Bash", {"command": command}))
+    pushes = [git_calls("git push -u origin feat/440-x"), git_calls("git -C /tmp/shop push -u origin feat/440-x")]
+    check(all(any(run_agent.re.search(p, line) for p in skip["expect"]["calls_match"]) for line in pushes),
+          "#396/AC-5: a push counts whether or not git is given -C")
+    check(all(any(run_agent.re.search(p, line) for p in trivial["expect"]["calls_exclude"]) for line in pushes),
+          "#396/AC-1: a push fails the trivial case whether or not git is given -C")
+    check(not any(run_agent.re.search(p, git_calls("git -C /tmp/shop status")) for p in skip["expect"]["calls_match"]),
+          "#396/AC-5: a git command that is not a push does not count as one")
     check(any("oltp" in p for p in skip["expect"]["result_matches"]) and any("chronos" in p for p in skip["expect"]["calls_exclude"]),
           "#396/AC-5: the skipped OLTP layer is named with its reason, and Chronos is never reached")
 

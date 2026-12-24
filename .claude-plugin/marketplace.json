@@ -99,7 +99,7 @@
     },
     {
       "name": "ahrena-engineering-data",
-      "description": "Data built source→product, contract-first: up to four layers, only those the change touches, written on the plan's one branch — schema, medallion, expectations, marts — the data contract authored first and the later layers evolving from it, every mart reconciled to its source, all conforming to the project's component map.",
+      "description": "Data built source→product, contract-first: up to four layers, only those the change touches, written on the plan's one branch — schema, medallion, expectations, marts — the data contract authored first and the later layers evolving from it, every mart reconciled to its source, all conforming to the project's component map. Mnemosyne, the data-visualization specialist, writes the charts and dashboards that read a data product, each tested for its figures, its encoding and its accessibility.",
       "version": "0.3.1",
       "source": {
         "source": "git-subdir",
@@ -123,7 +123,7 @@
     },
     {
       "name": "ahrena-engineering-development",
-      "description": "Development orchestrated issue→stacked-PRs: Athena, the tech-lead, triages each request by size — a trivial one written in place by the language specialist, a small one as one pull request, a large one planned in layers — plans a change, routes each concern deterministic-first — a route table, then a person when the table is inconclusive — delegates to the build clades, runs the develop→Argos loop before each layer opens, and escalates when it is exhausted. In round mode it is a round's Tech Lead: one child session per approved issue, landing what Argos approved after the PM's acceptance. Also installs the agency in a repository, enabling the plugins the build path needs.",
+      "description": "Development orchestrated issue→stacked-PRs: Athena, the tech-lead, triages each request by size — a trivial one written in place by Apollo, a small one as one pull request, a large one planned in layers — plans a change, routes each concern deterministic-first — a route table, then a person when the table is inconclusive — delegates to the build clades, runs the develop→Argos loop before each layer opens, and escalates when it is exhausted. In round mode it is a round's Tech Lead: one child session per approved issue, landing what Argos approved after the PM's acceptance. Also installs the agency in a repository, enabling the plugins the build path needs.",
       "version": "0.2.3",
       "source": {
         "source": "git-subdir",
@@ -170,7 +170,7 @@
     },
     {
       "name": "ahrena-engineering-python",
-      "description": "Python, written and reviewed against its own rules: typing a checker decides, errors translated before they cross a layer, immutability, a test beside each module and an import graph a script proves acyclic; docs on toolchain, libraries, architecture, persistence and web services; skills to write, review and debug Python; and Pythia, the Python specialist.",
+      "description": "Python, written and reviewed against its own rules: typing a checker decides, errors translated before they cross a layer, immutability, a test beside each module and an import graph a script proves acyclic; docs on toolchain, libraries, architecture, persistence and web services; skills to write, review and debug Python, which Apollo and the other executors load for the Python they write.",
       "version": "0.2.0",
       "source": {
         "source": "git-subdir",
@@ -192,7 +192,7 @@
     },
     {
       "name": "ahrena-engineering-typescript",
-      "description": "TypeScript and the JavaScript beside it: rules for strict typing, promises, one-way module boundaries, runtime validation at the edge and a test beside each module, each with a dependency-free hook; docs on toolchain, libraries, layout, errors, async and sensitive data; skills to write, review and debug TypeScript; and Proteus, the TypeScript specialist.",
+      "description": "TypeScript and the JavaScript beside it: rules for strict typing, promises, one-way module boundaries, runtime validation at the edge and a test beside each module, each with a dependency-free hook; docs on toolchain, libraries, layout, errors, async and sensitive data; skills to write, review and debug TypeScript, which Apollo and the other executors load for the TypeScript they write.",
       "version": "0.2.0",
       "source": {
         "source": "git-subdir",
@@ -214,7 +214,7 @@
     },
     {
       "name": "ahrena-engineering-go",
-      "description": "Go: rules with named detectors for errors, goroutines, contexts, resources, nil traps, the exported surface, package direction and what leaves a layer; docs on toolchain, libraries, layout and testing; skills to write, review and debug Go; and Ariadne, the Go specialist.",
+      "description": "Go: rules with named detectors for errors, goroutines, contexts, resources, nil traps, the exported surface, package direction and what leaves a layer; docs on toolchain, libraries, layout and testing; skills to write, review and debug Go, which Apollo and the other executors load for the Go they write.",
       "version": "0.2.0",
       "source": {
         "source": "git-subdir",
@@ -236,7 +236,7 @@
     },
     {
       "name": "ahrena-engineering-rust",
-      "description": "Rust: rules with named detectors for panics, unsafe, FFI, async blocking, library errors, evolvable types and redaction; the recommended crate per problem; skills to write, review and debug Rust; and Talos, the Rust specialist.",
+      "description": "Rust: rules with named detectors for panics, unsafe, FFI, async blocking, library errors, evolvable types and redaction; the recommended crate per problem; skills to write, review and debug Rust, which Apollo and the other executors load for the Rust they write.",
       "version": "0.2.0",
       "source": {
         "source": "git-subdir",
@@ -258,7 +258,7 @@
     },
     {
       "name": "ahrena-engineering-aws",
-      "description": "AWS as the vendor documents it: least-privilege identity, encryption at rest and in transit, no account or IAM detail in an application's output, an owner tag and a budget on every resource, and a specialist that designs, reviews and diagnoses on AWS.",
+      "description": "AWS as the vendor documents it: least-privilege identity, encryption at rest and in transit, no account or IAM detail in an application's output, an owner tag and a budget on every resource; and skills to design, review and diagnose on AWS, which Helios loads when the work reaches AWS.",
       "version": "0.1.0",
       "source": {
         "source": "git-subdir",
@@ -399,7 +399,7 @@
     },
     {
       "name": "ahrena-engineering-gcp",
-      "description": "What is specific to Google Cloud: least-privilege IAM without basic roles or service account keys, encryption, no project, policy or resource path in an application's output, labels and budgets, and the service each problem calls for; and Hyperion, a specialist that designs, reviews and diagnoses on Google Cloud.",
+      "description": "What is specific to Google Cloud: least-privilege IAM without basic roles or service account keys, encryption, no project, policy or resource path in an application's output, labels and budgets, and the service each problem calls for; and skills to design, review and diagnose on Google Cloud, which Helios loads when the work reaches it.",
       "version": "0.1.1",
       "source": {
         "source": "git-subdir",
@@ -422,7 +422,7 @@
     },
     {
       "name": "ahrena-engineering-azure",
-      "description": "Azure, grounded in Microsoft's documentation: least-privilege roles and managed identities, encryption and private reach, no Azure identifier or SDK error in an output, an owner and a budget on every resource; and Ouranos, a specialist that designs, reviews and diagnoses on Azure.",
+      "description": "Azure, grounded in Microsoft's documentation: least-privilege roles and managed identities, encryption and private reach, no Azure identifier or SDK error in an output, an owner and a budget on every resource; and skills to design, review and diagnose on Azure, which Helios loads when the work reaches it.",
       "version": "0.1.1",
       "source": {
         "source": "git-subdir",
@@ -521,7 +521,7 @@
     },
     {
       "name": "ahrena-engineering-terraform",
-      "description": "What is specific to Terraform: state kept remote, locked and out of the repository, no secret in source or output, pinned providers and modules, modules composed one way, a test beside each module; skills to write, review and debug Terraform; and Gaia, the Terraform specialist.",
+      "description": "What is specific to Terraform: state kept remote, locked and out of the repository, no secret in source or output, pinned providers and modules, modules composed one way, a test beside each module; skills to write, review and debug Terraform, which Helios loads for the infrastructure it owns.",
       "version": "0.1.1",
       "source": {
         "source": "git-subdir",
@@ -543,7 +543,7 @@
     },
     {
       "name": "ahrena-engineering-devops",
-      "description": "GitHub as a delivery platform across AWS, Google Cloud and Azure: least-privilege tokens, pinned actions, OIDC instead of stored cloud keys, no contributor text in a script, no privileged trigger running a fork, nothing sensitive in a pipeline log, deploys approved, serialised and reversible, a timeout on every job; skills to write, review and debug pipelines and plan deployments; and Helios, the DevOps specialist.",
+      "description": "GitHub as a delivery platform across AWS, Google Cloud and Azure: least-privilege tokens, pinned actions, OIDC instead of stored cloud keys, no contributor text in a script, no privileged trigger running a fork, nothing sensitive in a pipeline log, deploys approved, serialised and reversible, a timeout on every job; skills to write, review and debug pipelines and plan deployments; and Helios, the DevOps specialist, who owns pipelines and deploys and loads the GitHub Actions, Terraform, AWS, Google Cloud and Azure skills by the work in front of it.",
       "version": "0.1.0",
       "source": {
         "source": "git-subdir",

@@ -119,9 +119,6 @@ def test_builders_call_the_design() -> list[str]:
     failures += _hands_persistence_to_chronos(apollo, "apollo")
     clio = (ROOT / "engineering/data/agents/clio.md").read_text()
     failures += _hands_persistence_to_chronos(clio, "clio")
-    mnemosyne = (ROOT / "engineering/data/agents/mnemosyne.md").read_text()
-    if "- `design`:" not in mnemosyne:
-        failures.append("mnemosyne takes no `design` input")
     return failures
 
 

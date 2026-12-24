@@ -16,7 +16,7 @@ references:
 
 A persistence design is decided within the premises of the database it runs on. This page is where those premises are looked up: one row per capability, one column per database, each cell resting on a page of the database's own documentation. The other docs of this plugin argue what to do with a capability; this one only says whether it is there.
 
-Every page below was read in its current text on 2026-11-14: PostgreSQL's `current` manual (18), SQLite's site, MySQL's 8.4 reference manual (the manual marks 9.7 as its newest; a project on 9.x checks its own version's page), MongoDB's manual and Atlas pages, and the DynamoDB developer guide. A claim about a version not listed here is a claim to check again, not to infer from this table.
+Every page below was read in its current text on 2026-11-14: PostgreSQL's `current` manual (18), SQLite's site, MySQL's 8.4 reference manual (the manual marks 9.7 as its newest; a project on 9.x checks its own version's page), MongoDB's manual and MongoDB Atlas pages, and the DynamoDB developer guide. A claim about a version not listed here is a claim to check again, not to infer from this table.
 
 ## The table
 
@@ -42,7 +42,7 @@ Every page below was read in its current text on 2026-11-14: PostgreSQL's `curre
 
 ## Where this stops
 
-This page lists the five databases the issue named. A sixth one is added here with its own pages before a design relies on it; nothing about it is inferred from a neighbour. Managed variants (Aurora, Cloud SQL, Atlas) inherit their engine's row unless their own documentation says otherwise, and which managed service to choose is the cloud plugin's (`ahrena-engineering-aws:docs/services.md` and its Google Cloud and Azure equivalents).
+This page lists the five databases the issue named. A sixth one is added here with its own pages before a design relies on it; nothing about it is inferred from a neighbour. Managed variants (Aurora, Cloud SQL, MongoDB Atlas) inherit their engine's row unless their own documentation says otherwise, and which managed service to choose is the cloud plugin's (`ahrena-engineering-aws:docs/services.md` and its Google Cloud and Azure equivalents).
 
 [^pg-json]: PostgreSQL, [8.14.4 jsonb Indexing](https://www.postgresql.org/docs/current/datatype-json.html#JSON-INDEXING).
 [^pg-rls]: PostgreSQL, [5.9 Row Security Policies](https://www.postgresql.org/docs/current/ddl-rowsecurity.html).

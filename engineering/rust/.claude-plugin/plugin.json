@@ -1,7 +1,7 @@
 {
   "name": "ahrena-engineering-rust",
   "version": "0.2.0",
-  "description": "Rust: rules with named detectors for panics, unsafe, FFI, async blocking, library errors, evolvable types and redaction; the recommended crate per problem; skills to write, review and debug Rust; and Talos, the Rust specialist.",
+  "description": "Rust: rules with named detectors for panics, unsafe, FFI, async blocking, library errors, evolvable types and redaction; the recommended crate per problem; skills to write, review and debug Rust, which Apollo and the other executors load for the Rust they write.",
   "author": {
     "name": "Ahrena Technology",
     "url": "https://github.com/ahrenatechnology"

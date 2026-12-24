@@ -1,6 +1,6 @@
 ---
 name: routing-concern
-description: Route a concern to the clade or language specialist that owns it, deterministic-first. Use when a change, a layer or a finding has to be placed with the frontend, backend or data clade, split across them, or handed to the Python, TypeScript, Go or Rust specialist because it is not a layer of a build. Applies a route table first and escalates to a person when the table is inconclusive — never guessing a routing it cannot decide.
+description: Route a concern to the clade that owns it, deterministic-first. Use when a change, a layer or a finding has to be placed with the frontend, backend or data clade, split across them, or handed to Apollo as standalone Python, TypeScript, Go or Rust work because it is not a layer of a build. Applies a route table first and escalates to a person when the table is inconclusive — never guessing a routing it cannot decide.
 type: skill
 clade: engineering
 subclade: development
@@ -17,9 +17,9 @@ A concern is a piece of work that has to be placed with the clade that owns it b
 
 Before placing anything, run [`ahrena-engineering-fundamentals:skills/reading-the-component-map/SKILL.md`](../../../fundamentals/skills/reading-the-component-map/SKILL.md). Take the project's `components`, their `concern` values and their `paths`, so the concern is matched against the boundaries the project drew, not this clade's defaults. A concern described in the project's words, against the project's component paths, is one the route table can actually decide; a concern read in the framework's generic terms is one the table will mismatch.
 
-Then ask whether the concern is a layer of a frontend, backend or data build at all. A concern that is not — a function, a script, a library, a CLI, a bug fix inside one language, or a file in a folder with no component map — goes to the specialist for its language: Python to `ahrena-engineering-python:pythia`, TypeScript or JavaScript to `ahrena-engineering-typescript:proteus`, Go to `ahrena-engineering-go:ariadne`, Rust to `ahrena-engineering-rust:talos`. Record the stage as `specialist: <language>` and go to step 4; the route table and the person are for concerns that are layers of a build. A concern in a language none of the four writes is not placed here: name the language and stop.
+Then ask whether the concern is a layer of a frontend, backend or data build at all. A concern that is not — a function, a script, a library, a CLI, a bug fix inside one language, or a file in a folder with no component map — goes to `ahrena-engineering-backend:apollo` as standalone work, in Python, TypeScript or JavaScript, Go or Rust. Record the stage as `standalone: <language>` and go to step 4; the route table and the person are for concerns that are layers of a build. A concern in a language Apollo has no writing skill for is not placed here: name the language and stop.
 
-The specialist route is Athena's dispatch for standalone work, and only for a concern the paragraph above sends there. A layer of a build is never routed to a specialist, and neither is a coordinator's or a builder's need for language depth inside a layer: the executor loads the language plugin's `writing-*` and `reviewing-*` skills itself for the files it touches (Apollo, Iris, Clio and Chronos for Python, TypeScript, Go, Rust and Terraform; Mnemosyne for Python, TypeScript, Go and Rust) and calls no specialist. Route such a concern by steps 2 and 3 to the clade that owns the layer.
+The standalone route is Athena's dispatch for work that is not a layer of a build, and only for a concern the paragraph above sends there. A layer of a build is never routed as standalone work, and neither is a coordinator's or a builder's need for language depth inside a layer: the executor loads the language plugin's `writing-*` and `reviewing-*` skills itself for the files it touches (Apollo, Iris, Clio, Chronos and Mnemosyne, each for Python, TypeScript, Go, Rust and Terraform) and calls no other agent for it. Route such a concern by steps 2 and 3 to the clade that owns the layer.
 
 ## 2. Apply the deterministic route table first
 
@@ -44,7 +44,7 @@ When no table rule matches, or two match and disagree, the concern is inconclusi
 
 ## 4. Hand back the placement and the stage that made it
 
-Return the clade or the specialist the concern was routed to and which stage decided it: `specialist: <language>` for the route of step 1, `table: <rule>` for the table rule that matched, or `human` for the person's choice at step 3. A concern still waiting on the person goes back as `undecided: <candidates>` with your recommendation. Recording the stage is what lets a later reviewer see that the cascade was followed in order and that nothing skipped the table or was routed on a guess.
+Return the clade, or Apollo for standalone work, the concern was routed to and which stage decided it: `standalone: <language>` for the route of step 1, `table: <rule>` for the table rule that matched, or `human` for the person's choice at step 3. A concern still waiting on the person goes back as `undecided: <candidates>` with your recommendation. Recording the stage is what lets a later reviewer see that the cascade was followed in order and that nothing skipped the table or was routed on a guess.
 
 ## When this skill does not apply
 

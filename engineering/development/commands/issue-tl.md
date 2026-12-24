@@ -1,6 +1,6 @@
 ---
 name: issue-tl
-description: Make this session the tech lead of one issue or request ("Tech Lead da issue"), to triage it by size first, then write a trivial one in place, or plan it, route each layer to its build clade or specialist, have each reviewed and stacked, and land it with the person's approval.
+description: Make this session the tech lead of one issue or request ("Tech Lead da issue"), to triage it by size first, then write a trivial one in place, or plan it, route each layer to its build clade, or standalone work to Apollo, have each reviewed and stacked, and land it with the person's approval.
 type: command
 clade: engineering
 subclade: development

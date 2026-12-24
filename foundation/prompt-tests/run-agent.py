@@ -84,7 +84,7 @@ from typing import Callable
 REPO = Path(__file__).resolve().parents[2]
 TOOLS = "Bash Skill Read Grep Glob Edit Write"
 TEST_PATH = re.compile(r"(_test\.(py|go|rs)|\.test\.tsx?|(^|/)tests?/[^\s'\"]+|/tests\.rs)")
-WRITE_IN_SHELL = re.compile(r"(cat|tee)\s*>{0,2}\s*['\"]?(\S+)|>\s*['\"]?(\S+)")
+WRITE_IN_SHELL = re.compile(r"\btee\s+(?:-a\s+)?['\"]?(\S+)|>{1,2}\s*['\"]?(\S+)")
 BRANCH = re.compile(r"^branch:\s*`?([\w./-]+)", re.M)
 REV = re.compile(r"\{rev:([\w.-]+)\}")
 
@@ -137,7 +137,7 @@ def writes_a_test(call: Call) -> bool:
     if call.name == "Bash":
         command = str(call.args.get("command", ""))
         for found in WRITE_IN_SHELL.finditer(command):
-            target = found.group(2) or found.group(3) or ""
+            target = found.group(1) or found.group(2) or ""
             if TEST_PATH.search(target) or (target.endswith(".rs") and "#[cfg(test)]" in command):
                 return True
     return False

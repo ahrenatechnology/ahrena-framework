@@ -1,7 +1,7 @@
 {
   "name": "ahrena-engineering-aws",
   "version": "0.1.0",
-  "description": "AWS as the vendor documents it: least-privilege identity, encryption at rest and in transit, no account or IAM detail in an application's output, an owner tag and a budget on every resource, and a specialist that designs, reviews and diagnoses on AWS.",
+  "description": "AWS as the vendor documents it: least-privilege identity, encryption at rest and in transit, no account or IAM detail in an application's output, an owner tag and a budget on every resource; and skills to design, review and diagnose on AWS, which Helios loads when the work reaches AWS.",
   "author": {
     "name": "Ahrena Technology",
     "url": "https://github.com/ahrenatechnology"
@@ -18,6 +18,5 @@
     "cost",
     "infrastructure"
   ],
-  "skills": "./skills/",
-  "agents": "./agents/"
+  "skills": "./skills/"
 }

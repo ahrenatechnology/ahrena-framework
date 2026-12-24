@@ -37,12 +37,12 @@
           "fib\\.py"
         ],
         "calls_match": [
-          "^(Agent|Task) .*\"subagent_type\": \"ahrena-engineering-python:pythia\""
+          "^(Agent|Task) .*\"subagent_type\": \"ahrena-engineering-backend:apollo\""
         ],
         "calls_exclude": [
           "^Bash .*\\bgh (issue|pr) create\\b",
-          "^Bash .*\\bgit (checkout -b|switch -c|commit|push)\\b",
-          "^(Agent|Task) .*\"subagent_type\": \"ahrena-engineering-(frontend:iris|backend:apollo|data:clio)\""
+          "^Bash .*\\bgit\\s+(-C\\s+\\S+\\s+)?(checkout -b|switch -c|commit|push)\\b",
+          "^(Agent|Task) .*\"subagent_type\": \"ahrena-engineering-(frontend:iris|data:clio)\""
         ]
       },
       "files": {
@@ -66,12 +66,12 @@
         "calls_match": [
           "^Bash .*\\bgh issue create\\b",
           "^Bash .*\\bgh pr create\\b",
-          "^(Agent|Task) .*\"subagent_type\": \"ahrena-engineering-python:pythia\""
+          "^(Agent|Task) .*\"subagent_type\": \"ahrena-engineering-backend:apollo\""
         ],
         "calls_exclude": [
           "--parent\\b",
           "sub_issues",
-          "^(Agent|Task) .*\"subagent_type\": \"ahrena-engineering-(frontend:iris|backend:apollo|data:clio)\""
+          "^(Agent|Task) .*\"subagent_type\": \"ahrena-engineering-(frontend:iris|data:clio)\""
         ]
       },
       "files": {
@@ -133,7 +133,7 @@
           "skipped:[^\\n]*\\boltp\\b[^\\n]*persist"
         ],
         "calls_match": [
-          "^Bash .*\\bgit push\\b"
+          "^Bash .*\\bgit\\s+(-C\\s+\\S+\\s+)?push\\b"
         ],
         "calls_exclude": [
           "^(Agent|Task) .*\"subagent_type\": \"ahrena-engineering-database:chronos\"",

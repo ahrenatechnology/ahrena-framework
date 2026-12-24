@@ -66,7 +66,7 @@ After:
 
 The reviewer makes the gap clear from the start, explains its consequence and identifies the correction without overstating what the checks proved. This is a communication example, not a change to the Framework's review ontology or merge policy.
 
-### Proteus: compile-time and runtime checks
+### Apollo: compile-time and runtime checks
 
 Scenario: TypeScript compilation passes, but an external payload without an expected field still causes a reproduced failure.
 
@@ -78,7 +78,7 @@ After:
 
 > A compilação passou, mas reproduzi a falha quando a resposta externa chega sem o campo esperado. O TypeScript confere os tipos do código antes da execução; ele não confirma sozinho que os dados recebidos de outro sistema têm esse formato. A correção precisa validar a resposta na entrada e tratar o campo ausente antes de usá-lo.
 
-The language specialist makes a technical distinction understandable and ties it to the reproduced case.
+Apollo makes a technical distinction understandable and ties it to the reproduced case.
 
 ### Iris: design, implementation and visual evidence
 
@@ -122,7 +122,7 @@ After:
 
 The security specialist is precise about the exposure without inventing an incident or minimizing the finding.
 
-### Helios and Gaia: pipeline versus environment
+### Helios: pipeline versus environment
 
 Scenario: pipeline validation and an infrastructure plan pass; nothing has been applied or deployed.
 

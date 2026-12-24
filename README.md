@@ -40,7 +40,7 @@ The agency is twelve plugins from the `ahrena` marketplace, plus one per languag
 | `ahrena-engineering-delivery` | Themis, the PM of a round, who runs a work window of Athena sessions with Athena in round mode as its Tech Lead |
 | `ahrena-engineering-frontend` | Iris, who writes a frontend plan outside-in against the approved wireframe and the project's design system; Daedalus, who draws the wireframe for approval |
 | `ahrena-engineering-backend` | Apollo, who writes a backend plan inside-out, domain first, each layer test-first |
-| `ahrena-engineering-data` | Clio, who writes a data plan source→product, data contract first, each layer test-first; Mnemosyne, who writes one data layer test-first |
+| `ahrena-engineering-data` | Clio, who writes a data plan source→product, data contract first, each layer test-first; Mnemosyne, the data-visualization specialist, who writes the charts and dashboards that read a data product, test-first |
 | `ahrena-engineering-database` | Chronos (`database-specialist`), who designs, writes and diagnoses transactional persistence: each table append-only or upsert with history, its indexes, its transaction boundaries and its tenant isolation, then the migrations and adapters test-first, as its own plan; Argos routes migrations and adapters to `reviewing-persistence` |
 | `ahrena-engineering-code-review` | Argos, who conducts the review: routes the lenses, publishes one verdict, loops through Erodos, lands |
 | `ahrena-engineering-quality` | Erodos and the review skills: route, review, publish the verdict, apply fixes, land |
@@ -49,23 +49,23 @@ The agency is twelve plugins from the `ahrena` marketplace, plus one per languag
 | `ahrena-contributing` | Issue, plan, branch, commit and pull request rules |
 | `ahrena-foundation` | What an artifact is, and the skills that create and review them |
 
-The language, infrastructure and cloud plugins each bring a specialist, the entry point for work in that stack that is not one layer of a build, and the skills the builders load:
+The language, infrastructure and cloud plugins bring skills, not agents: an agent is a responsibility, a technology is a skill. The executors load the language skills for the code they write, Apollo among them for work in a language that is not one layer of a build, and Helios loads the Terraform and cloud skills with its own:
 
-| Plugin | Specialist | Skills |
+| Plugin | Loaded by | Skills |
 |---|---|---|
-| `ahrena-engineering-python` | Pythia (`python-engineer`) | `writing-python`, `reviewing-python`, `debugging-python` |
-| `ahrena-engineering-typescript` | Proteus (`typescript-specialist`) | `writing-typescript`, `reviewing-typescript`, `debugging-typescript` |
-| `ahrena-engineering-go` | Ariadne (`go-specialist`) | `writing-go`, `reviewing-go`, `debugging-go` |
-| `ahrena-engineering-rust` | Talos (`rust-specialist`) | `writing-rust`, `reviewing-rust`, `debugging-rust` |
-| `ahrena-engineering-terraform` | Gaia (`terraform-engineer`) | `writing-terraform`, `reviewing-terraform`, `debugging-terraform` |
-| `ahrena-engineering-aws` | Atlas (`aws-specialist`) | `designing-on-aws`, `reviewing-aws`, `diagnosing-aws-deployments` |
-| `ahrena-engineering-gcp` | Hyperion (`gcp-architect`) | `designing-on-gcp`, `reviewing-gcp`, `diagnosing-gcp-deployments` |
-| `ahrena-engineering-azure` | Ouranos (`azure-specialist`) | `designing-on-azure`, `reviewing-azure`, `diagnosing-azure-deployments` |
+| `ahrena-engineering-python` | Apollo, Iris, Clio, Chronos and Mnemosyne | `writing-python`, `reviewing-python`, and `debugging-python` for Apollo on a bug fix |
+| `ahrena-engineering-typescript` | Apollo, Iris, Clio, Chronos and Mnemosyne | `writing-typescript`, `reviewing-typescript`, and `debugging-typescript` for Apollo on a bug fix |
+| `ahrena-engineering-go` | Apollo, Iris, Clio, Chronos and Mnemosyne | `writing-go`, `reviewing-go`, and `debugging-go` for Apollo on a bug fix |
+| `ahrena-engineering-rust` | Apollo, Iris, Clio, Chronos and Mnemosyne | `writing-rust`, `reviewing-rust`, and `debugging-rust` for Apollo on a bug fix |
+| `ahrena-engineering-terraform` | Helios, and the executors that write Terraform | `writing-terraform`, `reviewing-terraform`, `debugging-terraform` |
+| `ahrena-engineering-aws` | Helios | `designing-on-aws`, `reviewing-aws`, `diagnosing-aws-deployments` |
+| `ahrena-engineering-gcp` | Helios | `designing-on-gcp`, `reviewing-gcp`, `diagnosing-gcp-deployments` |
+| `ahrena-engineering-azure` | Helios | `designing-on-azure`, `reviewing-azure`, `diagnosing-azure-deployments` |
 | `ahrena-engineering-devops` | Helios (`devops-engineer`) | `writing-pipelines`, `reviewing-pipelines`, `debugging-pipelines`, `planning-deployments` |
 
 The installer enables the ones whose marker file sits at the repository root (`pyproject.toml`, `requirements.txt` or `setup.py`; `tsconfig.json` or `package.json`; `go.mod`; `Cargo.toml`; `main.tf`, `versions.tf`, `terraform.tf` or `.terraform.lock.hcl`; `cdk.json` or `samconfig.toml`; `cloudbuild.yaml` or `.gcloudignore`; `azure.yaml` or `host.json`; a `.github/workflows/` directory), or the ones `--language` names.
 
-`ahrena-engineering-llm-systems` brings no specialist and has no marker file: it holds how an LLM system is built, starting with the shape it takes (`docs/choosing-the-shape.md`) and whether it uses a framework (`docs/frameworks.md`), for Claudionor in `ahrena-foundation` to load. The installer does not enable it yet; install it by name.
+`ahrena-engineering-llm-systems` brings no agent and has no marker file: it holds how an LLM system is built, starting with the shape it takes (`docs/choosing-the-shape.md`) and whether it uses a framework (`docs/frameworks.md`), for Claudionor in `ahrena-foundation` to load. The installer does not enable it yet; install it by name.
 
 From the root of your repository, with no checkout and no plugin installed:
 
@@ -90,7 +90,7 @@ claude plugin install ahrena-engineering-development@ahrena --scope project
 # the same for each plugin in the table
 ```
 
-The directive names `clio`, the data builder, which lives in `ahrena-engineering-data` with `mnemosyne`, its implementer, and is not one of the ten. To add it, run `claude plugin install ahrena-engineering-data@ahrena --scope project`, or add `"ahrena-engineering-data@ahrena": true` to `enabledPlugins`.
+The directive names `clio`, the data builder, which lives in `ahrena-engineering-data` with `mnemosyne`, the data-visualization specialist, and is not one of the ten. To add it, run `claude plugin install ahrena-engineering-data@ahrena --scope project`, or add `"ahrena-engineering-data@ahrena": true` to `enabledPlugins`.
 
 ## License
 

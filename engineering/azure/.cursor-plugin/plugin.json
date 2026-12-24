@@ -2,7 +2,7 @@
   "name": "ahrena-engineering-azure",
   "displayName": "Ahrena Engineering Azure",
   "version": "0.1.1",
-  "description": "Azure, grounded in Microsoft's documentation: least-privilege roles and managed identities, encryption and private reach, no Azure identifier or SDK error in an output, an owner and a budget on every resource; and Ouranos, a specialist that designs, reviews and diagnoses on Azure.",
+  "description": "Azure, grounded in Microsoft's documentation: least-privilege roles and managed identities, encryption and private reach, no Azure identifier or SDK error in an output, an owner and a budget on every resource; and skills to design, review and diagnose on Azure, which Helios loads when the work reaches it.",
   "author": {
     "name": "Ahrena Technology"
   },
@@ -17,6 +17,5 @@
     "well-architected",
     "bicep"
   ],
-  "skills": "./skills/",
-  "agents": "./agents/"
+  "skills": "./skills/"
 }
