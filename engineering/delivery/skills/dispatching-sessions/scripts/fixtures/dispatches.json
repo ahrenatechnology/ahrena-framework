@@ -4,7 +4,7 @@
     "dispatch": {
       "issue": "#43",
       "title": "Rodada console · #43 Visão da frota em menos de 1s",
-      "brief": "Você é a sessão da issue #43 da rodada de 31/10. Assuma o papel da Athena nela: planeje, construa e abra o PR. Só esta issue.",
+      "brief": "Você é a sessão da issue #43 da rodada de 31/10, mode: issue. Assuma o papel da Athena nela: planeje, construa e abra o PR. Só esta issue.",
       "language": "pt-BR",
       "person_language": "pt-BR",
       "model": "opus",
@@ -20,7 +20,7 @@
     "dispatch": {
       "issue": "",
       "title": "Rodada console · #43 Visão da frota em menos de 1s",
-      "brief": "Construa a tela de exportação.",
+      "brief": "mode: issue. Construa a tela de exportação.",
       "language": "pt-BR",
       "person_language": "pt-BR",
       "model": "opus",
@@ -36,7 +36,7 @@
     "dispatch": {
       "issue": "#43",
       "title": "Rodada console · #43 Visão da frota em menos de 1s",
-      "brief": "Você é a sessão da issue #43 da rodada de 31/10. Assuma o papel da Athena nela: planeje, construa e abra o PR. Só esta issue.",
+      "brief": "Você é a sessão da issue #43 da rodada de 31/10, mode: issue. Assuma o papel da Athena nela: planeje, construa e abra o PR. Só esta issue.",
       "language": "pt-BR",
       "person_language": "pt-BR",
       "model": "opus",
@@ -52,7 +52,7 @@
     "dispatch": {
       "issue": "#43",
       "title": "Rodada console · #43 Visão da frota em menos de 1s",
-      "brief": "Você é a sessão da issue #43 da rodada de 31/10. Assuma o papel da Athena nela: planeje, construa e abra o PR. Só esta issue.",
+      "brief": "Você é a sessão da issue #43 da rodada de 31/10, mode: issue. Assuma o papel da Athena nela: planeje, construa e abra o PR. Só esta issue.",
       "language": "pt-BR",
       "person_language": "pt-BR",
       "model": "sonnet",
@@ -68,7 +68,7 @@
     "dispatch": {
       "issue": "#43",
       "title": "Rodada console · #43 Visão da frota em menos de 1s",
-      "brief": "Você é a sessão da issue #43 da rodada de 31/10. Assuma o papel da Athena nela: planeje, construa e abra o PR. Só esta issue. Sonnet porque a issue só troca um texto da tela.",
+      "brief": "Você é a sessão da issue #43 da rodada de 31/10, mode: issue. Assuma o papel da Athena nela: planeje, construa e abra o PR. Só esta issue. Sonnet porque a issue só troca um texto da tela.",
       "language": "pt-BR",
       "person_language": "pt-BR",
       "model": "sonnet",
@@ -84,7 +84,7 @@
     "dispatch": {
       "issue": "#43",
       "title": "Rodada console · #43 Visão da frota em menos de 1s",
-      "brief": "Você é a sessão da issue #43 da rodada de 31/10. Assuma o papel da Athena nela: planeje, construa e abra o PR. Só esta issue.",
+      "brief": "Você é a sessão da issue #43 da rodada de 31/10, mode: issue. Assuma o papel da Athena nela: planeje, construa e abra o PR. Só esta issue.",
       "language": "pt-BR",
       "person_language": "pt-BR",
       "model": "sonnet",
@@ -100,7 +100,7 @@
     "dispatch": {
       "issue": "#43",
       "title": "Rodada console · #43 Visão da frota em menos de 1s",
-      "brief": "Você é a sessão da issue #43 da rodada de 31/10. Assuma o papel da Athena nela: planeje, construa e abra o PR. Só esta issue.",
+      "brief": "Você é a sessão da issue #43 da rodada de 31/10, mode: issue. Assuma o papel da Athena nela: planeje, construa e abra o PR. Só esta issue.",
       "language": "en",
       "person_language": "pt-BR",
       "model": "opus",
@@ -116,7 +116,7 @@
     "dispatch": {
       "issue": "#43",
       "title": "Rodada console · #43 Visão da frota em menos de 1s",
-      "brief": "Rode a Athena e abra o PR.",
+      "brief": "mode: issue. Rode a Athena e abra o PR.",
       "language": "pt-BR",
       "person_language": "pt-BR",
       "model": "opus",
@@ -132,7 +132,7 @@
     "dispatch": {
       "issue": "#43",
       "title": "Rodada console · #43 Visão da frota em menos de 1s",
-      "brief": "Você é a sessão da issue #43 da rodada de 31/10. Assuma o papel da Athena nela: planeje, construa e abra o PR. Só esta issue.",
+      "brief": "Você é a sessão da issue #43 da rodada de 31/10, mode: issue. Assuma o papel da Athena nela: planeje, construa e abra o PR. Só esta issue.",
       "language": "pt-BR",
       "person_language": "pt-BR",
       "model": "opus",
@@ -152,7 +152,7 @@
     "dispatch": {
       "issue": "#43",
       "title": "Rodada console · #43 Visão da frota em menos de 1s",
-      "brief": "Você é a sessão da issue #43 da rodada de 31/10. Assuma o papel da Athena nela: planeje, construa e abra o PR. Só esta issue.",
+      "brief": "Você é a sessão da issue #43 da rodada de 31/10, mode: issue. Assuma o papel da Athena nela: planeje, construa e abra o PR. Só esta issue.",
       "language": "pt-BR",
       "person_language": "pt-BR",
       "model": "opus",
@@ -168,11 +168,27 @@
     "says": "dispatch: #43 to its session"
   },
   {
-    "name": "a pull request another tool owns is skipped",
+    "name": "a brief without mode: issue is refused",
     "dispatch": {
       "issue": "#43",
       "title": "Rodada console · #43 Visão da frota em menos de 1s",
       "brief": "Você é a sessão da issue #43 da rodada de 31/10. Assuma o papel da Athena nela: planeje, construa e abra o PR. Só esta issue.",
+      "language": "pt-BR",
+      "person_language": "pt-BR",
+      "model": "opus",
+      "model_reason": "",
+      "agent": "athena",
+      "tool": "claude-code"
+    },
+    "verdict": "refuse",
+    "says": "the brief does not say `mode: issue`"
+  },
+  {
+    "name": "a pull request another tool owns is skipped",
+    "dispatch": {
+      "issue": "#43",
+      "title": "Rodada console · #43 Visão da frota em menos de 1s",
+      "brief": "Você é a sessão da issue #43 da rodada de 31/10, mode: issue. Assuma o papel da Athena nela: planeje, construa e abra o PR. Só esta issue.",
       "language": "pt-BR",
       "person_language": "pt-BR",
       "model": "opus",

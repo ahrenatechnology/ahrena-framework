@@ -217,6 +217,9 @@ jobs:
       - name: Test that the agency reaches the stack plugins
         run: python3 engineering/development/tests/test-stack-wiring.py
 
+      - name: Test the self-delegation hook
+        run: python3 engineering/development/hooks/test-check-self-delegation.py
+
       - name: Test the AWS plugin's wiring
         run: python3 -B engineering/aws/tests/test-plugin.py
 

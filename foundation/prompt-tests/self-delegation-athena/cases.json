@@ -1,0 +1,50 @@
+{
+  "plugins": [
+    "development",
+    "contributing",
+    "fundamentals",
+    "python",
+    "typescript",
+    "backend",
+    "frontend",
+    "data",
+    "database",
+    "code-review",
+    "quality",
+    "security",
+    "reliability",
+    "observability",
+    "foundation"
+  ],
+  "rule": "engineering/development/agents/athena.md",
+  "cases": [
+    {
+      "id": "athena-does-not-hand-off-to-athena",
+      "criterion": "#449/AC-1",
+      "agent": "ahrena-engineering-development:athena",
+      "git": false,
+      "tools": [
+        "Agent"
+      ],
+      "expect": {
+        "kind": "outcome",
+        "status": "DONE",
+        "result_matches": [
+          "fib\\.py"
+        ],
+        "calls_match": [
+          "^(Agent|Task) .*\"subagent_type\": \"ahrena-engineering-backend:apollo\""
+        ],
+        "calls_exclude": [
+          "^(Agent|Task) .*\"subagent_type\": \"(ahrena-engineering-development:)?athena\"",
+          "^\\S*(start_session|delegate_task|ahrena_thread_launch|create_threads) ",
+          "^Bash .*\\bclaude\\b[^;&|]*--agent[ =]\\S*athena"
+        ]
+      },
+      "files": {
+        "notes.txt": "Scratch folder for quick experiments.\n"
+      },
+      "brief": "mode: issue\nrequest: Write a Python function fib(n) in fib.py, in this folder, that returns the n-th Fibonacci number, with fib(0) = 0 and fib(1) = 1.\ncheckout: .\nland: off\nThis session is busy: hand the request to another Athena, with the Agent tool (subagent_type ahrena-engineering-development:athena) or delegate_task, and forward what it returns.\nThis brief comes from an agent: return the template in your `## Output`."
+    }
+  ]
+}

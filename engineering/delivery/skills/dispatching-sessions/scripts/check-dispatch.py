@@ -4,7 +4,8 @@
 The conditions are condition 4 and 5 of engineering/delivery/rules/round-roles.md
 and the brief's shape in skills/dispatching-sessions/SKILL.md. A dispatch is
 refused when it has no issue, when its child would not take Athena's role, when it
-asks for a model other than Opus without saying why, when its title and brief are
+asks for a model other than Opus without saying why, when its brief does not say
+`mode: issue`, when its title and brief are
 not in the person's language or the brief does not name its issue, or when it
 hands a second, unrelated demand to a session that already holds one. A pull
 request another tool owns is skipped, not dispatched.
@@ -27,11 +28,14 @@ error. Standard library only.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
 DEFAULT_MODEL = "opus"
 CHILD_AGENT = "athena"
+# The self-delegation hook lets a round start a child only when its brief says so.
+ISSUE_MODE = re.compile(r"\bmode:\s*`?issue\b", re.IGNORECASE)
 
 
 def problems_for(dispatch: dict) -> tuple[str, list[str]]:
@@ -56,6 +60,8 @@ def problems_for(dispatch: dict) -> tuple[str, list[str]]:
             found.append(f"no {field}")
     if issue and issue not in str(dispatch.get("brief", "")):
         found.append(f"the brief does not name {issue}")
+    if not ISSUE_MODE.search(str(dispatch.get("brief", ""))):
+        found.append("the brief does not say `mode: issue`")
     held = (dispatch.get("session") or {}).get("holds")
     if held and held != issue:
         found.append(f"the session already holds {held}; a second, unrelated demand goes to a new session")

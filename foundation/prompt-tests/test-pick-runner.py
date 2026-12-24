@@ -35,6 +35,8 @@ WRITTEN_FOR = {
     "layer-builders": "run-agent.py",
     "person-facing-text": "run.py",
     "rewriting-ai-prose": "run-skill.py",
+    "self-delegation-athena": "run-agent.py",
+    "self-delegation-themis": "run-agent.py",
 }
 
 results: list[tuple[str, bool]] = []
