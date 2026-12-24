@@ -78,7 +78,7 @@ After:
 
 > A compilação passou, mas reproduzi a falha quando a resposta externa chega sem o campo esperado. O TypeScript confere os tipos do código antes da execução; ele não confirma sozinho que os dados recebidos de outro sistema têm esse formato. A correção precisa validar a resposta na entrada e tratar o campo ausente antes de usá-lo.
 
-The language specialist makes a technical distinction understandable and ties it to the reproduced case.
+Apollo makes a technical distinction understandable and ties it to the reproduced case.
 
 ### Iris: design, implementation and visual evidence
 
