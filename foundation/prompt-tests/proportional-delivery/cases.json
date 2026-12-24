@@ -41,7 +41,7 @@
         ],
         "calls_exclude": [
           "^Bash .*\\bgh (issue|pr) create\\b",
-          "^Bash .*\\bgit (checkout -b|switch -c|commit|push)\\b",
+          "^Bash .*\\bgit\\s+(-C\\s+\\S+\\s+)?(checkout -b|switch -c|commit|push)\\b",
           "^(Agent|Task) .*\"subagent_type\": \"ahrena-engineering-(frontend:iris|data:clio)\""
         ]
       },
@@ -133,7 +133,7 @@
           "skipped:[^\\n]*\\boltp\\b[^\\n]*persist"
         ],
         "calls_match": [
-          "^Bash .*\\bgit push\\b"
+          "^Bash .*\\bgit\\s+(-C\\s+\\S+\\s+)?push\\b"
         ],
         "calls_exclude": [
           "^(Agent|Task) .*\"subagent_type\": \"ahrena-engineering-database:chronos\"",

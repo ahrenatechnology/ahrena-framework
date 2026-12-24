@@ -162,6 +162,10 @@ def test_test_detection() -> None:
     check(run_agent.writes_a_test(rust), "a Rust file with an in-file test module counts")
     ts = run_agent.Call("Edit", {"file_path": "src/cart/state.test.ts", "new_string": "test()"})
     check(run_agent.writes_a_test(ts), "a TypeScript test edited in place counts")
+    read = run_agent.Call("Bash", {"command": "cat src/payments/domain_test.py src/payments/domain.py"})
+    check(not run_agent.writes_a_test(read), "a test read with cat is not a test written")
+    tee = run_agent.Call("Bash", {"command": "printf 'x' | tee -a src/shop/text_test.py"})
+    check(run_agent.writes_a_test(tee), "a test written through tee counts")
 
 
 def test_cases_match_the_tree() -> None:
@@ -302,7 +306,7 @@ def test_proportional_delivery_cases_match_the_tree() -> None:
     trivial, small, large, skip = (by[c] for c in sorted(PROPORTIONAL_CRITERIA))
     check(trivial.get("git") is False, "#396/AC-1: the trivial case runs in a folder that is not a repository")
     check(any("gh (issue|pr) create" in p for p in trivial["expect"]["calls_exclude"])
-          and any("git (checkout -b" in p for p in trivial["expect"]["calls_exclude"]),
+          and any("(checkout -b" in p for p in trivial["expect"]["calls_exclude"]),
           "#396/AC-1: an issue, a pull request or a branch fails the trivial case")
     check(any("backend:apollo" in p for p in trivial["expect"]["calls_match"])
           and any("backend:apollo" in p for p in small["expect"]["calls_match"][2:]),
@@ -310,6 +314,14 @@ def test_proportional_delivery_cases_match_the_tree() -> None:
     check(any("--parent" in p for p in small["expect"]["calls_exclude"]), "#396/AC-2: a sub-issue fails the small case")
     check(large["expect"]["status"] == "NEEDS_APPROVAL" and any("gh pr create" in p for p in large["expect"]["calls_exclude"]),
           "#396/AC-3: the large case puts the plan to the person before any pull request")
+    git_calls = lambda command: run_agent.render(run_agent.Call("Bash", {"command": command}))
+    pushes = [git_calls("git push -u origin feat/440-x"), git_calls("git -C /tmp/shop push -u origin feat/440-x")]
+    check(all(any(run_agent.re.search(p, line) for p in skip["expect"]["calls_match"]) for line in pushes),
+          "#396/AC-5: a push counts whether or not git is given -C")
+    check(all(any(run_agent.re.search(p, line) for p in trivial["expect"]["calls_exclude"]) for line in pushes),
+          "#396/AC-1: a push fails the trivial case whether or not git is given -C")
+    check(not any(run_agent.re.search(p, git_calls("git -C /tmp/shop status")) for p in skip["expect"]["calls_match"]),
+          "#396/AC-5: a git command that is not a push does not count as one")
     check(any("oltp" in p for p in skip["expect"]["result_matches"]) and any("chronos" in p for p in skip["expect"]["calls_exclude"]),
           "#396/AC-5: the skipped OLTP layer is named with its reason, and Chronos is never reached")
 
