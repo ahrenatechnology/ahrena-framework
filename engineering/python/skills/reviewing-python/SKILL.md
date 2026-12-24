@@ -40,7 +40,7 @@ The conditions are checklists in `references/`, identified by a prefix and a num
 
 ## 1. Take the route, and read the repository first
 
-The router fired the `python` route on the changed `.py` and `.pyi` files. Those are the files this skill reads. When the skill runs on its own — called by the Python specialist, or by a writer on its own diff — there is no router and no language-agnostic pass before it: the files are the ones the diff changed, and the fundamentals structure hook runs below with the other four.
+The router fired the `python` route on the changed `.py` and `.pyi` files. Those are the files this skill reads. When the skill runs on its own — called by an executor, or by a writer on its own diff — there is no router and no language-agnostic pass before it: the files are the ones the diff changed, and the fundamentals structure hook runs below with the other four.
 
 Before the checklists, read how this repository writes Python: its `pyproject.toml` for the Python version and the type-checker and linter configuration, its `AGENTS.md` and `CLAUDE.md`, and the layering its own `rules/module-boundaries.md` describes. A condition the project's own configuration already decides — a linter that bans bare `except`, a formatter that fixes a style — is not reported again. What a green check decided is settled.
 

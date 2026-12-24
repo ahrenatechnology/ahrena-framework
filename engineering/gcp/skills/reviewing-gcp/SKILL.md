@@ -38,7 +38,7 @@ where `<files>` are:
 
 Each exits 0 when it reports nothing, 1 when it reports a condition and 2 when it could not run; a 2 makes the conditions it decides `unchecked`. What a hook reported is a blocking finding already decided, carried into step 5 with its condition; the checklists read what the hooks cannot see. Where a hook and a checklist condition name the same line for the same defect, write one finding that cites both; where one line breaks two conditions with different corrections (a basic role granted on the project is GCI-1 and GCI-2), write one per condition.
 
-Before the checklists, take what the installation has already decided; when Hyperion runs this skill, its step 1 has read it, and otherwise read the installation's records (the component map, `AGENTS.md` and `CLAUDE.md`, and the infrastructure code: Terraform variables and provider defaults, organization-policy and budget resources, the CI identity's federation): its owner label key, its budgets, the organization policies it enforces, the identity it uses in CI. A condition an enforced organization policy already refuses (a key, when `iam.disableServiceAccountKeyCreation` holds on the project) is not reported again, but say which policy settled it.
+Before the checklists, take what the installation has already decided; when Helios runs this skill, its step 1 has read it, and otherwise read the installation's records (the component map, `AGENTS.md` and `CLAUDE.md`, and the infrastructure code: Terraform variables and provider defaults, organization-policy and budget resources, the CI identity's federation): its owner label key, its budgets, the organization policies it enforces, the identity it uses in CI. A condition an enforced organization policy already refuses (a key, when `iam.disableServiceAccountKeyCreation` holds on the project) is not reported again, but say which policy settled it.
 
 ## 2. Open the checklists the route calls for
 
@@ -65,7 +65,7 @@ Read each condition's `Exempt` line and drop what it excludes.
 
 Each finding carries the four fields in `ahrena-engineering-quality:docs/review-findings.md`, with the condition identifier, and a correction that is an instruction: the line, what to replace, and with what. A `GCA-1` finding is blocking when its line is in the diff, whatever the error happens to carry today.
 
-Hand the set back to whoever ran this skill: step 7 of `ahrena-engineering-quality:skills/reviewing-diffs/SKILL.md` in a full review, or Hyperion's output when Hyperion ran it. Do not publish from here, and do not edit the change.
+Hand the set back to whoever ran this skill: step 7 of `ahrena-engineering-quality:skills/reviewing-diffs/SKILL.md` in a full review, or Helios's output when Helios ran it. Do not publish from here, and do not edit the change.
 
 ## When this skill does not apply
 

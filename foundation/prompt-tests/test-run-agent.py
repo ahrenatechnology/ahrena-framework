@@ -265,14 +265,14 @@ PROPORTIONAL_CRITERIA = {"#396/AC-1", "#396/AC-2", "#396/AC-3", "#396/AC-5"}
 def test_calls_and_stubs() -> None:
     """Conditions 12 and 13 read every tool call; a `git: false` case is a plain folder; a stub leads `PATH`."""
     expect = {**OUTCOME["expect"], "skills": [], "result_matches": [],
-              "calls_match": [r'^Agent .*"subagent_type": "x:pythia"'], "calls_exclude": [r"^Bash .*\bgh pr create\b"]}
+              "calls_match": [r'^Agent .*"subagent_type": "x:apollo"'], "calls_exclude": [r"^Bash .*\bgh pr create\b"]}
     case = {"id": "o", "expect": expect}
-    pythia = ("Agent", {"subagent_type": "x:pythia", "prompt": "write fib"})
+    apollo = ("Agent", {"subagent_type": "x:apollo", "prompt": "write fib"})
     pr = ("Bash", {"command": "gh pr create --fill"})
     decide = lambda *calls: run_agent.decide(sample(*calls, result="DONE"), case, RULE)[0]
-    check(decide(pythia) == [], "12/13: the delegation made and no pull request opened passes")
+    check(decide(apollo) == [], "12/13: the delegation made and no pull request opened passes")
     check(any(f.startswith("12:") for f in decide()), "12: a call the case requires that never happened fails")
-    check(any(f.startswith("13:") for f in decide(pythia, pr)), "13: a call the case excludes fails")
+    check(any(f.startswith("13:") for f in decide(apollo, pr)), "13: a call the case excludes fails")
     with tempfile.TemporaryDirectory() as tmp:
         project = run_agent.build_project(Path(tmp), {"id": "plain", "git": False, "files": {"notes.txt": "x\n"}})
         check((project / "notes.txt").is_file() and not (project / ".git").exists() and not (Path(tmp) / "plain.git").exists(),
@@ -304,8 +304,9 @@ def test_proportional_delivery_cases_match_the_tree() -> None:
     check(any("gh (issue|pr) create" in p for p in trivial["expect"]["calls_exclude"])
           and any("git (checkout -b" in p for p in trivial["expect"]["calls_exclude"]),
           "#396/AC-1: an issue, a pull request or a branch fails the trivial case")
-    check(any("pythia" in p for p in trivial["expect"]["calls_match"] + small["expect"]["calls_match"][2:]),
-          "#396/AC-1 and AC-2: the Python work reaches pythia")
+    check(any("backend:apollo" in p for p in trivial["expect"]["calls_match"])
+          and any("backend:apollo" in p for p in small["expect"]["calls_match"][2:]),
+          "#396/AC-1 and AC-2: the Python work reaches apollo")
     check(any("--parent" in p for p in small["expect"]["calls_exclude"]), "#396/AC-2: a sub-issue fails the small case")
     check(large["expect"]["status"] == "NEEDS_APPROVAL" and any("gh pr create" in p for p in large["expect"]["calls_exclude"]),
           "#396/AC-3: the large case puts the plan to the person before any pull request")

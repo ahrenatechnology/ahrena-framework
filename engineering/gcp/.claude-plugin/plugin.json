@@ -1,7 +1,7 @@
 {
   "name": "ahrena-engineering-gcp",
   "version": "0.1.1",
-  "description": "What is specific to Google Cloud: least-privilege IAM without basic roles or service account keys, encryption, no project, policy or resource path in an application's output, labels and budgets, and the service each problem calls for; and Hyperion, a specialist that designs, reviews and diagnoses on Google Cloud.",
+  "description": "What is specific to Google Cloud: least-privilege IAM without basic roles or service account keys, encryption, no project, policy or resource path in an application's output, labels and budgets, and the service each problem calls for; and skills to design, review and diagnose on Google Cloud, which Helios loads when the work reaches it.",
   "author": {
     "name": "Ahrena Technology",
     "url": "https://github.com/ahrenatechnology"

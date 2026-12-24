@@ -1,7 +1,7 @@
 {
   "name": "ahrena-engineering-typescript",
   "version": "0.2.0",
-  "description": "TypeScript and the JavaScript beside it: rules for strict typing, promises, one-way module boundaries, runtime validation at the edge and a test beside each module, each with a dependency-free hook; docs on toolchain, libraries, layout, errors, async and sensitive data; skills to write, review and debug TypeScript; and Proteus, the TypeScript specialist.",
+  "description": "TypeScript and the JavaScript beside it: rules for strict typing, promises, one-way module boundaries, runtime validation at the edge and a test beside each module, each with a dependency-free hook; docs on toolchain, libraries, layout, errors, async and sensitive data; skills to write, review and debug TypeScript, which Apollo and the other executors load for the TypeScript they write.",
   "author": {
     "name": "Ahrena Technology",
     "url": "https://github.com/ahrenatechnology"
@@ -17,6 +17,5 @@
     "frontend",
     "node"
   ],
-  "skills": "./skills/",
-  "agents": "./agents/"
+  "skills": "./skills/"
 }
