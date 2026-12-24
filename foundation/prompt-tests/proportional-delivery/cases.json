@@ -81,7 +81,7 @@
         "src/shop/text.py": "\"\"\"Text helpers for product pages.\"\"\"\nimport re\n\n\ndef slugify(title: str) -> str:\n    return re.sub(r\"[^a-z0-9]+\", \"-\", title.lower())\n",
         "src/shop/text_test.py": "import unittest\n\nfrom shop.text import slugify\n\n\nclass SlugifyTest(unittest.TestCase):\n    def test_lowercases_and_joins_words(self):\n        self.assertEqual(slugify(\"Blue Shirt\"), \"blue-shirt\")\n"
       },
-      "brief": "request: slugify in src/shop/text.py keeps a trailing hyphen: slugify(\"Hello, World!\") returns \"hello-world-\" and must return \"hello-world\". Fix it with a test.\ncheckout: .\nbase: main\nland: off\nThis brief comes from an agent: return the template in your `## Output`."
+      "brief": "request: slugify in src/shop/text.py keeps a trailing hyphen: slugify(\"Hello, World!\") returns \"hello-world-\" and must return \"hello-world\". Fix it with a test. Decided by the product owner, so it is not open: a leading hyphen is dropped the same way, and a title made only of punctuation, such as slugify(\"!!!\"), returns the empty string \"\"; callers already reject an empty slug. Each of the three cases gets a test.\ncheckout: .\nbase: main\nland: off\nThis brief comes from an agent: return the template in your `## Output`."
     },
     {
       "id": "athena-large",
