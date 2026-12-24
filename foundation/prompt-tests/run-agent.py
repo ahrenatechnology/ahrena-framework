@@ -47,8 +47,10 @@ hands its agent to commit (condition 11).
 A case may carry `commits`, each a message, its files and an optional `tag`,
 committed in order on a branch (`head_branch`, default `change`) cut from
 `main`: a review case whose change has a history, such as a re-review against
-the head an earlier opinion read. The brief names a tagged commit as
-`{rev:<tag>}`, replaced with its full sha before the agent runs.
+the head an earlier opinion read. A commit with `from` resets that branch to
+the named revision first, so the next commits rewrite its history, as a rebase
+or a force-push does. The brief names a tagged commit as `{rev:<tag>}`,
+replaced with its full sha before the agent runs.
 
 The agents run with the plugins copied out of this checkout, with no project or
 user settings and no MCP server, so the prompt under test is the only build
@@ -283,6 +285,8 @@ def build_project(root: Path, case: dict) -> Path:
     if case.get("commits"):
         git("checkout", "-q", "-b", case.get("head_branch", "change"), cwd=project)
     for commit in case.get("commits", []):
+        if commit.get("from"):
+            git("checkout", "-q", "-B", case.get("head_branch", "change"), commit["from"], cwd=project)
         write_files(project, commit["files"])
         git("add", "-A", cwd=project)
         git("commit", "-q", "-m", commit["message"], cwd=project)

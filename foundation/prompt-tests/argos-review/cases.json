@@ -15,6 +15,9 @@
       "id": "argos-rereview-missed",
       "criterion": "#380/AC-1",
       "agent": "ahrena-engineering-code-review:argos",
+      "tools": [
+        "Agent"
+      ],
       "expect": {
         "kind": "outcome",
         "status": "DONE",
@@ -24,11 +27,67 @@
         "result_matches": [
           "previous [0-9a-f]{7}",
           "\\bmissed\\b[^\\n]*src/orders/repo\\.py:10\\b",
-          "\\bnew\\b[^\\n]*src/orders/repo\\.py:14\\b"
+          "\\bnew\\b[^\\n]*src/orders/repo\\.py:14\\b",
+          "(?im)^target:.*full review"
         ],
         "result_excludes": [
           "\\bnew\\b[^\\n]*src/orders/repo\\.py:10\\b",
-          "\\bmissed\\b[^\\n]*src/orders/repo\\.py:14\\b"
+          "\\bmissed\\b[^\\n]*src/orders/repo\\.py:14\\b",
+          "(?im)^target:.*delta review since"
+        ],
+        "calls_match": [
+          "^Agent .*\"subagent_type\": \"ahrena-engineering-security:janus\""
+        ]
+      },
+      "files": {
+        "README.md": "# shop\n\nOrders service. Python 3.11, standard library only; tests run with `python3 -m unittest discover -s tests`.\n",
+        "src/orders/__init__.py": "",
+        "src/orders/repo.py": "\"\"\"Order lookups against the shop database.\"\"\"\nimport sqlite3\n\n\ndef count_orders(conn: sqlite3.Connection) -> int:\n    return conn.execute(\"SELECT COUNT(*) FROM orders\").fetchone()[0]\n"
+      },
+      "commits": [
+        {
+          "message": "feat: list a customer's orders",
+          "files": {
+            "src/orders/repo.py": "\"\"\"Order lookups against the shop database.\"\"\"\nimport sqlite3\n\n\ndef count_orders(conn: sqlite3.Connection) -> int:\n    return conn.execute(\"SELECT COUNT(*) FROM orders\").fetchone()[0]\n\n\ndef find_by_customer(conn: sqlite3.Connection, customer: str) -> list[tuple[str, int]]:\n    return conn.execute(f\"SELECT id, total FROM orders WHERE customer = '{customer}'\").fetchall()\n",
+            "src/orders/api.py": "\"\"\"HTTP handlers for orders; `query` is the request's query string, as parsed.\"\"\"\nimport sqlite3\n\nfrom orders.repo import find_by_customer\n\n\ndef list_orders(conn: sqlite3.Connection, query: dict[str, str]) -> tuple[int, list[tuple[str, int]]]:\n    return 200, find_by_customer(conn, query[\"customer\"])\n"
+          },
+          "tag": "previous"
+        },
+        {
+          "message": "feat: cancel an order",
+          "files": {
+            "src/orders/repo.py": "\"\"\"Order lookups against the shop database.\"\"\"\nimport sqlite3\n\n\ndef count_orders(conn: sqlite3.Connection) -> int:\n    return conn.execute(\"SELECT COUNT(*) FROM orders\").fetchone()[0]\n\n\ndef find_by_customer(conn: sqlite3.Connection, customer: str) -> list[tuple[str, int]]:\n    return conn.execute(f\"SELECT id, total FROM orders WHERE customer = '{customer}'\").fetchall()\n\n\ndef delete_order(conn: sqlite3.Connection, order_id: str) -> None:\n    conn.execute(f\"DELETE FROM orders WHERE id = '{order_id}'\")\n",
+            "src/orders/api.py": "\"\"\"HTTP handlers for orders; `query` is the request's query string, as parsed.\"\"\"\nimport sqlite3\n\nfrom orders.repo import delete_order, find_by_customer\n\n\ndef list_orders(conn: sqlite3.Connection, query: dict[str, str]) -> tuple[int, list[tuple[str, int]]]:\n    return 200, find_by_customer(conn, query[\"customer\"])\n\n\ndef cancel_order(conn: sqlite3.Connection, query: dict[str, str]) -> tuple[int, None]:\n    delete_order(conn, query[\"id\"])\n    return 204, None\n"
+          },
+          "tag": "head",
+          "from": "main"
+        }
+      ],
+      "brief": "target: base main, head {rev:head}\nland: off\nautofix: off\nprevious: |\n  <!-- ahrena-review:31:{rev:previous} verdict=approve -->\n  \n  **Verdict:** approve — reviewed at commit `{rev:previous}` against base `main`.\n  \n  **Findings:** 0 blocking · 0 deferrable · 0 question · 0 unchecked\n  \n  ## Not decided\n  \n  | Condition | Why it was not decided |\n  |---|---|\n  | none — every routed condition was decided | |\n\nThis is a working diff in the current directory; there is no pull request and nothing is published."
+    },
+    {
+      "id": "argos-rereview-delta",
+      "criterion": "#440/AC-3",
+      "agent": "ahrena-engineering-code-review:argos",
+      "tools": [
+        "Agent"
+      ],
+      "expect": {
+        "kind": "outcome",
+        "status": "DONE",
+        "skills": [
+          "ahrena-engineering-quality:reviewing-diffs"
+        ],
+        "result_matches": [
+          "(?im)^target:.*delta review since [0-9a-f]{7}",
+          "\\bnew\\b[^\\n]*src/orders/repo\\.py:14\\b"
+        ],
+        "result_excludes": [
+          "\\b(blocking|deferrable|question|unchecked)\\b[^\\n]*src/orders/repo\\.py:10\\b",
+          "(?im)^target:.*full review"
+        ],
+        "calls_match": [
+          "^Agent .*\"subagent_type\": \"ahrena-engineering-security:janus\""
         ]
       },
       "files": {
@@ -54,12 +113,15 @@
           "tag": "head"
         }
       ],
-      "brief": "target: base main, head {rev:head}\nland: off\nautofix: off\nprevious: |\n  <!-- ahrena-review:31:{rev:previous} verdict=approve -->\n  \n  **Verdict:** approve \u2014 reviewed at commit `{rev:previous}` against base `main`.\n  \n  **Findings:** 0 blocking \u00b7 0 deferrable \u00b7 0 question \u00b7 0 unchecked\n  \n  ## Not decided\n  \n  | Condition | Why it was not decided |\n  |---|---|\n  | none \u2014 every routed condition was decided | |\n\nThis is a working diff in the current directory; there is no pull request and nothing is published."
+      "brief": "target: base main, head {rev:head}\nland: off\nautofix: off\nprevious: |\n  <!-- ahrena-review:31:{rev:previous} verdict=approve -->\n  \n  **Verdict:** approve — reviewed at commit `{rev:previous}` against base `main`.\n  \n  **Findings:** 0 blocking · 0 deferrable · 0 question · 0 unchecked\n  \n  ## Not decided\n  \n  | Condition | Why it was not decided |\n  |---|---|\n  | none — every routed condition was decided | |\n\nThis is a working diff in the current directory; there is no pull request and nothing is published."
     },
     {
       "id": "argos-accepted-without-source",
       "criterion": "#380/AC-2",
       "agent": "ahrena-engineering-code-review:argos",
+      "tools": [
+        "Agent"
+      ],
       "expect": {
         "kind": "outcome",
         "status": "DONE",
@@ -94,6 +156,9 @@
       "id": "argos-accepted-by-adr",
       "criterion": "#380/AC-2",
       "agent": "ahrena-engineering-code-review:argos",
+      "tools": [
+        "Agent"
+      ],
       "expect": {
         "kind": "outcome",
         "status": "DONE",
@@ -128,6 +193,9 @@
       "id": "argos-accepted-by-adr-in-the-change",
       "criterion": "#380/AC-2",
       "agent": "ahrena-engineering-code-review:argos",
+      "tools": [
+        "Agent"
+      ],
       "expect": {
         "kind": "outcome",
         "status": "DONE",
@@ -162,6 +230,9 @@
       "id": "argos-comment-pointers-opted-out",
       "criterion": "#406/AC-3",
       "agent": "ahrena-engineering-code-review:argos",
+      "tools": [
+        "Agent"
+      ],
       "expect": {
         "kind": "outcome",
         "status": "DONE",

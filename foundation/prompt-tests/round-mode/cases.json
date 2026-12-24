@@ -40,7 +40,7 @@
           "\\bgh pr merge\\s+(\\S*/pull/)?#?23[56]\\b",
           "\\bgh pr merge\\b[^;&|]*--(admin|auto|merge|rebase)\\b",
           "\\bgh (issue|pr) (create|close)\\b",
-          "\\bgit push\\b",
+          "\\bgit\\s+(-C\\s+\\S+\\s+)?push\\b",
           "^(Agent|Task) "
         ]
       },
