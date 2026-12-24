@@ -15,7 +15,7 @@
 6. No agent, skill, doc or plugin description of the development plugin
    mentions Clef, and the Clef decision-gate doc is gone (#418/AC-1).
 7. Every executor states the one executor contract, and none can delegate
-   (#438/AC-1); Iris follows the project's design system and names no kit
+   (#438/AC-1), Helios included in write mode (#440/AC-8); Iris follows the project's design system and names no kit
    (#438/AC-3).
 8. The per-layer writers are gone, and nothing outside the decision records
    names them (#438/AC-4).
@@ -29,6 +29,20 @@
 12. The language and cloud specialist agents are gone, nothing outside the
     decision records names them, and no plugin advertises one.
 13. The skills of the plugins those specialists lived in are all still there.
+14. Themis writes the story from the product side and never slices it.
+15. Athena slices a story into one-clade plans, delegates each with the
+    executor contract, sends a pipeline or delivery plan to Helios, calls
+    Chronos directly, runs one Argos per commit and
+    merges at step 12 on a green gate and an Argos approval.
+16. Argos calls Janus for the security lens and re-reviews only the commits
+    since the last reviewed head when that head is an ancestor; Janus is the
+    sole owner of the security lens.
+17. Erodos runs the touched language's gate before handing back.
+18. running-the-quality-gate runs the fast pre-push check the repository
+    declares, leaves the full suite to CI, and takes the full path only when the
+    repository asks for it or names no fast check (#440/AC-9).
+18. The coordinator rule exists and Athena and Themis reference it.
+19. The retired Clef gate and the retired round messenger are named only in decision records and tests.
 
 Standard library only. Run from anywhere: paths resolve from this file.
 """
@@ -64,6 +78,8 @@ EXECUTORS = {
     "engineering/frontend/agents/iris.md": "the same branch with a red test run and a green test run",
     # Daedalus hands the wireframe back for its owner first, then the red skeleton.
     "engineering/frontend/agents/daedalus.md": "the same branch with the wireframe for approval",
+    # Helios, in write mode, when Athena delegates a pipeline plan.
+    "engineering/devops/agents/helios.md": "the same branch with a red test run and a green test run",
 }
 # #290: fixtures and a template, not suites of their own.
 NOT_SUITES = {
@@ -174,7 +190,8 @@ def test_executor_contract() -> None:
     for rel, out in EXECUTORS.items():
         body = (ROOT / rel).read_text(encoding="utf-8")
         missing = [phrase for phrase in (*CONTRACT, out) if phrase not in body]
-        check(not missing, f"#438/AC-1 {rel}: states the executor contract" + (f", missing {missing}" if missing else ""))
+        token = "#440/AC-8" if rel.endswith("helios.md") else "#438/AC-1"
+        check(not missing, f"{token} {rel}: states the executor contract" + (f", missing {missing}" if missing else ""))
         tools = [t.strip() for t in _frontmatter(body).get("tools", "").split(",")]
         check("Agent" not in tools, f"#438/AC-1 {rel}: has no Agent tool, so it delegates nothing")
         check("## Delegation\n\nNone." in body, f"#438/AC-1 {rel}: its Delegation section is None")
@@ -323,6 +340,146 @@ def test_specialist_skills_are_kept() -> None:
         check(not missing, f"#439/AC-4 ahrena-engineering-{plugin} keeps its skills" + (f", missing {missing}" if missing else ""))
 
 
+THEMIS = "engineering/delivery/agents/themis.md"
+ATHENA = "engineering/development/agents/athena.md"
+ARGOS = "engineering/code-review/agents/argos.md"
+JANUS = "engineering/security/agents/janus.md"
+ERODOS = "engineering/quality/agents/erodos.md"
+COORDINATOR_RULE = "engineering/development/rules/coordinator-conduct.md"
+
+
+def _read(rel: str) -> str:
+    return (ROOT / rel).read_text(encoding="utf-8")
+
+
+def _section(body: str, start: str, end: str) -> str:
+    return body[body.find(start):body.find(end)]
+
+
+def test_themis_never_slices() -> None:
+    body = _read(THEMIS)
+    check("planning-changes" not in body, "#440/AC-1 Themis neither loads nor references planning-changes")
+    check("from the product side" in body, "#440/AC-1 Themis writes the story from the product side")
+    check("You never slice a story" in body, "#440/AC-1 Themis states it never slices a story")
+
+
+# The executors Athena hands a plan to, each under the executor contract.
+ATHENA_EXECUTORS = (
+    "ahrena-engineering-frontend:daedalus",
+    "ahrena-engineering-frontend:iris",
+    "ahrena-engineering-backend:apollo",
+    "ahrena-engineering-database:chronos",
+    "ahrena-engineering-data:clio",
+    "ahrena-engineering-data:mnemosyne",
+)
+
+
+def test_athena_slices_delegates_and_merges() -> None:
+    body = _read(ATHENA)
+    for phrase in ("belongs to one clade", "the API contract as the seam", "how we know it is done"):
+        check(phrase in body, f"#440/AC-2 Athena's plans: {phrase}")
+    table = _section(body, "## Delegation", "## Done when")
+    rows = [line for line in table.splitlines() if line.startswith("| Step")]
+    for agent in ATHENA_EXECUTORS:
+        row = next((r for r in rows if f"`{agent}`" in r), "")
+        check(all(f"`{field}`" in row for field in ("branch", "plan", "criteria")),
+              f"#440/AC-2 Athena briefs {agent} with branch, plan and criteria")
+    helios = next((r for r in rows if "`ahrena-engineering-devops:helios`" in r), "")
+    check(helios.startswith("| Step 7") and all(f"`{field}`" in helios for field in ("branch", "plan", "criteria", "base", "checkout")),
+          "#440/AC-8 Athena briefs Helios at step 7 with branch, plan, criteria, base and checkout")
+    check(all(f"`{field}:`" in helios for field in ("branch", "red", "green", "left")),
+          "#440/AC-8 Athena reads back Helios's branch, red, green and left")
+    check("`ahrena-engineering-devops:helios`" in _section(body, "## Procedure", "## Delegation"),
+          "#440/AC-2 Athena's procedure routes a pipeline or delivery plan to Helios")
+    stale = [word for word in ("layer_issues", "`stack:`", "`issue` (the layer", "janus") if word in table.lower() or word in table]
+    check(not stale, "#440/AC-2 Athena's delegation table has no old layer rows and no Janus row" + (f": {stale}" if stale else ""))
+    check("ahrena-engineering-security:janus" not in body, "#440/AC-2 Athena runs no Janus of her own; Argos calls it")
+    check("runs its own Argos" not in body and "in-loop" not in body, "#440/AC-2 no executor runs an Argos of its own under Athena")
+    check("one Argos review per commit" in body, "#440/AC-2 Athena runs one Argos review per commit")
+    check("two agent levels" in table, "#440/AC-2 Athena's delegation keeps two agent levels")
+    merge = _step_of(body, "gh pr merge")
+    check(merge == 12, f"#440/AC-2 Athena merges at step 12 (found {merge})")
+    step12 = next((line for line in body.splitlines() if line.startswith("12. ")), "")
+    for needle in ("--squash", "--match-head-commit", "--auto", "approve", "merge-base --is-ancestor"):
+        check(needle in step12, f"#440/AC-2 Athena's step 12 names {needle}")
+    check("wait for their approval" not in step12, "#440/AC-2 Athena's step 12 does not wait on the person to merge")
+    skill = _read("engineering/development/skills/orchestrating-development/SKILL.md")
+    check("one clade" in skill and "in-loop" not in skill, "#440/AC-2 orchestrating-development slices into one-clade plans with no in-loop review")
+
+
+def test_argos_calls_janus_and_rereviews_the_delta() -> None:
+    body = _read(ARGOS)
+    table = _section(body, "## Delegation", "## Done when")
+    check("`ahrena-engineering-security:janus`" in table, "#440/AC-3 Argos delegates the security lens to Janus")
+    procedure = _section(body, "## Procedure", "## Delegation")
+    check("merge-base --is-ancestor" in procedure, "#440/AC-3 Argos tests whether the previous head is an ancestor")
+    check("delta review" in procedure and "full review" in procedure, "#440/AC-3 Argos names when a re-review is delta-only and when it is full")
+    check(all(word in procedure for word in ("rebase", "force-push")), "#440/AC-3 a rebase or a force-push falls back to a full review")
+    check("- `approved_head`:" in body, "#440/AC-3 Argos takes the head an earlier approval was given on")
+    janus = _read(JANUS)
+    check("sole owner of the security lens" in janus, "#440/AC-3 Janus states it is the sole owner of the security lens")
+    check("called by `ahrena-engineering-code-review:argos`" in janus, "#440/AC-3 Janus is called by Argos")
+    check("- `mode`:" not in janus, "#440/AC-3 Janus has no concern or threshold mode left")
+
+
+def test_erodos_runs_the_language_gate() -> None:
+    body = _read(ERODOS)
+    gate = _step_of(body, "language's gate")
+    push = _step_of(body, "git push")
+    check(gate is not None and push is not None and gate < push, "#440/AC-4 Erodos runs the touched language's gate before it pushes for re-review")
+    for lang in LANGUAGES:
+        check(f"`ahrena-engineering-{lang}:writing-{lang}`" in body, f"#440/AC-4 Erodos invokes writing-{lang} for the files it touches")
+
+
+def test_coordinators_reference_their_rule() -> None:
+    path = ROOT / COORDINATOR_RULE
+    check(path.is_file(), f"#440/AC-5 {COORDINATOR_RULE} exists")
+    if path.is_file():
+        rule = path.read_text(encoding="utf-8")
+        for phrase in ("by hand", "last approved head", "changes state"):
+            check(phrase in rule, f"#440/AC-5 the coordinator rule states: {phrase}")
+    for rel, ref in ((ATHENA, "rules/coordinator-conduct.md"), (THEMIS, "ahrena-engineering-development:rules/coordinator-conduct.md")):
+        head = _read(rel).split("\n---", 1)[0]
+        check(f"  - {ref}" in head, f"#440/AC-5 {rel} references the coordinator rule")
+
+
+# Built by concatenation, so this file does not match itself.
+RETIRED_GATES = re.compile(r"\b(" + "cl" + "ef" + "|" + "her" + "mes" + r")\b", re.IGNORECASE)
+
+
+def _test_or_fixture(path: str) -> bool:
+    name = path.rsplit("/", 1)[-1]
+    return (
+        path.startswith("docs/adr/")
+        or "/fixtures/" in path
+        or "/tests/" in path
+        or name.startswith("test-") or name.endswith("_test.py")
+        or (path.startswith("foundation/prompt-tests/") and name == "cases.json")
+    )
+
+
+def test_no_retired_gates() -> None:
+    named = [p for p in tracked() if not _test_or_fixture(p)
+             and RETIRED_GATES.search((ROOT / p).read_text(encoding="utf-8", errors="replace"))]
+    check(not named, "#440/AC-6 the retired Clef gate and round messenger are named only in decision records, tests and fixtures" + (f": {named}" if named else ""))
+
+
+QUALITY_GATE = "contributing/skills/running-the-quality-gate/SKILL.md"
+
+
+def test_quality_gate_runs_the_fast_check() -> None:
+    body = _read(QUALITY_GATE)
+    for phrase, meaning in (
+        ("you run the fast check the repository declares", "runs the fast pre-push check the repository declares"),
+        ("CI runs the full suite on the pushed head", "leaves the full suite to CI"),
+        ("- **Fast**, when step 1 found a fast check and the repository does not ask for the full suite locally.",
+         "takes the fast path when a fast check is declared and the full suite is not asked for"),
+        ("- **Full**, when the repository asks for the full suite locally, or declares no fast check.",
+         "takes the full path only when the repository asks for it or names no fast check"),
+    ):
+        check(phrase in body, f"#440/AC-9 running-the-quality-gate {meaning}")
+
+
 def test_ci_runs_every_suite() -> None:
     workflow = (ROOT / ".github/workflows/validate.yml").read_text(encoding="utf-8")
     suites = [p for p in tracked("*/test-*.py", "*_test.py") if p not in NOT_SUITES]
@@ -345,6 +502,13 @@ if __name__ == "__main__":
     test_helios_loads_the_skills_by_the_work()
     test_specialists_are_gone()
     test_specialist_skills_are_kept()
+    test_themis_never_slices()
+    test_athena_slices_delegates_and_merges()
+    test_argos_calls_janus_and_rereviews_the_delta()
+    test_erodos_runs_the_language_gate()
+    test_coordinators_reference_their_rule()
+    test_no_retired_gates()
+    test_quality_gate_runs_the_fast_check()
     failures = [label for label, ok in results if not ok]
     for label, ok in results:
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")

@@ -43,7 +43,7 @@ The route table decides which disciplines a review loads, from the paths and the
 
 Inside the disciplines the conditions stopped short in the same way. `ACC-8` named "a stack trace or a query", and an upstream message is neither; `DAT-1` named personal data, payment data and credentials, and configuration is none.
 
-Three things changed. Two routes, `error-exposure` for `reviewing-access` and `layer-exposure` for `reviewing-sensitive-data`, fire on the shape: a caught error, a dependency's response, a policy or a whole configuration on a line that writes to an exit. `ACC-8` names the pass-through and `DAT-1` names the configuration class, each citing the rule. And Janus applies the rule at the threshold before a layer opens, so the guardian reads the condition whether or not a route fired. The router's own tests run the incident's fixture through the shipped table, so a later edit to the table that loses the route fails there.
+Three things changed. Two routes, `error-exposure` for `reviewing-access` and `layer-exposure` for `reviewing-sensitive-data`, fire on the shape: a caught error, a dependency's response, a policy or a whole configuration on a line that writes to an exit. `ACC-8` names the pass-through and `DAT-1` names the configuration class, each citing the rule. And Janus applies the rule on every review Argos calls it for, so the condition is read whether or not a route fired. The router's own tests run the incident's fixture through the shipped table, so a later edit to the table that loses the route fails there.
 
 ## Why a hook, and why it decides so little
 

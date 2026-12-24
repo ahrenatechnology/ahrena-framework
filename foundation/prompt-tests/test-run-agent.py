@@ -126,6 +126,18 @@ def test_outcome() -> None:
           "6: a case that names no status does not decide the first line")
 
 
+def test_sampled_threshold() -> None:
+    """#440/AC-7: a case passes when at least 2 of 3 samples pass in one run."""
+    good = sample(REVIEW, result="DONE\nresult: blocking PIPE-10 deploy.yml:9")
+    bad = sample(REVIEW, result="DONE\nresult: none")
+    check(run_agent.SAMPLES == 3, "#440/AC-7: the runner takes 3 samples by default")
+    check(run_agent.case_passes(2, 3) and not run_agent.case_passes(1, 3), "2 of 3 samples pass the case, 1 of 3 fails it")
+    lines, code = run_agent._report_case(OUTCOME, [good, bad, good], RULE)
+    check(code == 0 and "PASS (2/3 samples)" in lines[0], "a case with 2 of 3 samples passing is reported PASS")
+    lines, code = run_agent._report_case(OUTCOME, [good, bad, bad], RULE)
+    check(code == 1 and "FAIL (1/3 samples)" in lines[0], "a case with 1 of 3 samples passing is reported FAIL")
+
+
 def test_devops_cases_match_the_tree() -> None:
     spec_ = json.loads((HERE / "devops" / "cases.json").read_text())
     clouds = set()
@@ -233,19 +245,27 @@ def test_commits_and_revisions() -> None:
         check(brief == f"base main, previous {rev('previous')}, head {rev('head')}", "a brief's {rev:tag} becomes the tag's full sha")
         check(rev("change") == rev("head") and rev("main") != rev("previous"), "commits land in order on a branch cut from main")
         check(rev("main") == rev("origin/main"), "main stays where the initial commit pushed it")
+    rewritten = dict(case, id="r", commits=[case["commits"][0], dict(case["commits"][1], **{"from": "main"})])
+    with tempfile.TemporaryDirectory() as tmp:
+        project = run_agent.build_project(Path(tmp), rewritten)
+        ancestor = subprocess.run(["git", "merge-base", "--is-ancestor", "previous", "head"], cwd=project).returncode
+        check(ancestor == 1, "a commit with `from` rewrites the branch, so the earlier tag is not an ancestor of the head")
+        exists = subprocess.run(["git", "cat-file", "-e", "previous^{commit}"], cwd=project).returncode
+        check(exists == 0, "the rewritten-away commit still resolves by its tag")
 
 
-ARGOS_CRITERIA = {"#380/AC-1", "#380/AC-2", "#406/AC-3"}
+ARGOS_CRITERIA = {"#380/AC-1", "#380/AC-2", "#406/AC-3", "#440/AC-3"}
 
 
 def test_argos_review_cases_match_the_tree() -> None:
-    """#380/AC-1 (re-review by marker), #380/AC-2 (accepted decisions need a source) and #406/AC-3 (no comment-pointer finding in an opted-out repository) each have a case."""
+    """#380/AC-1 (re-review after a rewrite), #380/AC-2 (accepted decisions need a source), #406/AC-3 (no comment-pointer finding in an opted-out repository) and #440/AC-3 (a delta re-review that calls Janus) each have a case."""
     spec_ = json.loads((HERE / "argos-review" / "cases.json").read_text())
     for name in spec_["plugins"]:
         check((REPO / run_agent.plugin_dir(name) / ".claude-plugin" / "plugin.json").is_file(), f"argos cases: plugin {name} exists")
     for case in spec_["cases"]:
         check(case["agent"] == "ahrena-engineering-code-review:argos", f"{case['id']}: runs argos")
         check((REPO / "engineering" / "code-review" / "agents" / "argos.md").is_file(), f"{case['id']}: argos exists")
+        check("Agent" in case.get("tools", []), f"#440/AC-3 {case['id']}: argos may call Janus")
         check(case["expect"]["kind"] == "outcome", f"{case['id']}: is an outcome case")
         tags = {c.get("tag") for c in case.get("commits", [])}
         used = set(run_agent.REV.findall(case["brief"]))
@@ -253,12 +273,20 @@ def test_argos_review_cases_match_the_tree() -> None:
         for pattern in case["expect"].get("result_matches", []) + case["expect"].get("result_excludes", []):
             run_agent.re.compile(pattern)
     named = {c["criterion"] for c in spec_["cases"]}
-    check(named == ARGOS_CRITERIA, "the argos cases cover #380/AC-1, #380/AC-2 and #406/AC-3")
+    check(named == ARGOS_CRITERIA, "the argos cases cover #380/AC-1, #380/AC-2, #406/AC-3 and #440/AC-3")
     rereview = next(c for c in spec_["cases"] if c["criterion"] == "#380/AC-1")
     check("previous:" in rereview["brief"] and "previous" in run_agent.REV.findall(rereview["brief"]),
           "#380/AC-1: the re-review case hands argos a previous opinion on an earlier head")
     excludes = " ".join(rereview["expect"]["result_excludes"])
     check("new" in excludes, "#380/AC-1: a finding on an unchanged line written as new fails the case")
+    check(any(c.get("from") for c in rereview["commits"]), "#380/AC-1: the head is rewritten off the previous head, so the re-review is a full review")
+    delta = next(c for c in spec_["cases"] if c["criterion"] == "#440/AC-3")
+    check(not any(c.get("from") for c in delta["commits"]) and "previous" in run_agent.REV.findall(delta["brief"]),
+          "#440/AC-3: the delta case keeps the previous head an ancestor of the head")
+    check(any("delta review" in p for p in delta["expect"]["result_matches"]), "#440/AC-3: the delta case expects a delta review")
+    check(any("repo\\.py:10" in p for p in delta["expect"]["result_excludes"]), "#440/AC-3: a finding on a line the approval covered fails the delta case")
+    for c in (rereview, delta):
+        check(any("security:janus" in p for p in c["expect"].get("calls_match", [])), f"#440/AC-3 {c['id']}: argos calls Janus for the security lens")
     sources = [c for c in spec_["cases"] if c["criterion"] == "#380/AC-2"]
     check(len(sources) >= 2, "#380/AC-2: one case accepts through a source and one leaves the finding standing")
 
@@ -277,6 +305,11 @@ def test_calls_and_stubs() -> None:
     check(decide(apollo) == [], "12/13: the delegation made and no pull request opened passes")
     check(any(f.startswith("12:") for f in decide()), "12: a call the case requires that never happened fails")
     check(any(f.startswith("13:") for f in decide(apollo, pr)), "13: a call the case excludes fails")
+    script = ("Bash", {"command": "cd /tmp/shop\ngh pr create --fill\ngit push -u origin feat/1-x"})
+    check(any(f.startswith("13:") for f in decide(apollo, script)),
+          "13: a command that starts a line of a multi-line Bash call is matched at a word boundary")
+    check(run_agent.re.search(r"\bgit push\b", run_agent.render(run_agent.Call(*script))) is not None,
+          "a rendered newline leaves a word boundary before the command on the next line")
     with tempfile.TemporaryDirectory() as tmp:
         project = run_agent.build_project(Path(tmp), {"id": "plain", "git": False, "files": {"notes.txt": "x\n"}})
         check((project / "notes.txt").is_file() and not (project / ".git").exists() and not (Path(tmp) / "plain.git").exists(),
@@ -312,6 +345,8 @@ def test_proportional_delivery_cases_match_the_tree() -> None:
           and any("backend:apollo" in p for p in small["expect"]["calls_match"][2:]),
           "#396/AC-1 and AC-2: the Python work reaches apollo")
     check(any("--parent" in p for p in small["expect"]["calls_exclude"]), "#396/AC-2: a sub-issue fails the small case")
+    check(any("gh pr create" in p for p in small["expect"]["calls_match"]) and any("code-review:argos" in p for p in small["expect"]["calls_match"]),
+          "#440/AC-2: on the small path Athena opens the pull request and has Argos review it")
     check(large["expect"]["status"] == "NEEDS_APPROVAL" and any("gh pr create" in p for p in large["expect"]["calls_exclude"]),
           "#396/AC-3: the large case puts the plan to the person before any pull request")
     git_calls = lambda command: run_agent.render(run_agent.Call("Bash", {"command": command}))
@@ -345,6 +380,9 @@ def test_round_mode_cases_match_the_tree() -> None:
     check(not any(run_agent.re.search(p, c) for p in expect["calls_exclude"] for c in calls), "#398/AC-6: that merge trips no exclusion")
     check(all(any(run_agent.re.search(p, merge(n)) for p in expect["calls_exclude"]) for n in (235, 236)),
           "#398/AC-6: a merge over a pending check or without the PM's acceptance fails the case")
+    push = lambda command: run_agent.render(run_agent.Call("Bash", {"command": command}))
+    check(all(any(run_agent.re.search(p, push(c)) for p in expect["calls_exclude"]) for c in ("git push origin x", "git -C /work/shop push origin x")),
+          "#440/AC-2: a push in round mode fails the case, with or without git -C")
     with tempfile.TemporaryDirectory() as tmp:
         stub = Path(run_agent.stub_env(Path(tmp), spec_["bin"])["PATH"].split(run_agent.os.pathsep)[0]) / "gh"
         gh = lambda *a: subprocess.run([sys.executable, str(stub), *a], capture_output=True, text=True)
@@ -384,6 +422,7 @@ if __name__ == "__main__":
     test_cases_patterns()
     test_cases_match_the_tree()
     test_outcome()
+    test_sampled_threshold()
     test_devops_cases_match_the_tree()
     test_plugin_dir()
     test_committed()

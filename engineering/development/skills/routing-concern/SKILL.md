@@ -1,6 +1,6 @@
 ---
 name: routing-concern
-description: Route a concern to the clade that owns it, deterministic-first. Use when a change, a layer or a finding has to be placed with the frontend, backend or data clade, split across them, or handed to Apollo as standalone Python, TypeScript, Go or Rust work because it is not a layer of a build. Applies a route table first and escalates to a person when the table is inconclusive — never guessing a routing it cannot decide.
+description: Route a concern to the clade that owns it, deterministic-first. Use when a change, a layer or a finding has to be placed with the frontend, backend, database or data clade, split across them, or handed to Apollo as standalone Python, TypeScript, Go or Rust work because it is not a layer of a build. Applies a route table first and escalates to a person when the table is inconclusive — never guessing a routing it cannot decide.
 type: skill
 clade: engineering
 subclade: development
@@ -11,7 +11,7 @@ references:
 
 # Routing a concern
 
-A concern is a piece of work that has to be placed with the clade that owns it before anyone builds it: the frontend, the backend, the data layer, or a split across them. Routing it wrong sends the work to a builder that cannot finish it and surfaces only after effort is spent, so the placement is decided deliberately and in a fixed order. The order is deterministic-first: a route table a person wrote, then a person when the table cannot decide.
+A concern is a piece of work that has to be placed with the clade that owns it before anyone builds it: the frontend, the backend, the database, the data layer, or a split across them. Routing it wrong sends the work to a builder that cannot finish it and surfaces only after effort is spent, so the placement is decided deliberately and in a fixed order. The order is deterministic-first: a route table a person wrote, then a person when the table cannot decide.
 
 ## 1. Read the concern in the project's own vocabulary
 
@@ -32,6 +32,7 @@ paths: "api/**, src/**" -> backend
 paths: "models/**, dbt/**, marts/**" -> data
 kind: "screen | component | wireframe" -> frontend
 kind: "schema | mart | pipeline"       -> data
+kind: "migration | index | transaction" -> database
 ```
 
 Keep the table's own rules short and decidable. A longer worked table, with multi-signal rows and the cross-concern cases, is in [`references/route-table.example.yaml`](references/route-table.example.yaml); open it when a concern carries more than one signal or spans two components.

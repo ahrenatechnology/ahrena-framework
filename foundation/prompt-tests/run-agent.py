@@ -47,14 +47,17 @@ hands its agent to commit (condition 11).
 A case may carry `commits`, each a message, its files and an optional `tag`,
 committed in order on a branch (`head_branch`, default `change`) cut from
 `main`: a review case whose change has a history, such as a re-review against
-the head an earlier opinion read. The brief names a tagged commit as
-`{rev:<tag>}`, replaced with its full sha before the agent runs.
+the head an earlier opinion read. A commit with `from` resets that branch to
+the named revision first, so the next commits rewrite its history, as a rebase
+or a force-push does. The brief names a tagged commit as `{rev:<tag>}`,
+replaced with its full sha before the agent runs.
 
 The agents run with the plugins copied out of this checkout, with no project or
 user settings and no MCP server, so the prompt under test is the only build
-instruction in play. A case runs once per `--samples` and passes when most
-samples pass. The report prints, per sample, the decisive tool-call indexes and
-the agent's result.
+instruction in play. A case runs `--samples` times in one run, 3 by default,
+and passes when at least 2 of 3 samples pass in one run; with another
+`--samples`, it passes when more than half its samples pass. The report
+prints, per sample, the decisive tool-call indexes and the agent's result.
 
 Exit 0 when every case passes, 1 when one fails, 2 when a run could not be
 decided (the CLI could not be reached or returned no result). The model calls
@@ -206,8 +209,13 @@ def decide_outcome(sample: Sample, expect: dict) -> tuple[list[str], dict]:
 
 
 def render(call: Call) -> str:
-    """One tool call as a line a pattern can read: its name, then its arguments as JSON."""
-    return f"{call.name} {json.dumps(call.args, sort_keys=True)}"
+    """One tool call as a line a pattern can read: its name, then its arguments as JSON.
+
+    JSON writes a newline as the two characters `\\n`, which would leave no word
+    boundary before a command that starts the next line of a script; a space
+    after each one keeps `\\bgit push` matching there.
+    """
+    return f"{call.name} {json.dumps(call.args, sort_keys=True)}".replace("\\n", "\\n ")
 
 
 def _call_failures(calls: list[Call], expect: dict) -> list[str]:
@@ -283,6 +291,8 @@ def build_project(root: Path, case: dict) -> Path:
     if case.get("commits"):
         git("checkout", "-q", "-b", case.get("head_branch", "change"), cwd=project)
     for commit in case.get("commits", []):
+        if commit.get("from"):
+            git("checkout", "-q", "-B", case.get("head_branch", "change"), commit["from"], cwd=project)
         write_files(project, commit["files"])
         git("add", "-A", cwd=project)
         git("commit", "-q", "-m", commit["message"], cwd=project)
@@ -364,11 +374,19 @@ def run_sample(case: dict, plugins: Path, names: list[str], model: str | None) -
         return Sample(calls, result, added_lines(project), pushed, committed)
 
 
+SAMPLES = 3
+
+
+def case_passes(passed: int, samples: int) -> bool:
+    """A case passes when more than half its samples pass: at least 2 of 3."""
+    return passed * 2 > samples
+
+
 def _arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("cases")
     parser.add_argument("--only", help="comma list of case ids")
-    parser.add_argument("--samples", type=int, default=1)
+    parser.add_argument("--samples", type=int, default=SAMPLES)
     parser.add_argument("--jobs", type=int, default=3)
     parser.add_argument("--model")
     parser.add_argument("--out")
@@ -393,7 +411,7 @@ def _report_case(case: dict, mine: list[Sample | None], rule: str) -> tuple[list
         return [f"## {case['id']}: UNDECIDED, a run returned no result"], 2
     verdicts = [decide(s, case, rule) for s in mine]
     passed = sum(1 for failed, _ in verdicts if not failed)
-    ok = passed * 2 > len(mine)
+    ok = case_passes(passed, len(mine))
     lines = [f"## {case['id']}: {'PASS' if ok else 'FAIL'} ({passed}/{len(mine)} samples)"]
     for (failed, marks), sample in zip(verdicts, mine):
         lines.append("- calls: " + ", ".join(f"{name} #{index}" for name, index in marks.items()))

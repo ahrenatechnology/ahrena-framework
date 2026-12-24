@@ -74,7 +74,7 @@ jobs:
       - name: Install the Claude Code CLI
         if: steps.cred.outputs.present == 'true' && steps.sets.outputs.sets != ''
         # Pinned: a run must not pick up whatever `latest` is that day.
-        run: npm install -g @anthropic-ai/claude-code@2.1.336 && claude --version
+        run: npm install -g @anthropic-ai/claude-code@2.1.356 && claude --version
 
       - name: Run the sets
         if: steps.cred.outputs.present == 'true' && steps.sets.outputs.sets != ''
