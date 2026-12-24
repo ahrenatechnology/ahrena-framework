@@ -17,6 +17,8 @@
 7. Every executor states the one executor contract, and none can delegate
    (#438/AC-1); Iris follows the project's design system and names no kit
    (#438/AC-3).
+8. The per-layer writers are gone, and nothing outside the decision records
+   names them (#438/AC-4).
 
 Standard library only. Run from anywhere: paths resolve from this file.
 """
@@ -181,6 +183,22 @@ def test_iris_follows_the_project_design_system() -> None:
     check(not scoped, "#438/AC-3 Iris names no package of a specific kit" + (f": {scoped}" if scoped else ""))
 
 
+# #438/AC-4: built by concatenation, so this file does not match itself.
+RETIRED = ("hepha" + "estus", "agl" + "aia")
+
+
+def test_retired_writers_are_gone() -> None:
+    for name in RETIRED:
+        gone = [p for p in ("backend", "frontend") if (ROOT / "engineering" / p / "agents" / f"{name}.md").exists()]
+        check(not gone, f"#438/AC-4 agents/{name}.md is deleted" + (f": {gone}" if gone else ""))
+    named = [
+        p for p in tracked()
+        if not p.startswith("docs/adr/")
+        and any(n in (ROOT / p).read_text(encoding="utf-8", errors="replace").lower() for n in RETIRED)
+    ]
+    check(not named, "#438/AC-4 no tracked file outside docs/adr names a retired writer" + (f": {named}" if named else ""))
+
+
 def test_ci_runs_every_suite() -> None:
     workflow = (ROOT / ".github/workflows/validate.yml").read_text(encoding="utf-8")
     suites = [p for p in tracked("*/test-*.py", "*_test.py") if p not in NOT_SUITES]
@@ -197,6 +215,7 @@ if __name__ == "__main__":
     test_no_clef_stage()
     test_executor_contract()
     test_iris_follows_the_project_design_system()
+    test_retired_writers_are_gone()
     failures = [label for label, ok in results if not ok]
     for label, ok in results:
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")
