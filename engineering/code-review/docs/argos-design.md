@@ -3,7 +3,7 @@ id: argos-design
 type: doc
 clade: code-review
 title: Argos design
-summary: Why Argos is one review orchestrator, how it decides what counts as a finding, and why its loop, its verdict and its landing are shaped as they are.
+summary: Why Argos is one review orchestrator, why security goes to Janus, when a re-review reads only the delta, and why its verdict and its landing are shaped as they are.
 references:
   - ahrena-engineering-quality:docs/review-findings.md
   - ahrena-engineering-quality:docs/review-routes.md
@@ -29,7 +29,7 @@ The agent is addressed as `argos` and its role is `review-orchestrator`. `ahrena
 
 **A firing route is which lens to run, not what it found.** The driver that matches opens a lens; whether the matched line is a defect is decided inside the lens, by reading it, with the party who would gain named.
 
-**The lenses run in Argos's own run.** A lens is a skill, not an agent. Handing lenses to background subagents is how CI ended up with a second Argos reviewing beside the first, and a background child returns after its parent has already answered.
+**The lenses run in Argos's own run, except security.** A lens is a skill, not an agent. Handing lenses to background subagents is how CI ended up with a second Argos reviewing beside the first, and a background child returns after its parent has already answered. Security is the one exception: Janus is the sole owner of the security lens, and Argos calls it in the foreground, once per review, over the same base and head. Before, a coordinator also called Janus over a security layer before its pull request, and Argos then ran the security skills again: two readings of the same commits, and only one of them in the verdict that gates the merge. Janus calls no agent, so the call adds no level below a coordinator beyond the one Erodos already uses.
 
 **It merges by cause, across lenses.** Two lenses reporting one cause become one finding, under the lens whose condition names it and at the higher severity. Two causes on one line stay two. One change seen by four disciplines still reads as one review.
 
@@ -54,6 +54,8 @@ The agent is addressed as `argos` and its role is `review-orchestrator`. `ahrena
 **It lands through the forge.** It asks for a squash merge of the commit it read, only when every check on that commit has passed, and it accepts every refusal (`ADR-013`). A ruleset that requires a named person still holds the merge.
 
 **A re-review compares against the head it last reviewed.** Reviewing each new head from scratch let a line nobody touched surface in round two as a new finding, which tells the author their fix caused it. So Argos reads its previous opinion by the marker, the one field of the comment that `publishing-review-verdicts` makes a contract, and takes the head that opinion reviewed. A finding is `new` only on a line changed since that head, `open` when the previous opinion already listed it, and `missed` when it sits on an unchanged line that opinion did not report. Missed is still reported at its severity: hiding it would trade one wrong label for a defect that lands. The comments are read whoever wrote them, because a forged marker can only move a finding between these labels, never remove one. A previous head that no longer resolves, after a force-push, makes the review a first review.
+
+**A re-review reads only the commits since that head, when they are the whole change since.** Re-reading the whole pull request on every new commit spent each round on lines an approval already covered, and a long pull request paid for its first review on every fix. So when the previous head, the one a coordinator briefs as `approved_head` or the one the marker names, is an ancestor of the new head and no merge commit sits between them, the lenses read `previous..head` and the previous opinion's findings are re-checked where they stood. A rebase or a force-push leaves the previous head off the new history, and a merge from the base brings in lines no one on the branch wrote; in each, the commits since the previous head are no longer the whole of what changed, so the review is full. The scorecard keeps the change's own base either way, because its conditions are about the whole pull request.
 
 **An accepted decision needs a source Argos can open.** A pull-request body that calls a finding accepted is the author's word about their own change. It lowers or drops a finding only when it cites an ADR or a plan issue that Argos reads and that accepts the state observed, and the opinion names that source beside the finding. An ADR the same change adds or edits does not count: it is under review with the change, so it cannot yet have accepted anything. The same holds for a plan issue: it counts only when it is of type `Plan`, in the target repository, linked from the pull request, and it was created and last edited before the pull request opened, so the author cannot write the acceptance after the fact. Without a source the finding stands at its severity.
 
