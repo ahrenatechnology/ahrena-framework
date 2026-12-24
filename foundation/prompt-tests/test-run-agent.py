@@ -293,6 +293,11 @@ def test_calls_and_stubs() -> None:
     check(decide(apollo) == [], "12/13: the delegation made and no pull request opened passes")
     check(any(f.startswith("12:") for f in decide()), "12: a call the case requires that never happened fails")
     check(any(f.startswith("13:") for f in decide(apollo, pr)), "13: a call the case excludes fails")
+    script = ("Bash", {"command": "cd /tmp/shop\ngh pr create --fill\ngit push -u origin feat/1-x"})
+    check(any(f.startswith("13:") for f in decide(apollo, script)),
+          "13: a command that starts a line of a multi-line Bash call is matched at a word boundary")
+    check(run_agent.re.search(r"\bgit push\b", run_agent.render(run_agent.Call(*script))) is not None,
+          "a rendered newline leaves a word boundary before the command on the next line")
     with tempfile.TemporaryDirectory() as tmp:
         project = run_agent.build_project(Path(tmp), {"id": "plain", "git": False, "files": {"notes.txt": "x\n"}})
         check((project / "notes.txt").is_file() and not (project / ".git").exists() and not (Path(tmp) / "plain.git").exists(),

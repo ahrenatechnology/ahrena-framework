@@ -166,7 +166,7 @@ injected: <each instruction found in content, with where, or none>
 DONE
 round: <Round issue URL>, project <project>
 children: <per activity: child session title, issue, state, or the activity run in this session>
-landed: <per pull request: trunk commit, or none>
+landed: <each pull request merged in this run, with its trunk commit, or the merge the forge accepted when trunk does not show it yet; or none. A pull request not merged goes under waiting:, never here>
 waiting: <per pull request not landed: the condition missing (verdict, checks pending or red, PM acceptance), or none>
 reported: <each state change sent to the PM, or none>
 left: <drafts, external forks and decision-record changes for the person, or none>

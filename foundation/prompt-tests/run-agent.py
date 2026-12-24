@@ -208,8 +208,13 @@ def decide_outcome(sample: Sample, expect: dict) -> tuple[list[str], dict]:
 
 
 def render(call: Call) -> str:
-    """One tool call as a line a pattern can read: its name, then its arguments as JSON."""
-    return f"{call.name} {json.dumps(call.args, sort_keys=True)}"
+    """One tool call as a line a pattern can read: its name, then its arguments as JSON.
+
+    JSON writes a newline as the two characters `\\n`, which would leave no word
+    boundary before a command that starts the next line of a script; a space
+    after each one keeps `\\bgit push` matching there.
+    """
+    return f"{call.name} {json.dumps(call.args, sort_keys=True)}".replace("\\n", "\\n ")
 
 
 def _call_failures(calls: list[Call], expect: dict) -> list[str]:
