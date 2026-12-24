@@ -600,8 +600,17 @@ def test_shared_communication_reaches_both_instruction_files() -> None:
         assert c.run("--check").returncode == 0
 
 
+def test_recurring_failure_rule_names_trigger_and_actions() -> None:
+    """#445/AC-1: the rule exists and names the trigger and the three actions."""
+    rule = HERE.parents[4] / "foundation" / "rules" / "automating-recurring-failures.md"
+    assert rule.is_file(), f"the rule is missing: {rule}"
+    text = rule.read_text(encoding="utf-8")
+    for needle in ("seen twice", "opening-issues", "writing-hooks", "argos", "merged"):
+        assert needle in text, f"the rule does not name {needle!r}"
+
+
 def test_recurring_failure_rule_reaches_both_instruction_files() -> None:
-    """#444/AC-4: the directive links the rule that turns a recurring failure into a check."""
+    """#445/AC-2: the directive links the rule that turns a recurring failure into a check."""
     link = "[automating-recurring-failures](ahrena-foundation:rules/automating-recurring-failures.md)"
     rule = HERE.parents[4] / "foundation" / "rules" / "automating-recurring-failures.md"
     assert rule.is_file(), f"the linked rule is missing: {rule}"
