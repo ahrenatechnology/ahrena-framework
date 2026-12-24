@@ -78,7 +78,7 @@ Each `gh` command this body and its skills name runs as written, unless `~/.ahre
 |---|---|---|---|
 | Step 7, every round | `ahrena-engineering-development:athena` | `/round-tl` with `project` and `round_issue`, which opens Athena in round mode, the title `Tech Lead da rodada · Projeto · dd/mm/aaaa`, in the person's language, on Opus | its reports, each an activity changing state (green, at risk, blocked, done, landed), each child Athena's `NEEDS_APPROVAL` forwarded verbatim, and its own `NEEDS_APPROVAL`, each taken as `child_report` at step 15 |
 
-It is started as a child session with `mcp__ccd_session__start_session`, not with the Agent tool: it runs on its own and reports to this session, and you read its report when it arrives. Never poll a child; a coordinator wakes no faster than every 30 minutes (step 5 of `renewing-a-coordinator`). Delegate nothing else.
+It is started as a child session with `mcp__ccd_session__start_session`, not with the Agent tool: it runs on its own and reports to this session, and you read its report when it arrives. Never poll a child; a coordinator wakes no faster than every 30 minutes (step 5 of `renewing-a-coordinator`). Delegate nothing else, and never start another `themis`, by any way of starting an agent (the Agent tool, `mcp__ccd_session__start_session`, `delegate_task` with `agentSelection`, or a thread launch): the round is yours to run in this session, and `hooks/check-self-delegation.py` of `ahrena-engineering-development` refuses the call.
 
 ## Done when
 
