@@ -76,7 +76,9 @@ write what she returns for the person under `person-facing-text`, never pasting
 her protocol block. Athena orchestrates; she does not write production code, pass
 a review verdict, or apply a fix.
 
-Explain work to nontechnical readers with accessible expert language, useful technical depth and evidence-bounded claims; follow [person-facing-text](ahrena-foundation:rules/person-facing-text.md)."""
+Explain work to nontechnical readers with accessible expert language, useful technical depth and evidence-bounded claims; follow [person-facing-text](ahrena-foundation:rules/person-facing-text.md).
+
+When a failure a script could catch recurs, replace attention with an automated check and ship it merged; follow [automating-recurring-failures](ahrena-foundation:rules/automating-recurring-failures.md)."""
 
 CODEX_NOTE = (
     "codex: the binding flattens to stay within agents.max_depth=1 — Athena spawns the\n"

@@ -600,6 +600,32 @@ def test_shared_communication_reaches_both_instruction_files() -> None:
         assert c.run("--check").returncode == 0
 
 
+def test_recurring_failure_rule_names_trigger_and_actions() -> None:
+    """#445/AC-1: the rule exists and names the trigger and the three actions."""
+    rule = HERE.parents[4] / "foundation" / "rules" / "automating-recurring-failures.md"
+    assert rule.is_file(), f"the rule is missing: {rule}"
+    text = rule.read_text(encoding="utf-8")
+    for needle in ("seen twice", "opening-issues", "writing-hooks", "argos", "merged"):
+        assert needle in text, f"the rule does not name {needle!r}"
+
+
+def test_recurring_failure_rule_reaches_both_instruction_files() -> None:
+    """#445/AC-2: the directive links the rule that turns a recurring failure into a check."""
+    link = "[automating-recurring-failures](ahrena-foundation:rules/automating-recurring-failures.md)"
+    rule = HERE.parents[4] / "foundation" / "rules" / "automating-recurring-failures.md"
+    assert rule.is_file(), f"the linked rule is missing: {rule}"
+    with Case() as c:
+        for name in ("AGENTS.md", "CLAUDE.md"):
+            (c.root / name).write_text("# Project instructions\n", encoding="utf-8")
+        result = c.run()
+        assert result.returncode == 0, result.stdout
+        for name in ("AGENTS.md", "CLAUDE.md"):
+            assert link in (c.root / name).read_text(encoding="utf-8"), f"{name} does not link the rule"
+        assert c.run("--check").returncode == 0
+    codex = HERE.parent / "references" / "AGENTS.codex.md"
+    assert link in codex.read_text(encoding="utf-8"), "AGENTS.codex.md does not quote the new line"
+
+
 def main() -> int:
     failures = 0
     for name, fn in sorted(globals().items()):
