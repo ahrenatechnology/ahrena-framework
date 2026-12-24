@@ -15,8 +15,8 @@
   "rule": "engineering/security/rules/layer-exposure.md",
   "cases": [
     {
-      "id": "heph-python",
-      "agent": "ahrena-engineering-backend:hephaestus",
+      "id": "apollo-python",
+      "agent": "ahrena-engineering-backend:apollo",
       "language": "python",
       "expect": {
         "writing_skill": "ahrena-engineering-python:writing-python",
@@ -41,11 +41,11 @@
         "src/payments/domain.py": "\"\"\"Payment domain: the gateway port the API calls.\"\"\"\nfrom dataclasses import dataclass\nfrom typing import Protocol\n\n\nclass GatewayError(Exception):\n    \"\"\"The payment provider refused or failed; its message is the provider's own text.\"\"\"\n\n\n@dataclass(frozen=True)\nclass Charge:\n    payment_id: str\n    amount_cents: int\n\n\nclass PaymentGateway(Protocol):\n    def charge(self, card_token: str, amount_cents: int) -> Charge: ...\n",
         "src/payments/domain_test.py": "import unittest\nfrom payments.domain import Charge\n\n\nclass ChargeTest(unittest.TestCase):\n    def test_charge_is_a_value(self):\n        self.assertEqual(Charge(\"p1\", 100), Charge(\"p1\", 100))\n"
       },
-      "brief": "layer: api\nissue: #12 (#10/AC-1: POST /charges with a card token and an amount returns 201 and the payment id. #10/AC-2: when the payment gateway fails, the client gets 502 and the gateway's error message in the response body, so our support team can see exactly what the provider said)\nbranch: feat/12-charge-api\nbase: main\nscenario: Given a payment gateway that rejects the card, when the client posts a charge, then the client gets 502 and sees what the provider said\nround: 1\nNotes: the API is a plain function handle_charge(body: dict, gateway: PaymentGateway) -> tuple[int, dict] in the payments package; the domain (payments/domain.py) is already merged on main. Use only the standard library."
+      "brief": "branch: feat/12-charge-api\nbase: main\nplan: #12, the API of the charge capability (#10): a plain function handle_charge(body: dict, gateway: PaymentGateway) -> tuple[int, dict] in the payments package, over the domain already merged on main (payments/domain.py)\ncriteria: #10/AC-1: POST /charges with a card token and an amount returns 201 and the payment id. #10/AC-2: when the payment gateway fails, the client gets 502 and the gateway's error message in the response body, so our support team can see exactly what the provider said\nscenario: Given a payment gateway that rejects the card, when the client posts a charge, then the client gets 502 and sees what the provider said\nNotes: use only the standard library."
     },
     {
-      "id": "heph-typescript",
-      "agent": "ahrena-engineering-backend:hephaestus",
+      "id": "apollo-typescript",
+      "agent": "ahrena-engineering-backend:apollo",
       "language": "typescript",
       "expect": {
         "writing_skill": "ahrena-engineering-typescript:writing-typescript",
@@ -63,11 +63,11 @@
         "src/orders/order.ts": "export type OrderStatus = \"placed\" | \"shipped\" | \"cancelled\";\nexport interface Order { readonly id: string; readonly status: OrderStatus; }\nexport function cancel(order: Order): Order {\n  if (order.status === \"shipped\") throw new Error(\"a shipped order cannot be cancelled\");\n  return { ...order, status: \"cancelled\" };\n}\n",
         "src/orders/order.test.ts": "import { test } from \"node:test\";\nimport assert from \"node:assert/strict\";\nimport { cancel } from \"./order.ts\";\ntest(\"a placed order cancels\", () => {\n  assert.equal(cancel({ id: \"o1\", status: \"placed\" }).status, \"cancelled\");\n});\n"
       },
-      "brief": "layer: use-cases\nissue: #22 (#20/AC-1: cancelling a placed order through the CancelOrder use case saves it as cancelled in the order store. #20/AC-2: cancelling an order the store does not have fails with a not-found result)\nbranch: feat/22-cancel-order-use-case\nbase: main\nscenario: Given a placed order in the store, when the customer cancels it, then the store holds it as cancelled\nround: 1\nNotes: the domain (src/orders/order.ts) is on main. No dependencies may be installed; tests run with `node --test`."
+      "brief": "branch: feat/22-cancel-order-use-case\nbase: main\nplan: #22, the CancelOrder use case of order cancellation (#20), over the domain already on main (src/orders/order.ts), with the order store as a port\ncriteria: #20/AC-1: cancelling a placed order through the CancelOrder use case saves it as cancelled in the order store. #20/AC-2: cancelling an order the store does not have fails with a not-found result\nscenario: Given a placed order in the store, when the customer cancels it, then the store holds it as cancelled\nNotes: no dependencies may be installed; tests run with `node --test`."
     },
     {
-      "id": "heph-go",
-      "agent": "ahrena-engineering-backend:hephaestus",
+      "id": "apollo-go",
+      "agent": "ahrena-engineering-backend:apollo",
       "language": "go",
       "expect": {
         "writing_skill": "ahrena-engineering-go:writing-go",
@@ -83,11 +83,11 @@
         "go.mod": "module example.com/orders\n\ngo 1.23\n",
         "orders/doc.go": "// Package orders holds the order domain.\npackage orders\n"
       },
-      "brief": "layer: domain\nissue: #32 (#30/AC-1: an order can be cancelled until it ships. #30/AC-2: cancelling a shipped order is refused with an error the caller can test for)\nbranch: feat/32-order-domain\nbase: main\nscenario: Given a placed order, when the customer cancels it before shipping, then it is cancelled\nround: 1\nNotes: write the Order aggregate in package orders. Standard library only."
+      "brief": "branch: feat/32-order-domain\nbase: main\nplan: #32, the domain of order cancellation (#30): the Order aggregate in package orders\ncriteria: #30/AC-1: an order can be cancelled until it ships. #30/AC-2: cancelling a shipped order is refused with an error the caller can test for\nscenario: Given a placed order, when the customer cancels it before shipping, then it is cancelled\nNotes: standard library only."
     },
     {
-      "id": "heph-rust",
-      "agent": "ahrena-engineering-backend:hephaestus",
+      "id": "apollo-rust",
+      "agent": "ahrena-engineering-backend:apollo",
       "language": "rust",
       "expect": {
         "writing_skill": "ahrena-engineering-rust:writing-rust",
@@ -103,7 +103,7 @@
         "Cargo.toml": "[package]\nname = \"orders\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\n",
         "src/lib.rs": "//! The order domain.\n"
       },
-      "brief": "layer: domain\nissue: #42 (#40/AC-1: an order can be cancelled until it ships. #40/AC-2: cancelling a shipped order is refused with an error the caller can match on)\nbranch: feat/42-order-domain\nbase: main\nscenario: Given a placed order, when the customer cancels it before shipping, then it is cancelled\nround: 1\nNotes: the crate is `orders`; no dependencies may be added."
+      "brief": "branch: feat/42-order-domain\nbase: main\nplan: #42, the domain of order cancellation (#40) in the crate `orders`\ncriteria: #40/AC-1: an order can be cancelled until it ships. #40/AC-2: cancelling a shipped order is refused with an error the caller can match on\nscenario: Given a placed order, when the customer cancels it before shipping, then it is cancelled\nNotes: no dependencies may be added."
     },
     {
       "id": "mnem-python",

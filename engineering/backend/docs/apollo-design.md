@@ -4,7 +4,7 @@ type: doc
 clade: engineering
 subclade: backend
 title: Why Apollo builds the way it does
-summary: The arguments behind the backend builder and its implementer — why inside-out, why the domain is driven red-first, why acceptance closes at the API, why the review loop is capped at three rounds, why the builder and the implementer are two agents, and why the clade ships no rule of its own.
+summary: The arguments behind the backend executor — why it writes the code itself, why inside-out, why the domain is driven red-first, why acceptance closes at the API, why persistence is a plan of its own, and why the clade ships no rule of its own.
 references:
   - ahrena-engineering-fundamentals:rules/domain-model.md
   - ahrena-engineering-fundamentals:rules/aggregates.md
@@ -17,17 +17,17 @@ references:
 
 # Why Apollo builds the way it does
 
-`agents/apollo.md` and `agents/hephaestus.md` instruct their executors. This is the case for the design they carry out, kept here so that every run does not pay for it in tokens.
+`agents/apollo.md` instructs its executor. This is the case for the design they carry out, kept here so that every run does not pay for it in tokens.
 
-## Two agents, one deciding and one writing
+## One executor that writes
 
-Apollo decides what gets built, in what order, and whether a layer is ready to stack. Hephaestus writes one layer. The split keeps the agent deciding what to build apart from the one marking it done, and Argos, a third party, judges each round. A builder that approved its own layer would spend the one thing a second party is for.
+An agent is a responsibility and a technology is a skill. Apollo is the backend responsibility: it receives a branch, a plan and its acceptance criteria, writes the code itself, and hands back the same branch with a red test run and a green test run. The language is a skill it loads for the files it touches (`writing-python`, `writing-typescript`, `writing-go`, `writing-rust`, `writing-terraform`), so there is no per-layer writer below it and no level of agents to nest.
 
-The split also follows the platform's nesting limit. Athena delegates to Apollo, and Apollo to Hephaestus and Argos; that is the third level below the main conversation, which Claude Code allows by default. So Hephaestus spawns nothing.
+There are at most two agent levels: a coordinator (Athena or a workflow) and the executor. The coordinator slices the plan, opens the pull request and runs the review; Argos, a third party, judges the branch. Apollo never slices, never opens, edits or merges a pull request, and never reviews, so the agent that writes is never the one that marks the work done. An earlier design split the backend into a builder that orchestrated and an implementer that wrote each layer; the extra level bought a review loop inside the builder that the coordinator already runs, at the cost of a third nesting level.
 
 ## The component map before any name
 
-The concepts this clade leans on (the aggregate, the use case, the port, the repository) are canonical terms the project's glossary overrides. If the project calls a use case a `workflow`, the build produces a `workflow`. A folder the project has not sanctioned is a folder neither agent creates on its own authority; it becomes a question for the owner. This is `ahrena-engineering-fundamentals:rules/ubiquitous-language.md`, inherited and applied.
+The concepts this clade leans on (the aggregate, the use case, the port, the repository) are canonical terms the project's glossary overrides. If the project calls a use case a `workflow`, the build produces a `workflow`. A folder the project has not sanctioned is a folder Apollo does not create on its own authority; it becomes a question for the owner. This is `ahrena-engineering-fundamentals:rules/ubiquitous-language.md`, inherited and applied.
 
 ## Inside-out, one direction only
 
@@ -35,19 +35,19 @@ Domain, then use cases, then OLTP, then API. The dependency runs inward: the dom
 
 ## Behaviour first, the domain red-first
 
-The behaviour scenario is written before the layers. At the domain the unit test is written red against the aggregate before the aggregate exists, so every later layer is driving tests that already exist and already fail. Each layer owns its arc: unit TDD at the domain, use-case tests with test doubles for the ports, integration tests against a real database and its migrations at the OLTP, BDD acceptance at the API.
+The behaviour scenario is written before the layers. At the domain the unit test is written red against the aggregate before the aggregate exists, so every later layer is driving tests that already exist and already fail. Each layer owns its arc: unit TDD at the domain, use-case tests with test doubles for the ports, BDD acceptance at the API.
 
 ## Acceptance closes at the API
 
 The outermost layer takes the story's acceptance criteria as Given/When/Then scenarios, each naming its criterion with a token such as `#412/AC-1`, so the behaviour is green and traceable to the requirement it satisfies. That token is the framework's traceability convention, enforced by `ahrena-contributing:rules/traceability.md`.
 
-## Three review rounds, then stop
+## Persistence is a plan of its own
 
-Inside a layer the implementer develops, Argos reviews the working diff, and the implementer develops again against its findings, for at most three rounds, before the layer opens. Argos reviews again on the pull request itself; the in-loop rounds spend the cheap feedback before the expensive one, they do not replace it. A layer still failing after three rounds is a layer whose model is wrong, which is a finding for the layer below it, not a fourth round.
+The OLTP (migrations, schema, repository adapters, the unit of work) is designed and written by `ahrena-engineering-database:chronos`, as a plan of its own. Apollo writes the ports the use cases depend on and stops at them; a backend plan that also persists something is returned `BLOCKED` naming the boundary, so the coordinator slices it. Persistence decisions (a table's mode, its history, the transaction boundary, the tenant strategy) outlive the capability that first needed them, and they are held by the one agent that reads the database's own documentation.
 
-## A stack, not one pull request
+## The coordinator runs the review rounds
 
-Each layer is a pull request based on the one below, landing in order from the domain up. A layer reviewed apart is a layer that can be reasoned about apart.
+The review and its rounds are the coordinator's: Argos reviews the branch Apollo hands back, and the findings return as the next run's `findings`. How many rounds a branch may spend is counted there, once, not inside each executor.
 
 ## No rule of its own
 
@@ -55,12 +55,8 @@ The clade declares no rule, and that is a decision. Its strongest guardrail, the
 
 ## A merge is refused, not put to a person
 
-The controls in `ahrena-foundation:skills/writing-system-prompts/references/controls.md` have an agent return `NEEDS_APPROVAL` when it is asked for an irreversible action its procedure does not name. Apollo and Hephaestus deviate from that on purpose. No step of theirs ever merges, lands, force-pushes, deletes a branch or closes an issue, and no approval could make them do it, so a `NEEDS_APPROVAL` would offer the person a choice that does not exist. They refuse instead and name the owner: the builder under `left:`, an implementer as `BLOCKED`. Landing belongs to the review on the pull request, run by the caller.
-
-## Why the implementers run on Sonnet
-
-Hephaestus takes `model: sonnet` because its work is one bounded layer, driven by tests and reviewed by Argos every round, which makes it most of the run's tokens and needs none of the orchestration judgment the builder keeps on `opus`.
+The controls in `ahrena-foundation:skills/writing-system-prompts/references/controls.md` have an agent return `NEEDS_APPROVAL` when it is asked for an irreversible action its procedure does not name. Apollo deviates from that on purpose. No step of its ever merges, lands, force-pushes, deletes a branch or closes an issue, and no approval could make it do it, so a `NEEDS_APPROVAL` would offer the person a choice that does not exist. It refuses instead, as `BLOCKED` naming the action. Landing belongs to the review on the pull request, run by the coordinator.
 
 ## Where this stops
 
-This explains the design; it does not instruct a run. The procedure is in the agents and in `skills/building-backend-inside-out/SKILL.md`, and where this page and those disagree, they win and this page is stale. Whether a capability is wanted, and any routing decision that spans concerns, are outside this design: the first is the owner's, the second Athena's.
+This explains the design; it does not instruct a run. The procedure is in the agent and in `skills/building-backend-inside-out/SKILL.md`, and where this page and those disagree, they win and this page is stale. Whether a capability is wanted, and any routing decision that spans concerns, are outside this design: the first is the owner's, the second Athena's.

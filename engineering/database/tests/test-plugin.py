@@ -10,9 +10,9 @@ Each property is one a script can decide:
     3. the agent loads the three skills, writes a persistence plan in `write`
        mode with the tools to edit files, and reviews in no mode of its own
        (#324/AC-1, #438/AC-1)
-    4. Apollo delegates the persistence design before the OLTP layer and passes
-       it to Hephaestus; Clio does the same before a transactional schema
-       (#324/AC-5)
+    4. Apollo, meeting persistence in its plan, delegates nothing and names
+       Chronos as its owner; Clio does the same before a transactional schema
+       (#324/AC-5, #438/AC-1)
     5. the core review table routes a migration, a SQL file, the mode registry
        and an adapter that writes to reviewing-persistence, and leaves a module
        with no persistence in it alone (#324/AC-5)
@@ -106,19 +106,21 @@ def _delegates(body: str, situation: str) -> bool:
     return any(situation in row and "`mode: design`" in row for row in rows)
 
 
+def _hands_persistence_to_chronos(body: str, name: str) -> list[str]:
+    """An executor that meets persistence in its plan names Chronos as its owner and delegates nothing."""
+    failures = []
+    if any(line.startswith("| ") and f"`{AGENT}`" in line for line in body.splitlines()):
+        failures.append(f"{name} still delegates to chronos")
+    blocked = [line for line in body.splitlines() if re.match(r"^\d+\. ", line) and "`BLOCKED`" in line and f"`{AGENT}`" in line]
+    if not blocked:
+        failures.append(f"{name} has no step that returns BLOCKED naming chronos as the owner of persistence")
+    return failures
+
+
 def test_builders_call_the_design() -> list[str]:
     failures = []
     apollo = (ROOT / "engineering/backend/agents/apollo.md").read_text()
-    if not _delegates(apollo, "oltp"):
-        failures.append("apollo has no delegation row to chronos in design mode before the oltp layer")
-    step4 = next((line for line in apollo.splitlines() if line.startswith("4. ")), "")
-    if f"`{AGENT}`" not in step4 or "oltp" not in step4:
-        failures.append("apollo's step 4 does not delegate the persistence design before the oltp layer")
-    if not re.search(r"hephaestus`.*`design` at the oltp layer", apollo):
-        failures.append("apollo does not pass the design to hephaestus at the oltp layer")
-    hephaestus = (ROOT / "engineering/backend/agents/hephaestus.md").read_text()
-    if "- `design`:" not in hephaestus:
-        failures.append("hephaestus takes no `design` input")
+    failures += _hands_persistence_to_chronos(apollo, "apollo")
     clio = (ROOT / "engineering/data/agents/clio.md").read_text()
     if not _delegates(clio, "transactional schema"):
         failures.append("clio has no delegation row to chronos in design mode before a transactional schema")
