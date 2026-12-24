@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^(Agent|Task|mcp__.*__(delegate_task|ahrena_thread_launch|create_threads|start_session))$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/check-self-delegation.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
