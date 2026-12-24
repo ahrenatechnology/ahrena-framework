@@ -27,6 +27,16 @@ Approval is what makes the wireframe a gate rather than a step. The design's own
 
 This is why the first layer is delegated to Daedalus, the wireframe designer, and handed back as `NEEDS_APPROVAL`, not produced and consumed inside one step. The hand-back is the gate.
 
+## How the wireframe reaches its owner
+
+The wireframe is one HTML file with its CSS and script inline, so it opens anywhere as the page it describes and needs nothing outside the commit to be read. It is delivered in one comment on the layer's pull request, or on the plan's issue when there is none, through the first of three paths that works.
+
+1. **Rendered in the comment.** This is the first choice where the forge supports it, because the owner sees the page where the approval is asked. GitHub does not: it sanitizes HTML in comments and pull-request bodies, removing scripts, `style` elements and attributes and classes ([github/markup](https://github.com/github/markup)). A wireframe pasted there arrives broken, so on GitHub this path is skipped.
+2. **A published page's link.** The project's publishing command, given in the brief, turns the file into a page the owner opens in a browser. On GitHub this is the first path that shows the wireframe as a page.
+3. **The file's link at its commit.** When there is no publishing command, or it fails. GitHub shows an HTML file as source in its file view, not as a page ([working with non-code files](https://docs.github.com/en/repositories/working-with-files/using-files/working-with-non-code-files)), so the owner downloads or opens it locally.
+
+In every path the file stays versioned on the branch, and the approval records the commit SHA it covers. A link can move or a page be republished; the commit cannot, so the layers above are held to the design that was actually approved. The request for approval says which path was taken and why, so the owner knows whether what they saw is the page or its source.
+
 ## Behaviour leads the wireframe
 
 The wireframe is not the first thing that exists; the behaviour is. The scenario the feature must satisfy is written first, and the wireframe is drawn to serve it. The end-to-end test is then written red against the wireframe, so that from the first layer onward there is a failing test describing the finished behaviour, and every later layer is driving it toward green rather than inventing its own target.
@@ -47,4 +57,4 @@ A component built against an unvalidated design is defective work that passes it
 
 **It does not make the wireframe immutable.** A later layer can prove the wireframe wrong. The point is that the design is validated before code, not that validation happens once. When a layer forces a change, the wireframe is re-approved and the gate holds again.
 
-**It does not name the tools.** Which wireframing tool, which end-to-end runner, which component workbench a project uses is the project's, stated in its component map. This doc argues the order; the project supplies the vocabulary.
+**It does not name the tools.** The wireframe's format is fixed, one self-contained HTML file; which tool produces it, which end-to-end runner, which component workbench and which publishing command a project uses is the project's, stated in its component map or the brief. This doc argues the order; the project supplies the vocabulary.

@@ -124,11 +124,11 @@ exists: <the branch, or none>
 ## Example
 
 <example>
-Input: `branch: feat/622-cart-state`, `base: main`, `plan: #622`, the cart's components and state, `criteria: #610/AC-1` (the empty cart says what to do next) and `#610/AC-2` (a failed checkout keeps the cart), `wireframe: docs/wireframes/cart.md, approved by the design owner; skeleton e2e/cart.spec.ts`.
+Input: `branch: feat/622-cart-state`, `base: main`, `plan: #622`, the cart's components and state, `criteria: #610/AC-1` (the empty cart says what to do next) and `#610/AC-2` (a failed checkout keeps the cart), `wireframe: docs/wireframes/cart.html, approved by the design owner; skeleton e2e/cart.spec.ts`.
 
 ```text
 DONE
-branch: feat/622-cart-state at e41d0b7; docs/wireframes/cart.md, approved by the design owner
+branch: feat/622-cart-state at e41d0b7; docs/wireframes/cart.html, approved by the design owner
 layers: components, state; the project's design system, reference screen the orders page; findings none
 skipped: contract, the checkout API response is unchanged
 discipline: ahrena-engineering-typescript:writing-typescript; CSS none; exits: the checkout error event (operation, code, correlation id)
