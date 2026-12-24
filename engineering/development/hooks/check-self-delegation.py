@@ -102,7 +102,7 @@ def caller(event: dict) -> tuple[str | None, bool]:
     return None, False
 
 
-def selected_roles(value) -> list[str]:
+def selected_roles(value: object) -> list[str]:
     """Every `agentSelection.id` anywhere in a tool input."""
     found = []
     if isinstance(value, dict):
@@ -182,7 +182,7 @@ def main() -> int:
         event = json.load(sys.stdin)
         result = evaluate(event if isinstance(event, dict) else {})
     except (OSError, ValueError, TypeError) as error:
-        print(f"[self-delegation] could not read the tool call: {error}", file=sys.stderr)
+        print(f"[self-delegation] could not read the tool call: {type(error).__name__}", file=sys.stderr)
         return 2
     print(json.dumps(result))
     return 0

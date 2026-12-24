@@ -77,7 +77,7 @@ def main() -> int:
         thread_launch = ("mcp__ahrena-code__ahrena_thread_launch",
                          {"threads": [{"prompt": "same brief", "agentSelection": {"id": ATHENA}}]})
         cases = [
-            # #449/AC-2: every same-role start below is denied, by each start path,
+            # Every same-role start below is denied, by each start path,
             # and the round-mode exception and the other roles are let through.
             # (label, event, env, expect_deny)
             ("issue-mode Athena via delegate_task", {"tool_name": tool, "tool_input": args, "transcript_path": issue_tl}, None, True),
