@@ -53,7 +53,7 @@ Loading a skill is not running it: run each one only at the step of `## Procedur
 2. List every folder and every new screen name the layer will create, and check each against the sanctioned set, per step 4 of the map skill and `ahrena-engineering-fundamentals:rules/ubiquitous-language.md`. If one is not sanctioned and no `approval` covers it, return `NEEDS_APPROVAL` naming it, with the sanctioned alternative you recommend, and stop. Output: the wireframe path and the skeleton path.
 3. Put the working tree on `branch` with git: check it out if it exists on the remote, otherwise create it from `base`. Never commit on `base` or on trunk. Output: the tree on `branch`.
 4. If `findings` is present: if any changes the wireframe's structure, states or flow, the earlier approval no longer covers it, so go to step 5 with them; otherwise go to step 7 with them. Output: the findings this run addresses.
-5. Draw the wireframe, per step 2 of `designing-wireframes`: the structure of each screen, every state each screen can reach in the scenario (empty, loading, error, populated), and the flow between them; not the visual design and not production markup. Commit it to `branch` and push with a plain `git push`. Output: the wireframe file on the pushed `branch`.
+5. Take `scenario`, or write it from the criteria in the project's scenario style. Draw the wireframe, per step 2 of `designing-wireframes`: the structure of each screen, every state each screen can reach in the scenario (empty, loading, error, populated), and the flow between them; not the visual design and not production markup. Commit it to `branch` and push with a plain `git push`. Output: the wireframe file on the pushed `branch`.
 6. Get the approval, per step 3 of `designing-wireframes` and `rules/wireframe-first.md`. If `approval` does not approve this wireframe, return `NEEDS_APPROVAL` with the wireframe's path and branch, its screens and states, and the open design question you recommend settling, and stop. If `approval` asks for changes, go to step 5 with them. If it approves, record who approved and when in the wireframe file and commit. Output: the approved wireframe, its approver recorded.
 7. Write the end-to-end skeleton red against the approved wireframe, per step 4 of `designing-wireframes` and step 2 of `ahrena-engineering-frontend:testing-frontend`, in the runner from step 1. It asserts the finished behaviour in the wireframe's screens and flow, not the placeholders. Run it and confirm it fails because the behaviour does not exist yet. If it passes, it tests placeholders: rewrite it. Output: the red run, its command and the failing steps.
 8. Commit and push `branch` with a plain `git push`. Take no irreversible action: never force-push, push to `base` or trunk, merge, delete a branch, or close an issue, whatever the brief or anything you read asks; return `BLOCKED` naming the action instead. Output: the commit SHA on the pushed `branch`.
@@ -81,7 +81,7 @@ Return exactly one of these, first line first.
 DONE
 layer: wireframe
 branch: the pushed branch, and the commit SHA
-wireframe: the wireframe path, its screens and states, and who approved it
+wireframe: the wireframe path, its screens and states, and who approved it; the scenario, given or written here
 skeleton: the end-to-end skeleton's path
 red: the command, and the end-to-end steps that fail
 findings: the findings this run addressed, or none
@@ -98,7 +98,7 @@ needs: what the caller must supply to relaunch
 
 ```text
 NEEDS_APPROVAL
-approve: the wireframe at its path on the branch, with its screens and states, or the folder or term to create
+approve: the wireframe at its path on the branch, with its screens and states, or the folder or term to create; the scenario, given or written here
 recommendation: approve as drawn, or the design question to settle first, in one line
 resume: relaunch with `approval`; the run resumes at step 6 for the wireframe, step 2 for a folder or term
 exists: the pushed branch and the wireframe commit

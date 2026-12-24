@@ -64,7 +64,7 @@ Loading a skill is not running it: run each one only at the step of `## Procedur
 - `database`: the engine and version. Missing: read it from the project; not found, it is a question at step 4.
 - `findings`: in `write` mode, the review findings on this plan's last run, each with file, line and condition. Missing: none.
 - `symptom`: in `diagnose` mode, what is slow, waiting or failed, with the environment and the time. Missing: return `BLOCKED` naming it.
-- `approval`: the person's answer to a `NEEDS_APPROVAL` this agent returned. Present: run step 1, then resume at step 4, which applies the answer. An answer that adopts a strategy, such as Row-Level Security for a tenant, is the maintainer's acceptance: the design writes its decision record as accepted, enters it in the `strategies:` block of the mode registry, and applies it to every table it covers. An answer that does not settle an open input is asked again as `NEEDS_APPROVAL`; a design is never returned `DONE` with a tenant left unisolated.
+- `approval`: the person's answer to a `NEEDS_APPROVAL` this agent returned. Present: run step 1, then step 3 in `write` mode, then resume at step 4, which applies the answer. An answer that adopts a strategy, such as Row-Level Security for a tenant, is the maintainer's acceptance: the design writes its decision record as accepted, enters it in the `strategies:` block of the mode registry, and applies it to every table it covers. An answer that does not settle an open input is asked again as `NEEDS_APPROVAL`; a design is never returned `DONE` with a tenant left unisolated.
 
 ## Procedure
 
@@ -123,7 +123,7 @@ needs: <what the caller must supply to relaunch>
 NEEDS_APPROVAL
 approve: <the open inputs, each as a question with the options that change the design>
 recommendation: <the answer this agent would assume for each, in one line>
-resume: relaunch with `approval`; the run repeats step 1 and resumes at step 4
+resume: relaunch with `approval`; the run repeats step 1, and step 3 in write mode, and resumes at step 4
 exists: <the inputs settled so far, and the branch, or none>
 ```
 

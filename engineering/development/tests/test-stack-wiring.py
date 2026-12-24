@@ -41,7 +41,7 @@ BUILDERS = {
     "engineering/database/agents/chronos.md": LANGUAGES,
     "engineering/frontend/agents/iris.md": LANGUAGES,
 }
-# #438/AC-1: what an executor receives and hands back, and what it never does.
+# What an executor receives and hands back, and what it never does.
 CONTRACT = (
     "a branch, a plan and its acceptance criteria",
     "never slice a plan",
@@ -183,7 +183,7 @@ def test_iris_follows_the_project_design_system() -> None:
     check(not scoped, "#438/AC-3 Iris names no package of a specific kit" + (f": {scoped}" if scoped else ""))
 
 
-# #438/AC-4: built by concatenation, so this file does not match itself.
+# Built by concatenation, so this file does not match itself.
 RETIRED = ("hepha" + "estus", "agl" + "aia")
 
 
