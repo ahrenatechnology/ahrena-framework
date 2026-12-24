@@ -99,7 +99,7 @@
     },
     {
       "name": "ahrena-engineering-data",
-      "description": "Data built source→product, contract-first: up to four layers, only those the change touches, written on the plan's one branch — schema, medallion, expectations, marts — the data contract authored first and the later layers evolving from it, every mart reconciled to its source, all conforming to the project's component map.",
+      "description": "Data built source→product, contract-first: up to four layers, only those the change touches, written on the plan's one branch — schema, medallion, expectations, marts — the data contract authored first and the later layers evolving from it, every mart reconciled to its source, all conforming to the project's component map. Mnemosyne, the data-visualization specialist, writes the charts and dashboards that read a data product, each tested for its figures, its encoding and its accessibility.",
       "version": "0.3.1",
       "source": {
         "source": "git-subdir",

@@ -40,7 +40,7 @@ The agency is twelve plugins from the `ahrena` marketplace, plus one per languag
 | `ahrena-engineering-delivery` | Themis, the PM of a round, who runs a work window of Athena sessions with Athena in round mode as its Tech Lead |
 | `ahrena-engineering-frontend` | Iris, who writes a frontend plan outside-in against the approved wireframe and the project's design system; Daedalus, who draws the wireframe for approval |
 | `ahrena-engineering-backend` | Apollo, who writes a backend plan inside-out, domain first, each layer test-first |
-| `ahrena-engineering-data` | Clio, who writes a data plan source→product, data contract first, each layer test-first; Mnemosyne, who writes one data layer test-first |
+| `ahrena-engineering-data` | Clio, who writes a data plan source→product, data contract first, each layer test-first; Mnemosyne, the data-visualization specialist, who writes the charts and dashboards that read a data product, test-first |
 | `ahrena-engineering-database` | Chronos (`database-specialist`), who designs, writes and diagnoses transactional persistence: each table append-only or upsert with history, its indexes, its transaction boundaries and its tenant isolation, then the migrations and adapters test-first, as its own plan; Argos routes migrations and adapters to `reviewing-persistence` |
 | `ahrena-engineering-code-review` | Argos, who conducts the review: routes the lenses, publishes one verdict, loops through Erodos, lands |
 | `ahrena-engineering-quality` | Erodos and the review skills: route, review, publish the verdict, apply fixes, land |
@@ -90,7 +90,7 @@ claude plugin install ahrena-engineering-development@ahrena --scope project
 # the same for each plugin in the table
 ```
 
-The directive names `clio`, the data builder, which lives in `ahrena-engineering-data` with `mnemosyne`, its implementer, and is not one of the ten. To add it, run `claude plugin install ahrena-engineering-data@ahrena --scope project`, or add `"ahrena-engineering-data@ahrena": true` to `enabledPlugins`.
+The directive names `clio`, the data builder, which lives in `ahrena-engineering-data` with `mnemosyne`, the data-visualization specialist, and is not one of the ten. To add it, run `claude plugin install ahrena-engineering-data@ahrena --scope project`, or add `"ahrena-engineering-data@ahrena": true` to `enabledPlugins`.
 
 ## License
 
