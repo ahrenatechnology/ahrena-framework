@@ -5,14 +5,18 @@
    stack plugins is a skill that exists (#290/AC-2).
 2. `foundation/hooks/validate-artifacts.py` passes, and with it the acyclic
    plugin graph (#290/AC-2, #290/AC-4).
-3. Each layer builder invokes the writing skill of every language it names in
-   its review step, and reads the exposure rule, at a step numbered before the
-   one that writes the red tests.
+3. Each agent that writes code invokes the writing skill of every language it
+   names in its review step, only for the files it touches, and reads the
+   exposure rule, at a step numbered before the one that writes the red tests;
+   the language's gate and review skill run after them (#438/AC-2).
 4. Every test suite in the tree has a step in `.github/workflows/validate.yml`.
 5. Athena's delegation table reaches each language specialist and says when it
    is used instead of a builder (#396/AC-4).
 6. No agent, skill, doc or plugin description of the development plugin
    mentions Clef, and the Clef decision-gate doc is gone (#418/AC-1).
+7. Every executor states the one executor contract, and none can delegate
+   (#438/AC-1); Iris follows the project's design system and names no kit
+   (#438/AC-3).
 
 Standard library only. Run from anywhere: paths resolve from this file.
 """
@@ -27,10 +31,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 STACKS = ("python", "go", "rust", "typescript", "terraform", "aws", "gcp", "azure", "database")
 NAMED = re.compile(r"ahrena-engineering-(" + "|".join(STACKS) + r"):(?:skills/)?([a-z0-9-]+)")
+LANGUAGES = ("python", "typescript", "go", "rust", "terraform")
 BUILDERS = {
-    "engineering/backend/agents/hephaestus.md": ("python", "typescript", "go", "rust"),
     "engineering/data/agents/mnemosyne.md": ("python", "typescript", "go", "rust"),
-    "engineering/frontend/agents/aglaia.md": ("typescript",),
+    "engineering/database/agents/chronos.md": LANGUAGES,
+}
+# #438/AC-1: what an executor receives and hands back, and what it never does.
+CONTRACT = (
+    "a branch, a plan and its acceptance criteria",
+    "never slice a plan",
+    "never open, edit or merge a pull request",
+    "never review",
+)
+EXECUTORS = {
+    "engineering/database/agents/chronos.md": "the same branch with a red test run and a green test run",
 }
 # #290: fixtures and a template, not suites of their own.
 NOT_SUITES = {
@@ -70,7 +84,7 @@ def test_named_stack_skills_exist() -> None:
 
 def test_gate_passes() -> None:
     r = subprocess.run([sys.executable, "foundation/hooks/validate-artifacts.py"], cwd=ROOT, capture_output=True, text=True)
-    check(r.returncode == 0, "#290/AC-2 validate-artifacts.py passes" + ("" if r.returncode == 0 else f": {r.stdout[-400:]}"))
+    check(r.returncode == 0, "#290/AC-2 #438/AC-5 validate-artifacts.py passes" + ("" if r.returncode == 0 else f": {r.stdout[-400:]}"))
     check("cycle" not in r.stdout, "#290/AC-4 the plugin graph has no cycle")
 
 
@@ -87,6 +101,13 @@ def test_builders_load_the_discipline_first() -> None:
         body = (ROOT / rel).read_text(encoding="utf-8")
         red = _step_of(body, "tests red")
         check(red is not None, f"{rel}: has a step that writes the tests red")
+        if languages == LANGUAGES:
+            touched = _step_of(body, "only those")
+            check(touched is not None and red is not None and touched < red,
+                  f"#438/AC-2 {rel}: loads only the languages of the files it touches, before the red tests")
+            gate = _step_of(body, "language's gate")
+            check(gate is not None and red is not None and gate > red,
+                  f"#438/AC-2 {rel}: runs each language's gate after the red tests, before handing back")
         for lang in languages:
             step = _step_of(body, f"`ahrena-engineering-{lang}:writing-{lang}`")
             check(step is not None and red is not None and step < red, f"{rel}: writing-{lang} is invoked before the red tests")
@@ -126,6 +147,32 @@ def test_no_clef_stage() -> None:
     check(not (plugin / "docs/clef-decision-gate.md").exists(), "#418/AC-1 docs/clef-decision-gate.md is deleted")
 
 
+def _frontmatter(body: str) -> dict[str, str]:
+    head = body.split("\n---", 1)[0]
+    return dict(line.split(": ", 1) for line in head.splitlines() if ": " in line and not line.startswith(" "))
+
+
+def test_executor_contract() -> None:
+    for rel, out in EXECUTORS.items():
+        body = (ROOT / rel).read_text(encoding="utf-8")
+        missing = [phrase for phrase in (*CONTRACT, out) if phrase not in body]
+        check(not missing, f"#438/AC-1 {rel}: states the executor contract" + (f", missing {missing}" if missing else ""))
+        tools = [t.strip() for t in _frontmatter(body).get("tools", "").split(",")]
+        check("Agent" not in tools, f"#438/AC-1 {rel}: has no Agent tool, so it delegates nothing")
+        check("## Delegation\n\nNone." in body, f"#438/AC-1 {rel}: its Delegation section is None")
+
+
+def test_iris_follows_the_project_design_system() -> None:
+    path = ROOT / "engineering/frontend/agents/iris.md"
+    if not path.is_file():
+        check(False, "#438/AC-3 engineering/frontend/agents/iris.md exists")
+        return
+    body = path.read_text(encoding="utf-8")
+    check("the design system the project declares" in body, "#438/AC-3 Iris reads the design system the project declares before writing UI")
+    scoped = re.findall(r"@[a-z0-9-]+/[a-z0-9-]+", body)
+    check(not scoped, "#438/AC-3 Iris names no package of a specific kit" + (f": {scoped}" if scoped else ""))
+
+
 def test_ci_runs_every_suite() -> None:
     workflow = (ROOT / ".github/workflows/validate.yml").read_text(encoding="utf-8")
     suites = [p for p in tracked("*/test-*.py", "*_test.py") if p not in NOT_SUITES]
@@ -140,6 +187,8 @@ if __name__ == "__main__":
     test_ci_runs_every_suite()
     test_athena_reaches_the_specialists()
     test_no_clef_stage()
+    test_executor_contract()
+    test_iris_follows_the_project_design_system()
     failures = [label for label, ok in results if not ok]
     for label, ok in results:
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")

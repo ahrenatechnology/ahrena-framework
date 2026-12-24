@@ -41,7 +41,7 @@ The agency is twelve plugins from the `ahrena` marketplace, plus one per languag
 | `ahrena-engineering-frontend` | Iris, who builds a feature outside-in, wireframe first; Daedalus, who draws the wireframe for approval; Aglaia, who writes each code layer |
 | `ahrena-engineering-backend` | Apollo, who builds a capability inside-out, domain first; Hephaestus, who writes each layer test-first |
 | `ahrena-engineering-data` | Clio, who builds a data capability source→product, data contract first; Mnemosyne, who writes each layer test-first |
-| `ahrena-engineering-database` | Chronos (`database-specialist`), who designs, reviews and diagnoses transactional persistence: each table append-only or upsert with history, its indexes, its transaction boundaries and its tenant isolation; Apollo calls it before the OLTP layer, Clio before a transactional schema, Argos routes migrations and adapters to `reviewing-persistence` |
+| `ahrena-engineering-database` | Chronos (`database-specialist`), who designs, writes and diagnoses transactional persistence: each table append-only or upsert with history, its indexes, its transaction boundaries and its tenant isolation, then the migrations and adapters test-first, as its own plan; Argos routes migrations and adapters to `reviewing-persistence` |
 | `ahrena-engineering-code-review` | Argos, who conducts the review: routes the lenses, publishes one verdict, loops through Erodos, lands |
 | `ahrena-engineering-quality` | Erodos and the review skills: route, review, publish the verdict, apply fixes, land |
 | `ahrena-engineering-fundamentals` | The language-agnostic engineering rules and the code graph |

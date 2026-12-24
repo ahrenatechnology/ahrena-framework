@@ -7,9 +7,9 @@ Each property is one a script can decide:
        acyclic plugin graph and the agent's skills and delegation (#324/AC-1)
     2. the plugin is catalogued, its three manifests agree, and the installer
        enables it as a core plugin, since Apollo and Clio delegate to it
-    3. the agent loads the three skills and states that it writes no
-       production code, opens no pull request and publishes no verdict
-       (#324/AC-1)
+    3. the agent loads the three skills, writes a persistence plan in `write`
+       mode with the tools to edit files, and reviews in no mode of its own
+       (#324/AC-1, #438/AC-1)
     4. Apollo delegates the persistence design before the OLTP layer and passes
        it to Hephaestus; Clio does the same before a transactional schema
        (#324/AC-5)
@@ -91,9 +91,13 @@ def test_agent() -> list[str]:
     for skill in SKILLS:
         if f"  - {NAME}:{skill}\n" not in body:
             failures.append(f"chronos does not load {skill}")
-    for claim in ("write no production code", "open no pull request", "publish no review verdict"):
-        if claim not in body:
-            failures.append(f"chronos does not state: {claim}")
+    if "`write`" not in next((line for line in body.splitlines() if line.startswith("- `mode`:")), ""):
+        failures.append("chronos has no `write` mode")
+    if "`review`" in next((line for line in body.splitlines() if line.startswith("- `mode`:")), ""):
+        failures.append("chronos still offers a `review` mode")
+    tools = next((line for line in body.splitlines() if line.startswith("tools:")), "")
+    if "Edit" not in tools or "Agent" in tools:
+        failures.append(f"chronos's tools do not let it edit files without delegating: {tools}")
     return failures
 
 

@@ -205,7 +205,10 @@ def test_database_cases_match_the_tree() -> None:
             path = REPO / "engineering" / owner.removeprefix("ahrena-engineering-") / "skills" / name / "SKILL.md"
             check(path.is_file(), f"{case['id']}: {skill} exists")
         modes.add(case["brief"].split("\n", 1)[0])
-    check(modes == {"mode: review", "mode: design", "mode: diagnose"}, "the database cases run each of chronos's three modes")
+    check(modes == {"mode: design", "mode: diagnose"}, "the database cases run chronos's design and diagnose modes")
+    layer = json.loads((HERE / "layer-builders" / "cases.json").read_text())
+    writes = [c for c in layer["cases"] if c["agent"] == "ahrena-engineering-database:chronos"]
+    check(any(c["brief"].startswith("mode: write") for c in writes), "#438/AC-2 a layer case runs chronos in write mode")
     resumed = [c["id"] for c in spec_["cases"] if "\napproval:" in c["brief"]]
     check(len(resumed) >= 1, "a database case resumes a design with an approval")
 
