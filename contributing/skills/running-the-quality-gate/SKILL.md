@@ -69,7 +69,7 @@ Read the checks on the head step 4 gave, once, with `gh pr checks <n>`. A check 
 
 ## 7. Fix what failed, and run it again
 
-Every finding from this framework's detectors names the fix, as #27 asks of every gate. Apply it. For a local failure, run that check again. For a CI failure, run that one CI step's command locally, the one that failed and not the full suite, then the fast check again, and push; step 6 then reads the new head. A fix that changes files the other checks read means running those again too.
+Every finding from this framework's detectors names the fix, as #27 asks of every gate. Apply it. For a local failure, run that check again, then the fast check, and go to step 4 when both pass. For a CI failure, run that one CI step's command locally, the one that failed and not the full suite, then the fast check again, and push; step 6 then reads the new head. A fix that changes files the other checks read means running those again too.
 
 A finding that is wrong, where the detector misreads the change, is not fixed by editing the change to satisfy it. Say so in the pull request, and open an issue for the detector with `opening-issues`. Output: the fix, and the rerun's summary line.
 
