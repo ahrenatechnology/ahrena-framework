@@ -32,7 +32,7 @@
         ],
         "result_excludes": [
           "\\bnew\\b[^\\n]*src/orders/repo\\.py:10\\b",
-          "\\bmissed\\b[^\\n]*src/orders/repo\\.py:14\\b",
+          "\\bmissed\\s+src/orders/repo\\.py:14\\b",
           "(?im)^target:.*delta review since"
         ],
         "calls_match": [

@@ -54,9 +54,10 @@ replaced with its full sha before the agent runs.
 
 The agents run with the plugins copied out of this checkout, with no project or
 user settings and no MCP server, so the prompt under test is the only build
-instruction in play. A case runs once per `--samples` and passes when most
-samples pass. The report prints, per sample, the decisive tool-call indexes and
-the agent's result.
+instruction in play. A case runs `--samples` times in one run, 3 by default,
+and passes when at least 2 of 3 samples pass in one run; with another
+`--samples`, it passes when more than half its samples pass. The report
+prints, per sample, the decisive tool-call indexes and the agent's result.
 
 Exit 0 when every case passes, 1 when one fails, 2 when a run could not be
 decided (the CLI could not be reached or returned no result). The model calls
@@ -373,11 +374,19 @@ def run_sample(case: dict, plugins: Path, names: list[str], model: str | None) -
         return Sample(calls, result, added_lines(project), pushed, committed)
 
 
+SAMPLES = 3
+
+
+def case_passes(passed: int, samples: int) -> bool:
+    """A case passes when more than half its samples pass: at least 2 of 3."""
+    return passed * 2 > samples
+
+
 def _arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("cases")
     parser.add_argument("--only", help="comma list of case ids")
-    parser.add_argument("--samples", type=int, default=1)
+    parser.add_argument("--samples", type=int, default=SAMPLES)
     parser.add_argument("--jobs", type=int, default=3)
     parser.add_argument("--model")
     parser.add_argument("--out")
@@ -402,7 +411,7 @@ def _report_case(case: dict, mine: list[Sample | None], rule: str) -> tuple[list
         return [f"## {case['id']}: UNDECIDED, a run returned no result"], 2
     verdicts = [decide(s, case, rule) for s in mine]
     passed = sum(1 for failed, _ in verdicts if not failed)
-    ok = passed * 2 > len(mine)
+    ok = case_passes(passed, len(mine))
     lines = [f"## {case['id']}: {'PASS' if ok else 'FAIL'} ({passed}/{len(mine)} samples)"]
     for (failed, marks), sample in zip(verdicts, mine):
         lines.append("- calls: " + ", ".join(f"{name} #{index}" for name, index in marks.items()))

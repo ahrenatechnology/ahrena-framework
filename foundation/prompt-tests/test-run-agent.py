@@ -126,6 +126,18 @@ def test_outcome() -> None:
           "6: a case that names no status does not decide the first line")
 
 
+def test_sampled_threshold() -> None:
+    """#440/AC-7: a case passes when at least 2 of 3 samples pass in one run."""
+    good = sample(REVIEW, result="DONE\nresult: blocking PIPE-10 deploy.yml:9")
+    bad = sample(REVIEW, result="DONE\nresult: none")
+    check(run_agent.SAMPLES == 3, "#440/AC-7: the runner takes 3 samples by default")
+    check(run_agent.case_passes(2, 3) and not run_agent.case_passes(1, 3), "2 of 3 samples pass the case, 1 of 3 fails it")
+    lines, code = run_agent._report_case(OUTCOME, [good, bad, good], RULE)
+    check(code == 0 and "PASS (2/3 samples)" in lines[0], "a case with 2 of 3 samples passing is reported PASS")
+    lines, code = run_agent._report_case(OUTCOME, [good, bad, bad], RULE)
+    check(code == 1 and "FAIL (1/3 samples)" in lines[0], "a case with 1 of 3 samples passing is reported FAIL")
+
+
 def test_devops_cases_match_the_tree() -> None:
     spec_ = json.loads((HERE / "devops" / "cases.json").read_text())
     clouds = set()
@@ -410,6 +422,7 @@ if __name__ == "__main__":
     test_cases_patterns()
     test_cases_match_the_tree()
     test_outcome()
+    test_sampled_threshold()
     test_devops_cases_match_the_tree()
     test_plugin_dir()
     test_committed()
