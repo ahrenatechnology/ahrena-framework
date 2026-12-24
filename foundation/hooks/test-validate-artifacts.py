@@ -371,6 +371,10 @@ def stub_tree(agent_path: str, text: str, home: str, home_dir: str = "plug0") ->
         elif parts[0] == "agents":
             name = parts[1][: -len(".md")]
             tree[f"{directory}/{path}"] = STUB_AGENT.replace("name: specialist", f"name: {name}")
+        elif parts[0] == "rules":
+            stem = parts[1][: -len(".md")]
+            tree[f"{directory}/{path}"] = GOOD_RULE.replace("id: bounded", f"id: {stem}")
+            tree.setdefault(f"{directory}/docs/reference.md", GOOD_DOC)
         else:
             stem = parts[1][: -len(".md")]
             kind = "doc" if parts[0] == "docs" else parts[0]

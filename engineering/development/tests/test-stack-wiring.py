@@ -38,7 +38,7 @@
     sole owner of the security lens.
 17. Erodos runs the touched language's gate before handing back.
 18. The coordinator rule exists and Athena and Themis reference it.
-19. The Clef gate and Hermes are named only in decision records and tests.
+19. The retired Clef gate and the retired round messenger are named only in decision records and tests.
 
 Standard library only. Run from anywhere: paths resolve from this file.
 """
@@ -444,10 +444,10 @@ def _test_or_fixture(path: str) -> bool:
     )
 
 
-def test_no_clef_or_hermes() -> None:
+def test_no_retired_gates() -> None:
     named = [p for p in tracked() if not _test_or_fixture(p)
              and RETIRED_GATES.search((ROOT / p).read_text(encoding="utf-8", errors="replace"))]
-    check(not named, "#440/AC-6 the Clef gate and Hermes are named only in decision records, tests and fixtures" + (f": {named}" if named else ""))
+    check(not named, "#440/AC-6 the retired Clef gate and round messenger are named only in decision records, tests and fixtures" + (f": {named}" if named else ""))
 
 
 def test_ci_runs_every_suite() -> None:
@@ -477,7 +477,7 @@ if __name__ == "__main__":
     test_argos_calls_janus_and_rereviews_the_delta()
     test_erodos_runs_the_language_gate()
     test_coordinators_reference_their_rule()
-    test_no_clef_or_hermes()
+    test_no_retired_gates()
     failures = [label for label, ok in results if not ok]
     for label, ok in results:
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")
