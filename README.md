@@ -53,10 +53,10 @@ The language, infrastructure and cloud plugins bring skills, not agents: an agen
 
 | Plugin | Loaded by | Skills |
 |---|---|---|
-| `ahrena-engineering-python` | Apollo, Iris, Clio, Chronos and Mnemosyne | `writing-python`, `reviewing-python`, `debugging-python` |
-| `ahrena-engineering-typescript` | Apollo, Iris, Clio, Chronos and Mnemosyne | `writing-typescript`, `reviewing-typescript`, `debugging-typescript` |
-| `ahrena-engineering-go` | Apollo, Iris, Clio, Chronos and Mnemosyne | `writing-go`, `reviewing-go`, `debugging-go` |
-| `ahrena-engineering-rust` | Apollo, Iris, Clio, Chronos and Mnemosyne | `writing-rust`, `reviewing-rust`, `debugging-rust` |
+| `ahrena-engineering-python` | Apollo, Iris, Clio, Chronos and Mnemosyne | `writing-python`, `reviewing-python`, and `debugging-python` for Apollo on a bug fix |
+| `ahrena-engineering-typescript` | Apollo, Iris, Clio, Chronos and Mnemosyne | `writing-typescript`, `reviewing-typescript`, and `debugging-typescript` for Apollo on a bug fix |
+| `ahrena-engineering-go` | Apollo, Iris, Clio, Chronos and Mnemosyne | `writing-go`, `reviewing-go`, and `debugging-go` for Apollo on a bug fix |
+| `ahrena-engineering-rust` | Apollo, Iris, Clio, Chronos and Mnemosyne | `writing-rust`, `reviewing-rust`, and `debugging-rust` for Apollo on a bug fix |
 | `ahrena-engineering-terraform` | Helios, and the executors that write Terraform | `writing-terraform`, `reviewing-terraform`, `debugging-terraform` |
 | `ahrena-engineering-aws` | Helios | `designing-on-aws`, `reviewing-aws`, `diagnosing-aws-deployments` |
 | `ahrena-engineering-gcp` | Helios | `designing-on-gcp`, `reviewing-gcp`, `diagnosing-gcp-deployments` |
