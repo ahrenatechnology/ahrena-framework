@@ -29,6 +29,7 @@ A pull request another tool owns, such as one Codex opened, is not dispatched at
 
 Both are in the person's language, because the person reads them in the session list. The title names the round's project and the issue; the date is the round's. The brief names the issue and says, in this order:
 
+- the mode: `mode: issue`, written exactly so in any language, and the one issue as `#N` or `owner/name#N`;
 - who is who: the PM and the TL of the round, and that this session holds this one issue;
 - what is theirs: take Athena's role by reading her definition, `agents/athena.md` of `ahrena-engineering-development`, before anything else, and hold it for the session; lead the issue through [`orchestrating-development`](../../../development/skills/orchestrating-development/SKILL.md), up to an open, reviewed pull request;
 - the state: what is already done, the branch and any pull request;
@@ -44,7 +45,7 @@ Write the dispatch as JSON — `issue`, `title`, `brief`, `language`, `person_la
 python3 skills/dispatching-sessions/scripts/check-dispatch.py dispatch.json
 ```
 
-`dispatch` means it may go. `refuse` names what to fix: no issue, a child not taking Athena's role, a model other than Opus with no reason in the brief, a title or brief not in the person's language or not naming its issue, or a session that already holds another demand. `skip` names a pull request another tool owns. The script reads what was declared; whether the brief is really in that language is the coordinator's read.
+`dispatch` means it may go. `refuse` names what to fix: no issue, a child not taking Athena's role, a brief without `mode: issue`, a model other than Opus with no reason in the brief, a title or brief not in the person's language or not naming its issue, or a session that already holds another demand. `skip` names a pull request another tool owns. The script reads what was declared; whether the brief is really in that language is the coordinator's read.
 
 ## 5. Start the session, or send to it
 

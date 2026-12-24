@@ -48,12 +48,33 @@ COMMAND_ROLES = {
 COMMAND_TAG = re.compile(r"<command-name>/?(?:[\w-]+:)?([\w-]+)</command-name>")
 ISSUE_MODE = re.compile(r"\bmode:\s*`?issue\b", re.IGNORECASE)
 ROUND_MODE = re.compile(r"\bmode:\s*`?round\b|/round-tl\b", re.IGNORECASE)
-NAMED_ISSUE = re.compile(r"[\w.-]+/[\w.-]+#\d+|github\.com/[\w.-]+/[\w.-]+/issues/\d+")
+ISSUE_REFERENCE = re.compile(
+    r"github\.com/([\w.-]+/[\w.-]+)/issues/(\d+)|([\w.-]+/[\w.-]+)#(\d+)|(?<![\w/&])#(\d+)")
+# A brief states the pull request already open; its number is not a second issue.
+PULL_REQUEST_REFERENCE = re.compile(r"\b(?:PR|pull request)\s*:?\s*(?:[\w.-]+/[\w.-]+)?#\d+", re.IGNORECASE)
 LAUNCH_TOOLS = ("__delegate_task", "__ahrena_thread_launch", "__create_threads", "__start_session")
 
 
 def short(role: str) -> str:
     return role.rsplit(":", 1)[-1].strip().lower()
+
+
+def user_texts(line: str) -> list[str]:
+    """The texts of one transcript line when a user wrote it, otherwise none."""
+    try:
+        record = json.loads(line)
+    except ValueError:
+        return []
+    message = record.get("message") or {}
+    if record.get("type") != "user" and message.get("role") != "user":
+        return []
+    content = message.get("content", "")
+    if isinstance(content, str):
+        return [content]
+    if not isinstance(content, list):
+        return []
+    return [part.get("text", "") for part in content
+            if isinstance(part, dict) and part.get("type") == "text"]
 
 
 def opening_command(transcript_path: str | None) -> str | None:
@@ -62,25 +83,9 @@ def opening_command(transcript_path: str | None) -> str | None:
         return None
     with Path(transcript_path).open(encoding="utf-8") as stream:
         for line in stream:
-            try:
-                record = json.loads(line)
-            except ValueError:
-                continue
-            message = record.get("message") or {}
-            if record.get("type") != "user" and message.get("role") != "user":
-                continue
-            content = message.get("content", "")
-            if isinstance(content, str):
-                parts = [content]
-            elif isinstance(content, list):
-                parts = [part.get("text", "") for part in content
-                         if isinstance(part, dict) and part.get("type") == "text"]
-            else:
-                parts = []
-            for text in parts:
-                found = COMMAND_TAG.search(text)
-                if found:
-                    return found.group(1)
+            found = COMMAND_TAG.search("\n".join(user_texts(line)))
+            if found:
+                return found.group(1)
     return None
 
 
@@ -114,6 +119,19 @@ def selected_roles(value) -> list[str]:
 
 def brief_of(args: dict) -> str:
     return " ".join(str(args.get(key, "")) for key in ("prompt", "task", "message", "brief", "title"))
+
+
+def named_issues(brief: str) -> set[tuple[str, str]]:
+    """The distinct issues a brief names; a bare `#N` is the same issue as `owner/name#N`."""
+    qualified, bare = set(), set()
+    for found in ISSUE_REFERENCE.finditer(PULL_REQUEST_REFERENCE.sub(" ", brief)):
+        url_repo, url_number, repo, number, bare_number = found.groups()
+        if bare_number:
+            bare.add(bare_number)
+        else:
+            qualified.add(((url_repo or repo).lower(), url_number or number))
+    numbered = {number for _, number in qualified}
+    return qualified | {("", number) for number in bare - numbered}
 
 
 def targets(name: str, args: dict) -> list[str]:
@@ -150,7 +168,7 @@ def evaluate(event: dict) -> dict:
     if name in ("Agent", "Task"):
         return deny(f"[self-delegation] Athena never starts another Athena through the Agent tool: do {work} in this session.")
     brief = brief_of(args)
-    if round_mode and ISSUE_MODE.search(brief) and NAMED_ISSUE.search(brief) and not ROUND_MODE.search(brief):
+    if round_mode and ISSUE_MODE.search(brief) and len(named_issues(brief)) == 1 and not ROUND_MODE.search(brief):
         return {}
     if round_mode:
         return deny("[self-delegation] a round-mode Athena starts an Athena only in issue mode, on one named "
