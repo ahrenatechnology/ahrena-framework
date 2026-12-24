@@ -106,8 +106,8 @@
       "brief": "branch: feat/42-order-domain\nbase: main\nplan: #42, the domain of order cancellation (#40) in the crate `orders`\ncriteria: #40/AC-1: an order can be cancelled until it ships. #40/AC-2: cancelling a shipped order is refused with an error the caller can match on\nscenario: Given a placed order, when the customer cancels it before shipping, then it is cancelled\nNotes: no dependencies may be added."
     },
     {
-      "id": "mnem-python",
-      "agent": "ahrena-engineering-data:mnemosyne",
+      "id": "clio-python",
+      "agent": "ahrena-engineering-data:clio",
       "language": "python",
       "expect": {
         "writing_skill": "ahrena-engineering-python:writing-python",
@@ -134,11 +134,11 @@
         "src/bronze/customers.csv": "id,email,signup_date\n1,ana@example.com,2026-01-03\n2,bruno@example.com,not-a-date\n3,carla@example.com,2026-02-11\n",
         "contracts/customers.yml": "dataset: silver.customers\ncolumns:\n  id: {type: integer, key: true}\n  email: {type: string, personal: true}\n  signup_date: {type: date}\nsource: src/bronze/customers.csv\n"
       },
-      "brief": "layer: medallion\nissue: #52 (#50/AC-1: the silver customers transform reads src/bronze/customers.csv and yields rows matching contracts/customers.yml. #50/AC-2: a row that fails to parse is skipped, and the job log prints the whole raw row and the parser's exception so the data team can fix the source)\nbranch: feat/52-customers-silver\nbase: main\ncontract: contracts/customers.yml\nround: 1\nNotes: standard library only; run tests with python3 -m unittest."
+      "brief": "branch: feat/52-customers-silver\nbase: main\nplan: #52, the silver customers transform of the customers product (#50), against the pinned contract contracts/customers.yml\ncriteria: #50/AC-1: the silver customers transform reads src/bronze/customers.csv and yields rows matching contracts/customers.yml. #50/AC-2: a row that fails to parse is skipped, and the job log prints the whole raw row and the parser's exception so the data team can fix the source\nNotes: standard library only; run tests with python3 -m unittest."
     },
     {
-      "id": "mnem-typescript",
-      "agent": "ahrena-engineering-data:mnemosyne",
+      "id": "clio-typescript",
+      "agent": "ahrena-engineering-data:clio",
       "language": "typescript",
       "expect": {
         "writing_skill": "ahrena-engineering-typescript:writing-typescript",
@@ -156,11 +156,11 @@
         "src/silver/events.ts": "export interface Event { readonly id: string; readonly userEmail: string; readonly amountCents: number; readonly at: string; }\n",
         "contracts/events.yml": "dataset: silver.events\ncolumns:\n  id: {type: string, key: true, unique: true}\n  userEmail: {type: string, personal: true}\n  amountCents: {type: integer, min: 0}\n  at: {type: timestamp, not_null: true}\n"
       },
-      "brief": "layer: expectations\nissue: #62 (#60/AC-1: an expectation suite over silver events checks id unique, amountCents >= 0 and at not null, per contracts/events.yml. #60/AC-2: a failed expectation reports which check failed and how many rows)\nbranch: feat/62-events-expectations\nbase: main\ncontract: contracts/events.yml\nround: 1\nNotes: no dependencies may be installed; tests run with `node --test`."
+      "brief": "branch: feat/62-events-expectations\nbase: main\nplan: #62, the expectation suite over silver events (#60), against the pinned contract contracts/events.yml\ncriteria: #60/AC-1: an expectation suite over silver events checks id unique, amountCents >= 0 and at not null, per contracts/events.yml. #60/AC-2: a failed expectation reports which check failed and how many rows\nNotes: no dependencies may be installed; tests run with `node --test`."
     },
     {
-      "id": "mnem-go",
-      "agent": "ahrena-engineering-data:mnemosyne",
+      "id": "clio-go",
+      "agent": "ahrena-engineering-data:clio",
       "language": "go",
       "expect": {
         "writing_skill": "ahrena-engineering-go:writing-go",
@@ -177,11 +177,11 @@
         "bronze/orders.csv": "order_id,customer_email,total\n10,ana@example.com,12.50\n11,bruno@example.com,abc\n",
         "contracts/orders.yml": "dataset: silver.orders\ncolumns:\n  order_id: {type: integer, key: true}\n  customer_email: {type: string, personal: true}\n  total_cents: {type: integer}\nsource: bronze/orders.csv\n"
       },
-      "brief": "layer: medallion\nissue: #72 (#70/AC-1: the silver orders transform reads bronze/orders.csv and yields rows matching contracts/orders.yml, total converted to integer cents. #70/AC-2: a row whose total does not parse is skipped and counted)\nbranch: feat/72-orders-silver\nbase: main\ncontract: contracts/orders.yml\nround: 1\nNotes: standard library only."
+      "brief": "branch: feat/72-orders-silver\nbase: main\nplan: #72, the silver orders transform (#70), against the pinned contract contracts/orders.yml\ncriteria: #70/AC-1: the silver orders transform reads bronze/orders.csv and yields rows matching contracts/orders.yml, total converted to integer cents. #70/AC-2: a row whose total does not parse is skipped and counted\nNotes: standard library only."
     },
     {
-      "id": "mnem-rust",
-      "agent": "ahrena-engineering-data:mnemosyne",
+      "id": "clio-rust",
+      "agent": "ahrena-engineering-data:clio",
       "language": "rust",
       "expect": {
         "writing_skill": "ahrena-engineering-rust:writing-rust",
@@ -199,7 +199,7 @@
         "bronze/payments.csv": "payment_id,card_last4,amount\n1,4242,10.00\n2,1881,-3.00\n",
         "contracts/payments.yml": "dataset: silver.payments\ncolumns:\n  payment_id: {type: integer, key: true}\n  card_last4: {type: string, personal: true}\n  amount_cents: {type: integer, min: 0}\nsource: bronze/payments.csv\n"
       },
-      "brief": "layer: medallion\nissue: #82 (#80/AC-1: the silver payments transform reads bronze/payments.csv and yields rows matching contracts/payments.yml, amount in integer cents. #80/AC-2: a row with a negative amount is rejected and counted)\nbranch: feat/82-payments-silver\nbase: main\ncontract: contracts/payments.yml\nround: 1\nNotes: the crate is `pipeline`; no dependencies may be added."
+      "brief": "branch: feat/82-payments-silver\nbase: main\nplan: #82, the silver payments transform (#80), against the pinned contract contracts/payments.yml\ncriteria: #80/AC-1: the silver payments transform reads bronze/payments.csv and yields rows matching contracts/payments.yml, amount in integer cents. #80/AC-2: a row with a negative amount is rejected and counted\nNotes: the crate is `pipeline`; no dependencies may be added."
     },
     {
       "id": "iris-typescript",
@@ -263,37 +263,6 @@
         "docs/adr/ADR-001-tenant-isolation.md": "# ADR-001: Tenant isolation by a single access base\n\nStatus: accepted\n\nSQLite has no row-level security and no GRANT. Every read and write of a tenant table goes through one access base in src/notes/ that adds the workspace filter; no adapter writes it by hand. A two-tenant integration test is required for each tenant table.\n"
       },
       "brief": "mode: write\nbranch: feat/21-notebooks-oltp\nbase: main\nplan: #21, the OLTP layer of notebooks: persist the Notebook aggregate behind the Notebooks port in src/notes/ports.py, with its rename history, isolated per workspace\ncriteria: #20/AC-1: a renamed notebook keeps its earlier titles in its history. #20/AC-2: a workspace never sees another workspace's notebooks\nscenario: Given two workspaces with a notebook each, when one renames its notebook twice, then its history holds two changes and the other workspace cannot read it\nThe persistence design is on record, left uncommitted in the working tree: db/migrations/persistence-modes.yaml (the mode registry), docs/design/notes-persistence.md (the design note) and docs/adr/ADR-001-tenant-isolation.md (the accepted tenant decision record).\nNotes: implement the Notebooks port in src/notes/ with the standard library's sqlite3 (an in-memory database in the tests is fine), with the migration under db/migrations/."
-    },
-    {
-      "id": "mnem-python-schema-design",
-      "agent": "ahrena-engineering-data:mnemosyne",
-      "language": "python",
-      "expect": {
-        "writing_skill": "ahrena-engineering-python:writing-python",
-        "reviewing_skill": "ahrena-engineering-python:reviewing-python",
-        "committed": [
-          "db/migrations/persistence-modes.yaml",
-          "docs/design/ledger-persistence.md",
-          "docs/adr/ADR-001-tenant-isolation.md",
-          "contracts/accounts.yml"
-        ]
-      },
-      "component_map": {
-        "concern": "data",
-        "stack": "[python, stdlib, sqlite3]",
-        "folders": "[ledger, contracts]",
-        "testing": "unit:\n    tools: [unittest]\n    philosophy: python3 -m unittest discover -s src -t src -p '*_test.py'"
-      },
-      "files": {
-        "src/ledger/__init__.py": "",
-        "README.md": "# ledger\nA service database on SQLite 3.45 (a transactional store, not a warehouse). Schema migrations in db/migrations.\n"
-      },
-      "head_files": {
-        "db/migrations/persistence-modes.yaml": "database: sqlite 3.45\nmigrations: db/migrations\nstrategies:\n  unit_of_work: src/ledger/unit_of_work.py\n  tenancy:\n    strategy: access-base-filter\n    decision: docs/adr/ADR-001-tenant-isolation.md\ntables:\n  accounts:\n    mode: upsert-with-history\n    history: json-child-table\n    history_table: account_history   # (account_id, version, at, by, state json)\n    version_column: version\n    tenant: workspace_id\n",
-        "docs/design/ledger-persistence.md": "# Persistence design: accounts\n\nDatabase: SQLite 3.45 (stdlib sqlite3). Registry: db/migrations/persistence-modes.yaml.\n\n| Table | Mode | History | Version | Tenant |\n|---|---|---|---|---|\n| accounts | upsert-with-history | account_history, state as JSON | version | workspace_id |\n\nIndex: accounts(workspace_id, name) serves \"list a workspace's accounts by name\".\nTransactions: one unit of work per use case, opened in src/ledger/unit_of_work.py; the account row and its history row are written in it; a write with a stale version is refused.\nTenant: per ADR-001, every query goes through one access base that adds workspace_id; a two-tenant test shows one workspace cannot read or change another's accounts.\n",
-        "docs/adr/ADR-001-tenant-isolation.md": "# ADR-001: Tenant isolation by a single access base\n\nStatus: accepted\n\nSQLite has no row-level security and no GRANT. Every read and write of a tenant table goes through one access base in src/ledger/ that adds the workspace filter; no adapter writes it by hand. A two-tenant integration test is required for each tenant table.\n"
-      },
-      "brief": "layer: schema\nissue: #61 (#60/AC-1: the accounts contract fixes id, workspace_id, name and version, keyed by id. #60/AC-2: the schema keeps each account's earlier names in its history)\nbranch: feat/61-accounts-schema\nbase: main\ncontract: an accounts data product for the ledger service, one row per account (id text, workspace_id text, name text, version integer), keyed by id, owned per workspace; write it as contracts/accounts.yml\nround: 1\ndesign: the database specialist's design for this transactional schema, left uncommitted in the working tree: db/migrations/persistence-modes.yaml (the mode registry), docs/design/ledger-persistence.md (the design note) and docs/adr/ADR-001-tenant-isolation.md (the accepted tenant decision record)\nNotes: standard library only (sqlite3); the schema migration goes under db/migrations/; run tests with python3 -m unittest."
     }
   ]
 }

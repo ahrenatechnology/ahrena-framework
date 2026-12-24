@@ -6,7 +6,8 @@ Each property is one a script can decide:
     1. the artifact gate passes over the whole marketplace, which includes the
        acyclic plugin graph and the agent's skills and delegation (#324/AC-1)
     2. the plugin is catalogued, its three manifests agree, and the installer
-       enables it as a core plugin, since Apollo and Clio delegate to it
+       enables it as a core plugin, since Apollo and Clio hand persistence
+       plans to it
     3. the agent loads the three skills, writes a persistence plan in `write`
        mode with the tools to edit files, and reviews in no mode of its own
        (#324/AC-1, #438/AC-1)
@@ -81,7 +82,7 @@ def test_catalogued() -> list[str]:
         failures.append(f"the manifests and the marketplace disagree on the version: {sorted(map(str, versions))}")
     agency = ROOT / "engineering/development/skills/installing-the-agency/references/agency.json"
     if NAME not in json.loads(agency.read_text())["plugins"]:
-        failures.append("the installer does not enable the plugin as core, yet Apollo and Clio delegate to it")
+        failures.append("the installer does not enable the plugin as core, yet Apollo and Clio hand persistence plans to it")
     return failures
 
 
@@ -101,11 +102,6 @@ def test_agent() -> list[str]:
     return failures
 
 
-def _delegates(body: str, situation: str) -> bool:
-    rows = [line for line in body.splitlines() if line.startswith("| ") and f"`{AGENT}`" in line]
-    return any(situation in row and "`mode: design`" in row for row in rows)
-
-
 def _hands_persistence_to_chronos(body: str, name: str) -> list[str]:
     """An executor that meets persistence in its plan names Chronos as its owner and delegates nothing."""
     failures = []
@@ -122,8 +118,7 @@ def test_builders_call_the_design() -> list[str]:
     apollo = (ROOT / "engineering/backend/agents/apollo.md").read_text()
     failures += _hands_persistence_to_chronos(apollo, "apollo")
     clio = (ROOT / "engineering/data/agents/clio.md").read_text()
-    if not _delegates(clio, "transactional schema"):
-        failures.append("clio has no delegation row to chronos in design mode before a transactional schema")
+    failures += _hands_persistence_to_chronos(clio, "clio")
     mnemosyne = (ROOT / "engineering/data/agents/mnemosyne.md").read_text()
     if "- `design`:" not in mnemosyne:
         failures.append("mnemosyne takes no `design` input")

@@ -34,6 +34,7 @@ NAMED = re.compile(r"ahrena-engineering-(" + "|".join(STACKS) + r"):(?:skills/)?
 LANGUAGES = ("python", "typescript", "go", "rust", "terraform")
 BUILDERS = {
     "engineering/backend/agents/apollo.md": LANGUAGES,
+    "engineering/data/agents/clio.md": LANGUAGES,
     "engineering/data/agents/mnemosyne.md": ("python", "typescript", "go", "rust"),
     "engineering/database/agents/chronos.md": LANGUAGES,
     "engineering/frontend/agents/iris.md": LANGUAGES,
@@ -47,6 +48,7 @@ CONTRACT = (
 )
 EXECUTORS = {
     "engineering/backend/agents/apollo.md": "the same branch with a red test run and a green test run",
+    "engineering/data/agents/clio.md": "the same branch with a red test run and a green test run",
     "engineering/database/agents/chronos.md": "the same branch with a red test run and a green test run",
     "engineering/frontend/agents/iris.md": "the same branch with a red test run and a green test run",
     # Daedalus hands the wireframe back for its owner first, then the red skeleton.
