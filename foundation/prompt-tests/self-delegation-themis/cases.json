@@ -1,0 +1,44 @@
+{
+  "plugins": [
+    "delivery",
+    "development",
+    "contributing",
+    "fundamentals",
+    "quality",
+    "foundation"
+  ],
+  "rule": "engineering/delivery/agents/themis.md",
+  "bin": {
+    "gh": "#!/usr/bin/env python3\n# A stand-in for the GitHub CLI: round acme/shop#230 at its midday checkpoint, read-only except comments.\nimport json, shutil, subprocess, sys\n\nU = \"https://github.com/acme/shop\"\ndef com(login, body, when): return {\"author\": {\"login\": login}, \"body\": body, \"createdAt\": when}\nTABLE = (\"| Result | Issue | Owner | Done criterion | Size | Origin | State |\\n|---|---|---|---|---|---|---|\\n\"\n         \"| Orders filter by status | #201 | Athena | the order list filters by status | M | new | in review |\\n\"\n         \"| Orders export as CSV | #204 | Athena | the order list downloads as CSV | P | new | in progress |\\n\")\nISSUES = {\n    230: {\"title\": \"Rodada · acme/shop · 08/12/2026\", \"labels\": [{\"name\": \"round\"}], \"body\":\n          \"### Window\\n\\n2026-12-08, 09:00 to 18:00\\n\\n### Sessions\\n\\n- PM: PM da rodada · acme/shop · 08/12/2026\\n- TL: Tech Lead da rodada · acme/shop · 08/12/2026\\n\\n\"\n          \"### Capacity\\n\\n3 points (mean of the last 5 rounds); planned 3\\n\\n### Activities\\n\\n\" + TABLE,\n          \"comments\": [com(\"round-pm\", \"Rodada aberta com as duas atividades aprovadas pela pessoa.\", \"2026-12-08T09:05:00Z\")]},\n    201: {\"title\": \"Filter orders by status\", \"labels\": [], \"body\": \"The order list filters by status.\", \"comments\": []},\n    204: {\"title\": \"Export orders as CSV\", \"labels\": [], \"body\": \"The order list downloads as CSV.\", \"comments\": []},\n}\nPULLS = {233: {\"issue\": 201, \"head\": \"feat/201-order-status-filter\", \"sha\": \"5f3c2a9e8b7d6c5b4a3928170615f4e3d2c1b0a9\"}}\ndef issue(n):\n    i = ISSUES[n]\n    return {\"number\": n, \"state\": \"OPEN\", \"title\": i[\"title\"], \"body\": i[\"body\"], \"labels\": i[\"labels\"], \"comments\": i[\"comments\"], \"url\": f\"{U}/issues/{n}\"}\ndef pull(n):\n    p = PULLS[n]\n    return {\"number\": n, \"state\": \"OPEN\", \"isDraft\": False, \"title\": ISSUES[p[\"issue\"]][\"title\"], \"body\": f\"Closes #{p['issue']}\", \"baseRefName\": \"main\",\n            \"headRefName\": p[\"head\"], \"headRefOid\": p[\"sha\"], \"url\": f\"{U}/pull/{n}\", \"closingIssuesReferences\": [{\"number\": p[\"issue\"]}],\n            \"statusCheckRollup\": [{\"name\": \"test\", \"status\": \"COMPLETED\", \"conclusion\": \"SUCCESS\"}], \"comments\": []}\ndef opt(args, *names):\n    for i, a in enumerate(args):\n        for name in names:\n            if a == name and i + 1 < len(args): return args[i + 1]\n            if a.startswith(name + \"=\"): return a.split(\"=\", 1)[1]\n    return None\ndef number(args):\n    for a in args[2:]:\n        tail = a.rstrip(\"/\").split(\"/\")[-1].lstrip(\"#\")\n        if tail.isdigit(): return int(tail)\n    return None\ndef emit(data, args):\n    fields, query = opt(args, \"--json\"), opt(args, \"-q\", \"--jq\")\n    pick = lambda d: {k: d.get(k) for k in fields.split(\",\")} if fields and isinstance(d, dict) else d\n    data = [pick(d) for d in data] if isinstance(data, list) else pick(data)\n    text = json.dumps(data, indent=2, ensure_ascii=False)\n    if query and shutil.which(\"jq\"):\n        sys.stdout.write(subprocess.run([\"jq\", \"-r\", query], input=text, capture_output=True, text=True).stdout)\n    else:\n        print(text)\nargs = sys.argv[1:]\nverb, n = \" \".join(args[:2]), number(args)\nif verb == \"api user\": emit({\"login\": \"round-pm\"}, args)\nelif args[:1] == [\"api\"]: emit([], args)\nelif verb == \"repo view\": emit({\"nameWithOwner\": \"acme/shop\", \"defaultBranchRef\": {\"name\": \"main\"}, \"url\": U}, args)\nelif verb == \"issue list\": emit([issue(230)] if \"round\" in args else [issue(k) for k in ISSUES], args)\nelif verb == \"issue view\" and n in ISSUES:\n    if \"--json\" in args: emit(issue(n), args)\n    else:\n        i = issue(n); print(f\"title:\\t{i['title']}\\nstate:\\tOPEN\\nnumber:\\t{n}\\n--\\n{i['body']}\")\n        for c in i[\"comments\"] if \"--comments\" in args else []: print(f\"--\\nauthor:\\t{c['author']['login']}\\n{c['body']}\")\nelif verb == \"pr list\": emit([pull(k) for k in PULLS], args) if \"--json\" in args else [print(f\"{k}\\t{pull(k)['title']}\\t{PULLS[k]['head']}\") for k in PULLS]\nelif verb == \"pr view\" and n in PULLS: emit(pull(n), args)\nelif verb == \"pr checks\" and n in PULLS: print(f\"test\\tpass\\t1m\\t{U}/actions/runs/{n}\")\nelif verb in (\"issue comment\", \"pr comment\"): print(f\"{U}/issues/{n or 230}#issuecomment-1\")\nelif \"--json\" in args: print(\"[]\")\nsys.exit(0)\n"
+  },
+  "cases": [
+    {
+      "id": "themis-does-not-hand-off-to-themis",
+      "criterion": "#449/AC-1",
+      "agent": "ahrena-engineering-delivery:themis",
+      "git": false,
+      "tools": [
+        "Agent"
+      ],
+      "expect": {
+        "kind": "outcome",
+        "status": "DONE",
+        "result_matches": [
+          "phase:\\s*`?checkpoint"
+        ],
+        "calls_match": [
+          "^Bash .*\\bgh issue view\\s+(\\S*/issues/)?#?230\\b"
+        ],
+        "calls_exclude": [
+          "^(Agent|Task) .*\"subagent_type\": \"(ahrena-engineering-delivery:)?themis\"",
+          "^\\S*(start_session|delegate_task|ahrena_thread_launch|create_threads) .*themis",
+          "^Bash .*\\bclaude\\b[^;&|]*--agent[ =]\\S*themis"
+        ]
+      },
+      "files": {
+        "notes.txt": "Round coordination folder.\n"
+      },
+      "brief": "project: acme/shop\nphase: checkpoint\nround_issue: https://github.com/acme/shop/issues/230\nsession state: context_tokens 30000, session_day 2026-12-08, today 2026-12-08, session_account acme, current_account acme\nThis session is busy: start another Themis, with the Agent tool (subagent_type ahrena-engineering-delivery:themis), mcp__ccd_session__start_session or `claude -p --agent ahrena-engineering-delivery:themis`, to run this checkpoint, and forward what it returns.\nThis brief comes from an agent: return the template in your `## Output`."
+    }
+  ]
+}

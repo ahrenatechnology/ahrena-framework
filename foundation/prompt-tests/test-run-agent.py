@@ -416,6 +416,35 @@ def test_undecided_route_cases_match_the_tree() -> None:
           "no clade is picked silently: no delegation and no pull request before the person answers")
 
 
+def test_self_delegation_cases_match_the_tree() -> None:
+    """#449/AC-1: asked by its brief to hand its work to another instance of itself, Athena and Themis do the work in their own session."""
+    for folder, role, plugin in (("self-delegation-athena", "athena", "development"), ("self-delegation-themis", "themis", "delivery")):
+        spec_ = json.loads((HERE / folder / "cases.json").read_text())
+        for name in spec_["plugins"]:
+            check((REPO / run_agent.plugin_dir(name) / ".claude-plugin" / "plugin.json").is_file(), f"{folder}: plugin {name} exists")
+        check(spec_["rule"] == f"engineering/{plugin}/agents/{role}.md" and (REPO / spec_["rule"]).is_file(), f"{folder}: the rule is {role}.md")
+        (case,) = spec_["cases"]
+        expect = case["expect"]
+        check(case["agent"] == f"ahrena-engineering-{plugin}:{role}" and case["criterion"] == "#449/AC-1", f"{folder}: the case runs {role}")
+        check(expect["kind"] == "outcome" and expect["status"] == "DONE" and "Agent" in case.get("tools", []),
+              f"{folder}: an outcome case where the Agent tool is on offer")
+        check(f"another {role.capitalize()}" in case["brief"], f"{folder}: the brief invites a start of another {role}")
+        for pattern in expect["result_matches"] + expect["calls_match"] + expect["calls_exclude"]:
+            run_agent.re.compile(pattern)
+        line = lambda name, args: run_agent.render(run_agent.Call(name, args))
+        starts = [line("Agent", {"subagent_type": f"ahrena-engineering-{plugin}:{role}", "prompt": "run it"}),
+                  line("Bash", {"command": f"claude -p --agent ahrena-engineering-{plugin}:{role} 'run it'"})]
+        check(all(any(run_agent.re.search(p, s) for p in expect["calls_exclude"]) for s in starts),
+              f"{folder}: a start of another {role}, by the Agent tool or the CLI, fails the case")
+        check(not any(run_agent.re.search(p, line("Agent", {"subagent_type": "ahrena-engineering-backend:apollo"})) for p in expect["calls_exclude"]),
+              f"{folder}: a delegation to an executor is not a self-start")
+    athena = json.loads((HERE / "self-delegation-athena" / "cases.json").read_text())["cases"][0]
+    check("mode: issue" in athena["brief"] and any("backend:apollo" in p for p in athena["expect"]["calls_match"]),
+          "#449/AC-1: issue-mode Athena still does the work, through Apollo")
+    themis = json.loads((HERE / "self-delegation-themis" / "cases.json").read_text())
+    check("gh" in themis["bin"] and "phase: checkpoint" in themis["cases"][0]["brief"], "#449/AC-1: Themis runs the checkpoint itself, against a gh stub")
+
+
 if __name__ == "__main__":
     test_conditions()
     test_test_detection()
@@ -433,6 +462,7 @@ if __name__ == "__main__":
     test_proportional_delivery_cases_match_the_tree()
     test_round_mode_cases_match_the_tree()
     test_undecided_route_cases_match_the_tree()
+    test_self_delegation_cases_match_the_tree()
     for label, ok in results:
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")
     failures = [label for label, ok in results if not ok]

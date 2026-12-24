@@ -18,6 +18,8 @@ the session, read from the first command in the transcript (`/issue-tl` and
 and `/round-close` make it Themis); the `AHRENA_ACTIVE_ROLE` environment
 variable, for a host that binds a role without a command. When none of the
 three names a role, the hook allows the call: it cannot know whose work it is.
+That gap, an Athena started through `delegate_task` by a host that exports no
+role, is closed on the server side in ahrenatechnology/ahrena-code#746.
 
 Whether the child's issue is in the Round issue's Activities table, with no
 child holding it yet, is decided before the call by step 17 of Athena and
