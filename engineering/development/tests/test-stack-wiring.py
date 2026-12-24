@@ -15,7 +15,7 @@
 6. No agent, skill, doc or plugin description of the development plugin
    mentions Clef, and the Clef decision-gate doc is gone (#418/AC-1).
 7. Every executor states the one executor contract, and none can delegate
-   (#438/AC-1); Iris follows the project's design system and names no kit
+   (#438/AC-1), Helios included in write mode (#440/AC-8); Iris follows the project's design system and names no kit
    (#438/AC-3).
 8. The per-layer writers are gone, and nothing outside the decision records
    names them (#438/AC-4).
@@ -75,6 +75,8 @@ EXECUTORS = {
     "engineering/frontend/agents/iris.md": "the same branch with a red test run and a green test run",
     # Daedalus hands the wireframe back for its owner first, then the red skeleton.
     "engineering/frontend/agents/daedalus.md": "the same branch with the wireframe for approval",
+    # #440/AC-8: Helios, in write mode, when Athena delegates a pipeline plan.
+    "engineering/devops/agents/helios.md": "the same branch with a red test run and a green test run",
 }
 # #290: fixtures and a template, not suites of their own.
 NOT_SUITES = {
@@ -185,7 +187,8 @@ def test_executor_contract() -> None:
     for rel, out in EXECUTORS.items():
         body = (ROOT / rel).read_text(encoding="utf-8")
         missing = [phrase for phrase in (*CONTRACT, out) if phrase not in body]
-        check(not missing, f"#438/AC-1 {rel}: states the executor contract" + (f", missing {missing}" if missing else ""))
+        token = "#440/AC-8" if rel.endswith("helios.md") else "#438/AC-1"
+        check(not missing, f"{token} {rel}: states the executor contract" + (f", missing {missing}" if missing else ""))
         tools = [t.strip() for t in _frontmatter(body).get("tools", "").split(",")]
         check("Agent" not in tools, f"#438/AC-1 {rel}: has no Agent tool, so it delegates nothing")
         check("## Delegation\n\nNone." in body, f"#438/AC-1 {rel}: its Delegation section is None")
@@ -379,8 +382,10 @@ def test_athena_slices_delegates_and_merges() -> None:
         check(all(f"`{field}`" in row for field in ("branch", "plan", "criteria")),
               f"#440/AC-2 Athena briefs {agent} with branch, plan and criteria")
     helios = next((r for r in rows if "`ahrena-engineering-devops:helios`" in r), "")
-    check(helios.startswith("| Step 7") and all(f"`{field}`" in helios for field in ("mode", "checkout", "task")),
-          "#440/AC-2 Athena briefs Helios at step 7 with mode, checkout and task")
+    check(helios.startswith("| Step 7") and all(f"`{field}`" in helios for field in ("branch", "plan", "criteria", "base", "checkout")),
+          "#440/AC-8 Athena briefs Helios at step 7 with branch, plan, criteria, base and checkout")
+    check(all(f"`{field}:`" in helios for field in ("branch", "red", "green", "left")),
+          "#440/AC-8 Athena reads back Helios's branch, red, green and left")
     check("`ahrena-engineering-devops:helios`" in _section(body, "## Procedure", "## Delegation"),
           "#440/AC-2 Athena's procedure routes a pipeline or delivery plan to Helios")
     stale = [word for word in ("layer_issues", "`stack:`", "`issue` (the layer", "janus") if word in table.lower() or word in table]
