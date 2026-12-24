@@ -31,7 +31,8 @@
 13. The skills of the plugins those specialists lived in are all still there.
 14. Themis writes the story from the product side and never slices it.
 15. Athena slices a story into one-clade plans, delegates each with the
-    executor contract, calls Chronos directly, runs one Argos per commit and
+    executor contract, sends a pipeline or delivery plan to Helios, calls
+    Chronos directly, runs one Argos per commit and
     merges at step 12 on a green gate and an Argos approval.
 16. Argos calls Janus for the security lens and re-reviews only the commits
     since the last reviewed head when that head is an ancestor; Janus is the
@@ -377,6 +378,11 @@ def test_athena_slices_delegates_and_merges() -> None:
         row = next((r for r in rows if f"`{agent}`" in r), "")
         check(all(f"`{field}`" in row for field in ("branch", "plan", "criteria")),
               f"#440/AC-2 Athena briefs {agent} with branch, plan and criteria")
+    helios = next((r for r in rows if "`ahrena-engineering-devops:helios`" in r), "")
+    check(helios.startswith("| Step 7") and all(f"`{field}`" in helios for field in ("mode", "checkout", "task")),
+          "#440/AC-2 Athena briefs Helios at step 7 with mode, checkout and task")
+    check("`ahrena-engineering-devops:helios`" in _section(body, "## Procedure", "## Delegation"),
+          "#440/AC-2 Athena's procedure routes a pipeline or delivery plan to Helios")
     stale = [word for word in ("layer_issues", "`stack:`", "`issue` (the layer", "janus") if word in table.lower() or word in table]
     check(not stale, "#440/AC-2 Athena's delegation table has no old layer rows and no Janus row" + (f": {stale}" if stale else ""))
     check("ahrena-engineering-security:janus" not in body, "#440/AC-2 Athena runs no Janus of her own; Argos calls it")
