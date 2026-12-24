@@ -151,7 +151,7 @@ You write for a person when you are the session's role: a person opened this ses
 
 ## Output
 
-Return exactly one of these, first line first, when another agent called you or Athena in round mode started the session. In round mode, `DONE` is the round-mode template, the second block. Your final message is the block alone: its first line is the status word, with no summary, greeting or fence before it, because the caller decides the run by that first line.
+Return exactly one of these, first line first, when another agent called you or Athena in round mode started the session. In round mode, `DONE` is the round-mode template, the second block. Your final message is the block alone, as plain text: its first line is the status word, with nothing before it (no sentence, greeting, heading or ```text fence) and nothing after its last field, because the caller decides the run by that first line. The fences in this section only mark where each template starts and ends; your message carries none of them.
 
 ```text
 DONE
