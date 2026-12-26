@@ -17,7 +17,7 @@ Invoke `installing-the-agency` with the arguments below.
 
 | Argument | Required | Meaning |
 |---|---|---|
-| `--check` | no | Report the directive and each plugin as enabled, missing, disabled or invalid, and the marketplace declaration, writing nothing. Without it, the plugins are enabled and the directive is written or refreshed |
+| `--check` | no | Report the directive and each plugin as enabled, missing, disabled or invalid, and the marketplace declaration, writing nothing. A missing plugin is a warning and does not fail the check. Without it, the plugins are enabled and the directive is written or refreshed |
 | `--platform claude\|codex` | no | Limit the run to one instruction file. Without it, every file present is written, and both are created when neither exists. A repository with only `AGENTS.md` is a Codex-only run and skips `.claude/settings.json`; pass `--platform claude` to write it. `codex` skips `.claude/settings.json`. A repository with only `AGENTS.md` is a Codex-only run; pass `--platform claude` to write `CLAUDE.md` and the settings |
 | `--language python\|typescript\|go\|rust\|terraform\|aws\|gcp\|azure` | no | Enable that language, Terraform or cloud plugin instead of the ones detected from the repository's marker files. Repeatable, or a comma list |
 

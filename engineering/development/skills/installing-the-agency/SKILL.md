@@ -51,8 +51,20 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/installing-the-agency/scripts/install.py" 
 python3 <skill-dir>/scripts/install.py --check --platform codex .
 ```
 
-Exit 0 means everything is in place and there is nothing to do; exit 1 means
-step 3 has work. The directive's state is reported per file.
+Read the exit code and the report together:
+
+- **Exit 0, no plugin reported `missing`**: everything is in place and there is
+  nothing to do.
+- **Exit 0 with a `plugin: warning:` line**: a plugin of the declared set is not
+  enabled in this repository. The check passes, so a plugin added to the set does
+  not fail the repositories installed before it. Go to step 3 to enable it.
+- **Exit 1**: a directive is absent or stale, the marketplace is absent, or a
+  plugin is invalid or is disabled and enabled nowhere else. Go to step 3; it
+  leaves a disabled or invalid plugin as it is, for step 5 to report.
+- **Exit 2**: a settings file is malformed or an argument is wrong. Report the
+  message; step 3 fails the same way.
+
+The directive's state is reported per file.
 
 ## 3. Install, idempotently
 
@@ -60,7 +72,7 @@ Run the same script without `--check`. It does two things:
 
 - **Merges the agency into `.claude/settings.json`.** The set is declared in
   [`references/agency.json`](references/agency.json): the `ahrena` marketplace
-  and the eleven core plugins, plus the language, Terraform or cloud plugin for
+  and the core plugins, plus the language, Terraform or cloud plugin for
   each marker file at the repository root (`pyproject.toml`, `tsconfig.json`,
   `go.mod`, `Cargo.toml`, `main.tf`, `cdk.json`, `cloudbuild.yaml`,
   `azure.yaml`, a `.github/workflows/` directory, and the others the map
@@ -147,8 +159,9 @@ checks that what this script writes is the template between its markers.
 
 ## When this skill does not apply
 
-**Everything is already in place.** When `--check` exits 0, there is nothing to
-ensure; re-running is harmless, and it changes nothing.
+**Everything is already in place.** When `--check` exits 0 and reports no plugin
+as `missing`, there is nothing to ensure; re-running is harmless, and it changes
+nothing.
 
 **Running the orchestration.** This skill installs the agency and routes build
 work to it; turning an issue into a landed stack is
