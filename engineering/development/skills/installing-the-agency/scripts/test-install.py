@@ -83,7 +83,7 @@ def test_fresh_repo_writes_exact_shape() -> None:
 
 
 def test_core_includes_llm_systems() -> None:
-    # Covers #453/AC-3: the llm-systems plugin is installed with the core.
+    """#453/AC-3: the llm-systems plugin is installed with the core."""
     assert "ahrena-engineering-llm-systems" in AGENCY["plugins"], "core: llm-systems listed"
 
 
