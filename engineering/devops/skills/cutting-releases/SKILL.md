@@ -21,7 +21,7 @@ Each `gh` command below runs as written, unless `~/.ahrena/settings.json` maps i
 
 Read the release workflow in `.github/workflows/` (a release-automation action, a workflow on a merged release branch, or one on a pushed tag), the version files and changelog it updates, the contributing guide, and the rulesets with `gh api repos/OWNER/REPO/rulesets` and `gh api repos/OWNER/REPO/rules/branches/<default branch>`. Output: the mechanism, the version source, the branch-name rule, whether signed commits are required, and the checks the release pull request must pass.
 
-If no workflow tags and publishes, stop and report it: a release with no pipeline is a workflow to write first (`writing-pipelines`), not one to cut by hand. If release automation already opened the release pull request, take that one and go to step 5.
+If no workflow tags and publishes, stop and report it: a release with no pipeline is a workflow to write first (`writing-pipelines`), not one to cut by hand. If the release workflow runs only on a pushed tag, stop and report it: the tag is pushed by its owner, not by you or a coordinator, and this skill cuts only a release whose workflow tags and publishes on merge. If release automation already opened the release pull request, take that one and read its checks once with `gh pr checks <n>`, as step 5 ends, then go to step 6.
 
 ## 2. Name the branch from the repository's own branch rules
 
