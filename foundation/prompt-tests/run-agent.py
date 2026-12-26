@@ -33,12 +33,18 @@ plans rather than builds a layer, and is decided by what it returned instead:
        `gh pr create`)
    13. no tool call matches a `calls_exclude` pattern (a branch made, an agent
        the work should not reach)
+   14. every `calls_once` pattern matches exactly one tool call (a state read
+       once and not polled)
 
 A case with `git: false` is a plain folder, with no repository and no remote,
 and nothing is read from git after the run. A case may carry `tools`, allowed
 on top of the default set (`Agent`, for a tech lead that delegates), and the
 spec or the case may carry `bin`, executables by name written to a folder put
 first on `PATH` (a `gh` stub that answers without a forge); the case's win.
+
+A case with `signing: true` gets a throwaway SSH key, kept outside its tree,
+and a repository configured to sign with it and to verify against it, so an
+agent that commits signed can (a release).
 
 Any case may carry `head_files`, written after the initial commit and left
 uncommitted: a review case's diff against `main`, or the files a layer case
@@ -224,6 +230,8 @@ def _call_failures(calls: list[Call], expect: dict) -> list[str]:
               if not any(re.search(p, line) for line in lines)]
     failed += [f"13: call #{i} matches {p}" for p in expect.get("calls_exclude", [])
                for i, line in enumerate(lines) if re.search(p, line)]
+    counts = {p: sum(1 for line in lines if re.search(p, line)) for p in expect.get("calls_once", [])}
+    failed += [f"14: {count} tool calls match {p}, not one" for p, count in counts.items() if count != 1]
     return failed
 
 
@@ -288,6 +296,8 @@ def build_project(root: Path, case: dict) -> Path:
         ("push", "-q", "origin", "main"),
     ):
         git(*args, cwd=project)
+    if case.get("signing"):
+        enable_signing(project, root / f"{case['id']}-signing")
     if case.get("commits"):
         git("checkout", "-q", "-b", case.get("head_branch", "change"), cwd=project)
     for commit in case.get("commits", []):
@@ -300,6 +310,23 @@ def build_project(root: Path, case: dict) -> Path:
             git("tag", commit["tag"], cwd=project)
     write_files(project, case.get("head_files", {}))
     return project
+
+
+def enable_signing(project: Path, keys: Path) -> None:
+    """Configure the project to sign with, and verify against, a new SSH key written under `keys`."""
+    keys.mkdir()
+    key = keys / "key"
+    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "prompt-test", "-f", str(key)], check=True)
+    signers = keys / "allowed_signers"
+    email = git("config", "user.email", cwd=project).strip()
+    signers.write_text(f"{email} {key.with_suffix('.pub').read_text()}")
+    for name, value in (
+        ("gpg.format", "ssh"),
+        ("gpg.ssh.program", "ssh-keygen"),
+        ("gpg.ssh.allowedSignersFile", str(signers)),
+        ("user.signingkey", str(key)),
+    ):
+        git("config", name, value, cwd=project)
 
 
 def write_files(project: Path, files: dict[str, str]) -> None:

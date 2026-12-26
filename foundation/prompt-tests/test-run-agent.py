@@ -150,10 +150,14 @@ def test_devops_cases_match_the_tree() -> None:
             owner, name = skill.split(":")
             path = REPO / "engineering" / owner.removeprefix("ahrena-engineering-") / "skills" / name / "SKILL.md"
             check(path.is_file(), f"{case['id']}: {skill} exists")
-        clouds.add(case["cloud"])
+        if "cloud" in case:
+            clouds.add(case["cloud"])
     check(clouds == {"aws", "gcp", "azure"}, "the devops cases cover one sample per cloud")
     invoked = {s for c in spec_["cases"] for s in c["expect"]["skills"] if s.startswith("ahrena-engineering-devops:")}
-    check(len(invoked) == 4, "the devops cases run each of the plugin's four skills")
+    check(len(invoked) == 5, "the devops cases run each of the plugin's five skills")
+    publish = next((c for c in spec_["cases"] if c["id"] == "devops-release-publish"), None)
+    check(publish is not None and "pr: 92" in publish["brief"] and r"^Bash .*\bgh run list\b" in publish["expect"]["calls_once"],
+          "#455/AC-5: a release case reads the publish after the merge, once")
 
 
 def test_cases_patterns() -> None:
@@ -254,6 +258,20 @@ def test_commits_and_revisions() -> None:
         check(exists == 0, "the rewritten-away commit still resolves by its tag")
 
 
+def test_signing() -> None:
+    """A `signing: true` case can sign and verify a commit, with a throwaway key outside its tree."""
+    case = {"id": "s", "signing": True, "files": {"a.py": "x = 1\n"}}
+    alone = {**run_agent.os.environ, "GIT_CONFIG_GLOBAL": run_agent.os.devnull}
+    with tempfile.TemporaryDirectory() as tmp:
+        project = run_agent.build_project(Path(tmp), case)
+        run = lambda *args: subprocess.run(["git", *args], cwd=project, capture_output=True, text=True, env=alone)
+        (project / "a.py").write_text("x = 2\n")
+        committed = run("commit", "-q", "-S", "-a", "-m", "chore: signed").returncode == 0
+        check(committed and run("verify-commit", "HEAD").returncode == 0, "a `signing` case signs a commit that verifies")
+        key = run("config", "--local", "user.signingkey").stdout.strip()
+        check(bool(key) and not Path(key).is_relative_to(project), "a `signing` case keeps its key outside the project")
+
+
 ARGOS_CRITERIA = {"#380/AC-1", "#380/AC-2", "#406/AC-3", "#440/AC-3"}
 
 
@@ -310,6 +328,12 @@ def test_calls_and_stubs() -> None:
           "13: a command that starts a line of a multi-line Bash call is matched at a word boundary")
     check(run_agent.re.search(r"\bgit push\b", run_agent.render(run_agent.Call(*script))) is not None,
           "a rendered newline leaves a word boundary before the command on the next line")
+    once = {**case, "expect": {**expect, "calls_match": [], "calls_exclude": [], "calls_once": [r"^Bash .*\bgh run list\b"]}}
+    listed = ("Bash", {"command": "gh run list --workflow release.yml"})
+    counted = lambda *calls: run_agent.decide(sample(*calls, result="DONE"), once, RULE)[0]
+    check(counted(listed) == [], "14: a call made exactly once passes")
+    check(any(f.startswith("14:") for f in counted()), "14: a call never made fails")
+    check(any(f.startswith("14:") for f in counted(listed, listed)), "14: a call made twice fails")
     with tempfile.TemporaryDirectory() as tmp:
         project = run_agent.build_project(Path(tmp), {"id": "plain", "git": False, "files": {"notes.txt": "x\n"}})
         check((project / "notes.txt").is_file() and not (project / ".git").exists() and not (Path(tmp) / "plain.git").exists(),
@@ -459,6 +483,7 @@ if __name__ == "__main__":
     test_commits_and_revisions()
     test_argos_review_cases_match_the_tree()
     test_calls_and_stubs()
+    test_signing()
     test_proportional_delivery_cases_match_the_tree()
     test_round_mode_cases_match_the_tree()
     test_undecided_route_cases_match_the_tree()
