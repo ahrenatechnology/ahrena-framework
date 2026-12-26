@@ -43,6 +43,8 @@
     repository asks for it or names no fast check (#440/AC-9).
 18. The coordinator rule exists and Athena and Themis reference it.
 19. The retired Clef gate and the retired round messenger are named only in decision records and tests.
+20. Helios cuts a release in `release` mode with cutting-releases, and Athena and
+    the coordinator rule send a release there (#455).
 
 Standard library only. Run from anywhere: paths resolve from this file.
 """
@@ -265,7 +267,7 @@ HELIOS_SKILLS = {
     "gcp": ("designing-on-gcp", "reviewing-gcp", "diagnosing-gcp-deployments"),
     "azure": ("designing-on-azure", "reviewing-azure", "diagnosing-azure-deployments"),
     "terraform": ("writing-terraform", "reviewing-terraform", "debugging-terraform"),
-    "devops": ("writing-pipelines", "reviewing-pipelines", "debugging-pipelines", "planning-deployments"),
+    "devops": ("writing-pipelines", "reviewing-pipelines", "debugging-pipelines", "planning-deployments", "cutting-releases"),
 }
 
 
@@ -464,6 +466,39 @@ def test_no_retired_gates() -> None:
     check(not named, "#440/AC-6 the retired Clef gate and round messenger are named only in decision records, tests and fixtures" + (f": {named}" if named else ""))
 
 
+CUTTING_RELEASES = "engineering/devops/skills/cutting-releases/SKILL.md"
+
+
+def test_helios_cuts_releases() -> None:
+    body = _read(HELIOS)
+    check("`release` mode" in _frontmatter(body).get("description", ""), "#455/AC-1 Helios's description names its `release` mode")
+    check("- `mode`: `write`, `review`, `debug`, `plan` or `release`." in body, "#455/AC-1 Helios accepts `mode: release`")
+    step = next((line for line in body.splitlines() if re.match(r"^\d+\. ", line) and "`ahrena-engineering-devops:cutting-releases`" in line), "")
+    check("in `release` mode only" in step, "#455/AC-1 Helios loads cutting-releases in `release` mode only")
+    path = ROOT / CUTTING_RELEASES
+    skill = path.read_text(encoding="utf-8") if path.is_file() else ""
+    for token, phrase in (
+        ("#455/AC-2", "the repository's own branch rules"),
+        ("#455/AC-2", "never a name you generate"),
+        ("#455/AC-3", "git verify-commit"),
+        ("#455/AC-3", "never through the forge's API"),
+        ("#455/AC-4", "never reuse a SHA whose checks ran red"),
+        ("#455/AC-4", "never reopen or recreate a pull request on the same SHA"),
+        ("#455/AC-5", "a pending run is a state"),
+    ):
+        check(phrase in skill, f"{token} cutting-releases states: {phrase}")
+    check("opens the release pull request" in body, "#455/AC-5 Helios opens the release pull request in `release` mode")
+    refuses = _section(body, "## What it does not do", "## Example")
+    for phrase in ("never commits through the forge's API", "never reuses a SHA whose checks ran red"):
+        check(phrase in refuses, f"#455/AC-6 Helios's What it does not do states: {phrase}")
+    table = _section(_read(ATHENA), "## Delegation", "## Done when")
+    row = next((r for r in table.splitlines() if "`ahrena-engineering-devops:helios`" in r and "`mode: release`" in r), "")
+    check("release" in row.split("|")[1] if row else False, "#455/AC-7 Athena's delegation table sends cutting a release to Helios with `mode: release`")
+    condition = next((line for line in _read(COORDINATOR_RULE).splitlines() if line.startswith("1. ")), "")
+    check("`helios` of `ahrena-engineering-devops` in its `release` mode" in condition,
+          "#455/AC-7 coordinator-conduct condition 1 names Helios's `release` mode as where a release comes from")
+
+
 QUALITY_GATE = "contributing/skills/running-the-quality-gate/SKILL.md"
 
 
@@ -509,6 +544,7 @@ if __name__ == "__main__":
     test_coordinators_reference_their_rule()
     test_no_retired_gates()
     test_quality_gate_runs_the_fast_check()
+    test_helios_cuts_releases()
     failures = [label for label, ok in results if not ok]
     for label, ok in results:
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")
