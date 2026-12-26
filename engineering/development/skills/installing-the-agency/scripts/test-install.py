@@ -17,6 +17,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -483,7 +484,7 @@ def without_one(c: Case) -> None:
 
 
 def test_check_warns_on_a_missing_plugin_and_passes() -> None:
-    # Covers #460/AC-1 and #460/AC-3: a missing plugin is named, warned about, and does not fail the check.
+    """#460/AC-1, #460/AC-3: a missing plugin is named, warned about, and does not fail the check."""
     with Case() as c:
         without_one(c)
         before = (c.root / ".claude" / "settings.json").read_bytes()
@@ -498,7 +499,7 @@ def test_check_warns_on_a_missing_plugin_and_passes() -> None:
 
 
 def test_check_still_fails_beside_a_missing_plugin() -> None:
-    # Covers #460/AC-2 and #460/AC-3: every other defect keeps its exit code when a plugin is also missing.
+    """#460/AC-2, #460/AC-3: every other defect keeps its exit code when a plugin is also missing."""
     def stale(c: Case) -> None:
         md = c.root / "CLAUDE.md"
         md.write_text(md.read_text(encoding="utf-8").replace("athena", "someone"), encoding="utf-8")
@@ -506,7 +507,7 @@ def test_check_still_fails_beside_a_missing_plugin() -> None:
     def absent(c: Case) -> None:
         (c.root / "AGENTS.md").write_text("# Project\n", encoding="utf-8")
 
-    def change(c: Case, edit) -> None:
+    def change(c: Case, edit: Callable[[dict], object]) -> None:
         data = settings(c.root)
         edit(data)
         put(c.root / ".claude" / "settings.json", data)
@@ -532,6 +533,17 @@ def test_check_on_malformed_settings() -> None:
     with Case() as c:
         put(c.root / ".claude" / "settings.json", "{ not json")
         assert c.run("--check").returncode == 2
+
+
+def test_non_object_enabled_plugins_is_malformed() -> None:
+    """#460/AC-2: a non-object `enabledPlugins` exits 2, with and without --check."""
+    for value in ([], "x", None):
+        for args in (("--check",), ()):
+            with Case() as c:
+                put(c.root / ".claude" / "settings.json", {"enabledPlugins": value})
+                r = c.run(*args)
+                assert r.returncode == 2, f"{value!r} {args}: {r.returncode}\n{r.stdout}"
+                assert "enabledPlugins is not an object" in r.stderr, r.stderr
 
 
 def test_directive_untouched_around_markers() -> None:

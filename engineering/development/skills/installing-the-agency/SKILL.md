@@ -53,8 +53,8 @@ python3 <skill-dir>/scripts/install.py --check --platform codex .
 
 Read the exit code and the report together:
 
-- **Exit 0, no plugin reported `missing`**: everything is in place and there is
-  nothing to do.
+- **Exit 0, no plugin reported `missing`**: there is nothing to install. If the
+  report says the marketplace is declared differently, carry that to step 5.
 - **Exit 0 with a `plugin: warning:` line**: a plugin of the declared set is not
   enabled in this repository. The check passes, so a plugin added to the set does
   not fail the repositories installed before it. Go to step 3 to enable it.
@@ -62,7 +62,9 @@ Read the exit code and the report together:
   plugin is invalid or is disabled and enabled nowhere else. Go to step 3; it
   leaves a disabled or invalid plugin as it is, for step 5 to report.
 - **Exit 2**: a settings file is malformed or an argument is wrong. Report the
-  message; step 3 fails the same way.
+  message and stop; the owner fixes the file. Step 3 reads only the project's
+  `.claude/settings.json`, so it does not report a malformed
+  `settings.local.json` or user file.
 
 The directive's state is reported per file.
 

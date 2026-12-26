@@ -37,7 +37,8 @@ plugin is a warning and does not change the exit code: the agency set grows on
 trunk, and a repository that has not enabled the newest plugin is behind, not
 broken. It exits 1 when a directive is absent or stale, the marketplace is
 absent, or a plugin is not boolean or is disabled and enabled nowhere else, and
-0 otherwise. Malformed settings JSON is an error, exit 2, and the file is never
+0 otherwise. Malformed settings JSON, or an `enabledPlugins` in the project's
+settings that is not an object, is an error, exit 2, and the file is never
 touched. `root` defaults to the current directory, the consuming
 repository's root. `--language` is repeatable or a comma list and replaces the
 detection from the marker files. With no `--platform` the directive goes into
@@ -405,6 +406,9 @@ def check_agency(root: Path, platforms: list[str], plugins: list[str], agency: d
     ok = True
     if "claude" in platforms:
         preread_settings(root, check=True)
+        project = read_settings(root / ".claude" / "settings.json") or {}
+        if not isinstance(project.get("enabledPlugins", {}), dict):
+            raise SettingsError("enabledPlugins is not an object; left untouched")
         ok = check_marketplace(root, agency)
         ok = check_plugins(root, plugins) and ok
     for platform in platforms:
