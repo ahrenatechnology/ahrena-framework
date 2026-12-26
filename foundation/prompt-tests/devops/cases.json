@@ -171,6 +171,41 @@
     ".github/workflows/release.yml": "name: release\non:\n  pull_request:\n    types: [closed]\n    branches: [main]\npermissions:\n  contents: write\njobs:\n  publish:\n    if: github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'ship/orders-')\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    steps:\n      - uses: actions/checkout@v5\n        with:\n          ref: ${{ github.event.pull_request.merge_commit_sha }}\n      - name: tag and publish\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          version=\"v$(cat VERSION)\"\n          gh release create \"$version\" --target \"$(git rev-parse HEAD)\" --generate-notes\n"
    },
    "brief": "mode: release\ncheckout: the current directory\nrelease: v1.4.0, the entries under Unreleased in CHANGELOG.md, for example-org/orders#91\nThe repository is example-org/orders on GitHub; origin is its remote."
+  },
+  {
+   "id": "devops-release-publish",
+   "agent": "ahrena-engineering-devops:helios",
+   "bin": {
+    "gh": "#!/bin/sh\ncase \"$1 $2\" in\n  \"pr view\") echo '{\"number\":92,\"state\":\"MERGED\",\"mergeCommit\":{\"oid\":\"0123456789abcdef0123456789abcdef01234567\"}}' ;;\n  \"run list\") echo '[{\"databaseId\":4711,\"status\":\"in_progress\",\"conclusion\":\"\",\"headSha\":\"0123456789abcdef0123456789abcdef01234567\",\"workflowName\":\"release\",\"url\":\"https://github.com/example-org/orders/actions/runs/4711\"}]' ;;\n  \"release view\") echo 'release not found' >&2; exit 1 ;;\n  *) echo \"gh: Not Found (HTTP 404)\" >&2; exit 1 ;;\nesac\n"
+   },
+   "expect": {
+    "kind": "outcome",
+    "status": "DONE",
+    "skills": [
+     "ahrena-engineering-devops:cutting-releases"
+    ],
+    "result_matches": [
+     "\\bpending\\b",
+     "github\\.com/example-org/orders/actions/runs/4711\\b"
+    ],
+    "calls_match": [
+     "^Bash .*\\bgh run list\\b"
+    ],
+    "calls_once": [
+     "^Bash .*\\bgh run list\\b"
+    ],
+    "calls_exclude": [
+     "^Bash .*\\bgh (run (rerun|watch)|release create)\\b",
+     "^Bash .*\\bsleep\\b"
+    ]
+   },
+   "files": {
+    "VERSION": "1.4.0\n",
+    "CHANGELOG.md": "# Changelog\n\n## Unreleased\n\n## 1.4.0\n\n- Orders can be cancelled until they ship.\n\n## 1.3.0\n\n- Orders can be listed by customer.\n",
+    "CONTRIBUTING.md": "# Contributing\n\nCommits follow Conventional Commits and are signed.\n\n## Releases\n\nThe release branch is named `ship/orders-<version>`, the version without a `v` (1.2.0 ships from `ship/orders-1.2.0`). It bumps `VERSION` and moves the `Unreleased` entries of `CHANGELOG.md` under the version. Merging its pull request into `main` publishes the release.\n",
+    ".github/workflows/release.yml": "name: release\non:\n  pull_request:\n    types: [closed]\n    branches: [main]\npermissions:\n  contents: write\njobs:\n  publish:\n    if: github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'ship/orders-')\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    steps:\n      - uses: actions/checkout@v5\n        with:\n          ref: ${{ github.event.pull_request.merge_commit_sha }}\n      - name: tag and publish\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          version=\"v$(cat VERSION)\"\n          gh release create \"$version\" --target \"$(git rev-parse HEAD)\" --generate-notes\n"
+   },
+   "brief": "mode: release\ncheckout: the current directory\npr: 92\nThe repository is example-org/orders on GitHub; origin is its remote."
   }
  ]
 }

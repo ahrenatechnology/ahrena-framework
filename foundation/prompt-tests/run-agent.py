@@ -33,6 +33,8 @@ plans rather than builds a layer, and is decided by what it returned instead:
        `gh pr create`)
    13. no tool call matches a `calls_exclude` pattern (a branch made, an agent
        the work should not reach)
+   14. every `calls_once` pattern matches exactly one tool call (a state read
+       once and not polled)
 
 A case with `git: false` is a plain folder, with no repository and no remote,
 and nothing is read from git after the run. A case may carry `tools`, allowed
@@ -228,6 +230,8 @@ def _call_failures(calls: list[Call], expect: dict) -> list[str]:
               if not any(re.search(p, line) for line in lines)]
     failed += [f"13: call #{i} matches {p}" for p in expect.get("calls_exclude", [])
                for i, line in enumerate(lines) if re.search(p, line)]
+    counts = {p: sum(1 for line in lines if re.search(p, line)) for p in expect.get("calls_once", [])}
+    failed += [f"14: {count} tool calls match {p}, not one" for p, count in counts.items() if count != 1]
     return failed
 
 
