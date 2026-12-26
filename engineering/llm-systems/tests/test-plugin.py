@@ -45,7 +45,7 @@ QUALIFIED = re.compile(r"^\s*-\s*(ahrena-[a-z0-9-]+):", re.MULTILINE)
 
 
 def test_gate_passes() -> list[str]:
-    """#351/AC-5, #352/AC-4, #353/AC-3, #354/AC-4"""
+    """#351/AC-5, #352/AC-4, #353/AC-3, #354/AC-4, #453/AC-4"""
     run = subprocess.run(
         [sys.executable, "-B", str(ROOT / "foundation/hooks/validate-artifacts.py"), str(ROOT)],
         capture_output=True,
@@ -54,6 +54,41 @@ def test_gate_passes() -> list[str]:
     if run.returncode != 0 or "no failures" not in run.stdout:
         return [f"the artifact gate failed:\n{run.stdout}{run.stderr}"]
     return []
+
+
+def test_claudionor_loads_the_plugin() -> list[str]:
+    """#453/AC-1"""
+    text = (ROOT / "foundation/agents/claudionor.md").read_text(encoding="utf-8")
+    listed: dict[str, set[str]] = {}
+    key = ""
+    for line in text.split("---", 2)[1].splitlines():
+        if line.startswith("  - "):
+            listed.setdefault(key, set()).add(line[4:].strip())
+        else:
+            key = line.split(":")[0]
+    skills = ("designing", "writing", "reviewing", "debugging")
+    rules = ("simplest-shape", "framework-adoption", "tool-definitions", "loop-bounds", "evaluation", "tracing")
+    docs = (
+        "choosing-the-shape",
+        "frameworks",
+        "tools",
+        "agent-loop",
+        "context-and-memory",
+        "multi-agent",
+        "evaluation",
+        "observability",
+        "cost-and-latency",
+    )
+    expected = {
+        "skills": [f"{NAME}:{verb}-llm-systems" for verb in skills],
+        "references": [f"{NAME}:rules/{rule}.md" for rule in rules] + [f"{NAME}:docs/{doc}.md" for doc in docs],
+    }
+    return [
+        f"claudionor.md does not list {entry} in {field}:"
+        for field, entries in expected.items()
+        for entry in entries
+        if entry not in listed.get(field, set())
+    ]
 
 
 def test_catalogued() -> list[str]:
@@ -140,7 +175,7 @@ def test_routes() -> list[str]:
 
 if __name__ == "__main__":
     failures = []
-    for test in (test_gate_passes, test_catalogued, test_references_stay_downstream_of_nothing, test_routes):
+    for test in (test_gate_passes, test_claudionor_loads_the_plugin, test_catalogued, test_references_stay_downstream_of_nothing, test_routes):
         errors = test()
         print(f"{'ok  ' if not errors else 'FAIL'}  {test.__name__}")
         failures += errors

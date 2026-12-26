@@ -32,7 +32,7 @@ A plugin may reference another by the name the marketplace gives it, as `ahrena-
 
 ## Install the agency
 
-The agency is twelve plugins from the `ahrena` marketplace, plus one per language, infrastructure tool or cloud the repository uses.
+The agency is thirteen plugins from the `ahrena` marketplace, plus one per language, infrastructure tool or cloud the repository uses.
 
 | Plugin | What it is |
 |---|---|
@@ -48,6 +48,7 @@ The agency is twelve plugins from the `ahrena` marketplace, plus one per languag
 | `ahrena-engineering-security` | Janus, the six security review disciplines, and the rule that nothing sensitive leaves the layer that owns it |
 | `ahrena-contributing` | Issue, plan, branch, commit and pull request rules |
 | `ahrena-foundation` | What an artifact is, and the skills that create and review them |
+| `ahrena-engineering-llm-systems` | No agent: how an LLM system is designed, built, reviewed and debugged, which Claudionor in `ahrena-foundation` loads |
 
 The language, infrastructure and cloud plugins bring skills, not agents: an agent is a responsibility, a technology is a skill. The executors load the language skills for the code they write, Apollo among them for work in a language that is not one layer of a build, and Helios loads the Terraform and cloud skills with its own:
 
@@ -65,7 +66,7 @@ The language, infrastructure and cloud plugins bring skills, not agents: an agen
 
 The installer enables the ones whose marker file sits at the repository root (`pyproject.toml`, `requirements.txt` or `setup.py`; `tsconfig.json` or `package.json`; `go.mod`; `Cargo.toml`; `main.tf`, `versions.tf`, `terraform.tf` or `.terraform.lock.hcl`; `cdk.json` or `samconfig.toml`; `cloudbuild.yaml` or `.gcloudignore`; `azure.yaml` or `host.json`; a `.github/workflows/` directory), or the ones `--language` names.
 
-`ahrena-engineering-llm-systems` brings no agent and has no marker file: it holds how an LLM system is built, starting with the shape it takes (`docs/choosing-the-shape.md`) and whether it uses a framework (`docs/frameworks.md`), for Claudionor in `ahrena-foundation` to load. The installer does not enable it yet; install it by name.
+`ahrena-engineering-llm-systems` brings no agent and has no marker file: it holds how an LLM system is built, starting with the shape it takes (`docs/choosing-the-shape.md`) and whether it uses a framework (`docs/frameworks.md`), for Claudionor in `ahrena-foundation` to load. The installer enables it with `ahrena-foundation`, because Claudionor's skills come from it.
 
 From the root of your repository, with no checkout and no plugin installed:
 

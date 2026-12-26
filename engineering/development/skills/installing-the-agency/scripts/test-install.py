@@ -82,6 +82,11 @@ def test_fresh_repo_writes_exact_shape() -> None:
         assert "ahrena:agency:start" in (c.root / "CLAUDE.md").read_text(encoding="utf-8"), "fresh: directive written"
 
 
+def test_core_includes_llm_systems() -> None:
+    """#453/AC-3: the llm-systems plugin is installed with the core."""
+    assert "ahrena-engineering-llm-systems" in AGENCY["plugins"], "core: llm-systems listed"
+
+
 def test_default_writes_every_file_present() -> None:
     with Case() as c:
         c.run()
