@@ -32,17 +32,37 @@ Two verdicts. A blocking finding, a file and a line the change touched with the
 failure it causes, is request changes and `failure`. Everything else is approve
 and `success`: questions, deferrable findings, unchecked conditions and
 follow-ups are written in the body and hold nothing, and the review opens no
-issue for any of them. This amends the verdict paragraph of `ADR-013`, whose
+issue for any of them while the pull request is open. A follow-up, an item the
+change leaves to other work, is filed only after the pull request has merged on
+main, by the run that landed it, labelled `argos:follow-up`, and never in a
+repository that lacks that label; nothing filed before then says the change
+landed. What the review could not verify, a tool or a script that could not run
+included, is written in the verdict as not verified and is never filed. A claim
+about how a cloud service or a library behaves is a finding only with the
+official documentation the review read, cited on the finding, and a source the
+change already cites is read before the review contradicts it. On Barte's infra
+pull requests #842 and #843 the review filed infra#849 and #850 to say only that
+`check-exposure.py` could not run, filed follow-ups saying the pull request had
+landed while it was still open, and raised infra#848 on a claim that
+`aws:SourceArn` scopes an ECS task role per cluster, which the AWS page the
+pull request cited contradicts. This amends the verdict paragraph of `ADR-013`, whose
 landing decision and whose merge gate stand unchanged: Argos is still the merge
 gate, through a required `argos/verdict`.
 
 The review runs once per head, after every check on it has finished green. A
 red or pending check makes the head not ready, with no round spent, and a
 caller's local gate does not stand in for a check the forge is still running.
+A pull request in conflict with its base is not ready either, and a mergeable
+state the forge has not computed yet is read again, never taken as clean.
+Fixing either is the owner's: on an Athena pull request, the layer's executor
+takes the failing check or the rebase.
 A head that carries a verdict, or a base-only update of one, is not reviewed
 again. Where the repository's CI runs Argos, that run is the review, and Athena
 reads its verdict instead of calling Argos herself, on the small path as on the
-large.
+large. A decider that failed or ran out of quota beside the verdict is recorded
+in it and never starts a second review; a second review is a person's call on a
+change the decider read as high or critical risk. What goes back to an executor
+from a review is its blocking findings only.
 
 What a script decides is not a finding: the title, the commit messages, the
 criteria format, lint, types, tests and every detector. Comments are among them:

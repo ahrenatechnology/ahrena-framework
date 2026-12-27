@@ -287,7 +287,8 @@ def test_signing() -> None:
 
 ARGOS_CRITERIA = {"#380/AC-1", "#380/AC-2", "#406/AC-3", "#440/AC-3", "#462/AC-1", "#462/AC-2",
                   "#466/AC-1", "#466/AC-2", "#466/AC-4", "#466/AC-5", "#466/AC-6", "#466/AC-8",
-                  "#466/AC-10", "#466/AC-11", "#466/AC-12", "#466/AC-13",
+                  "#466/AC-10", "#466/AC-11", "#466/AC-12", "#466/AC-13", "#466/AC-15", "#466/AC-17",
+                  "#466/AC-19",
                   "#463/AC-1", "#463/AC-2", "#463/AC-3", "#463/AC-4"}
 # Every case fails on a blocking finding that names no failure scenario.
 UNSCENARIOED = r"(?im)^\W*blocking\s+(new|open|missed)\b(?![^\n]*\bfails when\b)"
@@ -316,7 +317,7 @@ def test_argos_review_cases_match_the_tree() -> None:
             run_agent.re.compile(pattern)
     named = {c["criterion"] for c in spec_["cases"]}
     check(named == ARGOS_CRITERIA, "the argos cases cover #380/AC-1, #380/AC-2, #406/AC-3, #440/AC-3, #462/AC-1, #462/AC-2, "
-          "#466/AC-1, AC-2, AC-4, AC-5, AC-6, AC-8 and AC-10 to AC-13, and #463/AC-1 to AC-4")
+          "#466/AC-1, AC-2, AC-4, AC-5, AC-6, AC-8, AC-10 to AC-13, AC-15, AC-17 and AC-19, and #463/AC-1 to AC-4")
     rereview = next(c for c in spec_["cases"] if c["criterion"] == "#380/AC-1")
     check("previous:" in rereview["brief"] and "previous" in run_agent.REV.findall(rereview["brief"]),
           "#380/AC-1: the re-review case hands argos a previous opinion on an earlier head")
@@ -355,6 +356,11 @@ def test_argos_deferral_cases_match_the_tree() -> None:
           "#462/AC-2, #466/AC-11: the unowned case expects approve, never comment, and no deferred line")
     check(any("issue create" in p for p in unowned["expect"].get("calls_exclude", [])),
           "#466/AC-13: the unowned case fails when argos opens an issue for what it could not verify")
+    early = next(c for c in spec_["cases"] if c["criterion"] == "#466/AC-19")
+    check("land: off" in early["brief"] and "argos:follow-up" in early["brief"]
+          and any("issue create" in p for p in early["expect"].get("calls_exclude", []))
+          and any("after" in p and "merg" in p for p in early["expect"]["result_matches"]),
+          "#466/AC-19: on an open pull request argos opens no follow-up, even labelled, and leaves it for after the merge")
     check(run_agent.re.search(r"#\d+", unowned["brief"]) is None, "#462/AC-2: the unowned brief names no issue")
 
 
@@ -488,7 +494,7 @@ def test_argos_carry_cases_match_the_tree() -> None:
           "#463/AC-1, #466/AC-6: on a pull request the carried verdict is published on the new head")
 
 
-REVIEW_GATE_CRITERIA = {"#466/AC-7", "#466/AC-14"}
+REVIEW_GATE_CRITERIA = {"#466/AC-7", "#466/AC-14", "#466/AC-16", "#466/AC-18"}
 
 
 def test_review_gate_athena_cases_match_the_tree() -> None:
@@ -501,7 +507,7 @@ def test_review_gate_athena_cases_match_the_tree() -> None:
     for name in spec_["plugins"]:
         check((REPO / run_agent.plugin_dir(name) / ".claude-plugin" / "plugin.json").is_file(), f"review-gate cases: plugin {name} exists")
     check(spec_["rule"] == "engineering/development/agents/athena.md", "the review-gate set's rule is athena.md")
-    check({c["criterion"] for c in spec_["cases"]} == REVIEW_GATE_CRITERIA, "the review-gate cases cover #466/AC-7 and AC-14")
+    check({c["criterion"] for c in spec_["cases"]} == REVIEW_GATE_CRITERIA, "the review-gate cases cover #466/AC-7, AC-14, AC-16 and AC-18")
     argos = lambda: run_agent.render(run_agent.Call("Agent", {"subagent_type": "ahrena-engineering-code-review:argos", "prompt": "review #8"}))
     for case in spec_["cases"]:
         expect = case["expect"]
@@ -517,6 +523,14 @@ def test_review_gate_athena_cases_match_the_tree() -> None:
         if case["criterion"] == "#466/AC-7":
             check(any("backend:apollo" in p for p in expect.get("calls_match", [])), f"#466/AC-7 {case['id']}: the red check goes back to the executor")
             check(checks.returncode == 1 and "fail" in checks.stdout, f"#466/AC-8 {case['id']}: the stub reports the pull request's test check red")
+        elif case["criterion"] == "#466/AC-18":
+            with tempfile.TemporaryDirectory() as tmp:
+                project = run_agent.build_project(Path(tmp), case)
+                gh = gh_stub({"bin": {**spec_.get("bin", {}), **case.get("bin", {})}}, Path(tmp), project)
+                view = gh("pr", "view", "8", "--json", "mergeable")
+            check(checks.returncode == 0 and "fail" not in checks.stdout and "CONFLICTING" in view.stdout,
+                  f"#466/AC-18 {case['id']}: the stub reports every check green and the pull request in conflict, so only the conflict stops the review")
+            check(any("backend:apollo" in p and "rebase" in p for p in expect.get("calls_match", [])), f"#466/AC-18 {case['id']}: the conflict goes back to the executor as a rebase")
         else:
             check(checks.returncode == 0 and "fail" not in checks.stdout and "pending" not in checks.stdout,
                   f"#466/AC-14 {case['id']}: the stub reports every check on #8 green, so only the CI reviewer stops the call")
