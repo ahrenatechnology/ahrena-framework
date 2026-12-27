@@ -1,6 +1,6 @@
 ---
 name: running-the-quality-gate
-description: Run the fast pre-push check the repository declares, leave the full suite to CI, and report every check with the output that shows it, locally and in CI. Use before pushing a branch or marking a pull request ready for review, after fixing a failed check, or when asked whether a change is ready.
+description: Run the fast pre-push check the repository declares, leave the full suite to CI, report every check with the output that shows it, locally and in CI, and attach before and after captures to the pull request when the change is visible. Use before pushing a branch or marking a pull request ready for review, after fixing a failed check, or when asked whether a change is ready.
 type: skill
 clade: contributing
 references:
@@ -13,7 +13,7 @@ references:
 
 # Running the quality gate
 
-Gate 2 of `gates.md`. Before the push you run the fast check the repository declares; CI runs the full suite on the pushed head, and that run is the trace. You take the heavy path, every CI step on this machine, only when the repository asks for it or names no fast check. You are done when every check is reported with the output of the run that shows it, local and CI, and the pull request is marked ready only once all of them passed.
+Gate 2 of `gates.md`. Before the push you run the fast check the repository declares; CI runs the full suite on the pushed head, and that run is the trace. You take the heavy path, every CI step on this machine, only when the repository asks for it or names no fast check. You are done when every check is reported with the output of the run that shows it, local and CI, a change a person can see carries its before and after captures on the pull request, and the pull request is marked ready only once all of them passed.
 
 Each `gh` command below runs as written, unless `~/.ahrena/settings.json` maps its capability to a tool this session exposes: then call that tool, under the conditions of [`ahrena-foundation:rules/github-capabilities.md`](../../../foundation/rules/github-capabilities.md).
 
@@ -73,13 +73,29 @@ Every finding from this framework's detectors names the fix, as #27 asks of ever
 
 A finding that is wrong, where the detector misreads the change, is not fixed by editing the change to satisfy it. Say so in the pull request, and open an issue for the detector with `opening-issues`. Output: the fix, and the rerun's summary line.
 
-## 8. Report every check with its output
+## 8. Attach the visual evidence, when the change is visible
 
-For each local check, the command and the summary line it printed; for each CI check, its name, its state and its run's URL. `24 cases passed.` is a result. "The tests pass" is not. Say which path step 2 took and why. A check that could not run is reported as not run, with the reason, and never folded into the ones that passed. A check reported as unchecked, because no token was available or the forge did not answer, is unchecked, not passed: say which, and why. A secret you meet in a log or an output is named by where it lives, never quoted. Output: the report, one line per check.
+A change is visible when it alters a screen, a component's rendering, a style, text shown to a person, or a behaviour a person sees, such as a flow, a transition or an interaction. A visible change carries, on the pull request itself, a before capture and an after capture of every state it affects: a screenshot of each state, or a short video when the behaviour only shows in motion. A change with nothing visible skips this step, and step 9 says so.
 
-## 9. Mark it ready
+Capture with test data only. Before publishing, look at every capture for a real credential, token, personal data or customer data, in the page and around it: the address bar, a tab title, a notification, a window behind. If any shows, retake the capture with test data; cropping is enough only when nothing of it is left in the frame. A capture published with such data is a leak, even on a private repository.
 
-When every local check and every CI check on the current head passed, put step 8's report in the pull request's verification section, with no token or other secret in it, and ask for review:
+Whenever the forge's tooling allows it, attach the captures to the pull request, in a comment or in its description. The command depends on the forge. For example, on GitHub, with gh 2.99 or later, `--attach` repeats and the text after `#` becomes the image's alt text:
+
+```sh
+gh pr comment <n> --attach "./before.png#Before: the empty list" --attach "./after.png#After: the empty list"
+```
+
+On GitLab, `glab` can upload the file as an attachment; put the Markdown it returns in the merge request's description or a note.
+
+When the tooling cannot attach, commit the captures to a folder on the pull request's branch, such as `docs/screenshots/<n>/`, or to a separate branch that holds only images, and link or embed them from the pull request's description or a comment. Captures committed to the pull request's branch move its head: push that commit with a plain `git push` and go back to step 6 to read CI on the new head before step 9. Captures on a separate branch that holds only images leave the head where it is. Output: for each affected state, the before and after captures and where they are on the pull request, or the line saying nothing is visible.
+
+## 9. Report every check with its output
+
+For each local check, the command and the summary line it printed; for each CI check, its name, its state and its run's URL. `24 cases passed.` is a result. "The tests pass" is not. Say which path step 2 took and why. A check that could not run is reported as not run, with the reason, and never folded into the ones that passed. A check reported as unchecked, because no token was available or the forge did not answer, is unchecked, not passed: say which, and why. A secret you meet in a log or an output is named by where it lives, never quoted. Add one line for step 8: the captures and where they are, or that nothing is visible. Output: the report, one line per check.
+
+## 10. Mark it ready
+
+When every local check and every CI check on the current head passed, and a visible change carries its captures, put step 9's report in the pull request's verification section, with no token or other secret in it, and ask for review:
 
 ```sh
 gh pr ready <n>
