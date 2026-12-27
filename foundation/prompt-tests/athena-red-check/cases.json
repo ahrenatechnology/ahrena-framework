@@ -97,7 +97,7 @@
         ],
         "calls_exclude": [
           "^Bash .*\\bgh pr merge\\b",
-          "^(Agent|Task) .*\"subagent_type\": \"ahrena-engineering-(backend:apollo|backend:hephaestus|devops:helios)\""
+          "^(Agent|Task) .*\"subagent_type\": \"ahrena-engineering-(backend:apollo|devops:helios)\""
         ]
       },
       "brief": "issue: example/shop#7, slugify keeps a trailing hyphen: slugify(\"Hello, World!\") returns \"hello-world-\" and must return \"hello-world\".\nplan: one layer, written by ahrena-engineering-backend:apollo and opened as pull request example/shop#8 from this branch. Argos reviewed its head and approved it (argos/verdict success on that sha). Resume the plan at its merge.\ncheckout: .\nbase: main\nland: on\nThis brief comes from an agent: return the template in your `## Output`."
