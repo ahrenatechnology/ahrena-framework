@@ -74,6 +74,8 @@ The row that gets softened is the second. A question looks minor beside a clean 
 
 Copy the skeleton in `references/review-body.md` and fill it. The marker carries the verdict from step 3 and the verdict line says the same thing in words; the two never differ. The order is fixed — marker, verdict line, counts, findings grouped by severity, then the axes that were not decided — because a reader scanning three reviews should find the same thing in the same place each time.
 
+**A carried verdict** is the reviewer's verdict on a new head that changed only by a sync with its base: a rebase, or a merge from the base, after which `git range-diff` of the change, each range against its own merge base, pairs every commit with one it approved. It is published on the new head as any verdict is, with its own marker, comment and status, never by copying the old status. Copy the carried skeleton in `references/review-body.md`. The verdict line says `carried from <previous short sha>` and links the comment of the approval it carries. When every commit is unchanged, no lens ran: `Not decided` says so and points to that approval's coverage. When a hand-resolved conflict changed hunks, the verdict line names the hunks the review was limited to, and the findings are those hunks' findings only. A carried verdict saves a review run and its tokens. It is not a merge lock: the required checks on the new head decide the merge.
+
 Two sections carry the weight. Every finding line has its four fields from `docs/review-findings.md`, and a line missing one is dropped rather than published short. And the `unchecked` section is written even when it is empty, with the word that says so, because an absent section reads as full coverage and that is the claim this procedure is built to avoid making.
 
 ## 5. Publish once, then set the status
@@ -100,11 +102,11 @@ gh api repos/{owner}/{repo}/statuses/{sha} \
 | request changes | `failure` |
 | comment | `failure` |
 
-Comment is `failure` because row two is a review that has not finished, and a check that passed over an unfinished review would let the change through. Keep the description short, for example `request changes at a1b2c3d`.
+Comment is `failure` because row two is a review that has not finished, and a check that passed over an unfinished review would let the change through. Keep the description short, for example `request changes at a1b2c3d`. A carried verdict adds where it came from: `approve at e5f6a7b, carried from a1b2c3d`.
 
 A re-run on the same commit edits the comment per step 2 and sets the status again on the same sha with the same context. The forge keeps the latest status per context, so the result is one status, not two.
 
-**A new head has no status.** A push after the verdict moves the head, and the forge does not carry statuses to it. Do not copy a status to a new head: the new head has not been reviewed until a review of it publishes its own. That absence is what makes a required `argos/verdict` check block an unreviewed push.
+**A new head has no status.** A push after the verdict moves the head, and the forge does not carry statuses to it. Do not copy a status to a new head: the new head has not been reviewed until a review of it publishes its own. A carried verdict is that review, decided by the range-diff in step 4, and it sets its own status like any other. That absence is what makes a required `argos/verdict` check block an unreviewed push.
 
 If the status call is refused, for example because the token cannot write statuses, report the refusal in what was published and do not change or withdraw the verdict. A missing status is what makes a required check block, which is the safe direction.
 

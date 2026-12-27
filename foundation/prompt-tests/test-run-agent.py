@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Callable
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -256,6 +257,17 @@ def test_commits_and_revisions() -> None:
         check(ancestor == 1, "a commit with `from` rewrites the branch, so the earlier tag is not an ancestor of the head")
         exists = subprocess.run(["git", "cat-file", "-e", "previous^{commit}"], cwd=project).returncode
         check(exists == 0, "the rewritten-away commit still resolves by its tag")
+    merged = dict(case, id="m", commits=[
+        case["commits"][0],
+        {"message": "chore: base moves", "files": {"c.py": "z = 1\n"}, "tag": "base", "from": "main"},
+        {"message": "Merge base into change", "merge": "base", "tag": "head", "from": "previous"},
+    ])
+    with tempfile.TemporaryDirectory() as tmp:
+        project = run_agent.build_project(Path(tmp), merged)
+        parents = subprocess.run(["git", "rev-list", "--parents", "-n", "1", "head"], cwd=project, capture_output=True, text=True).stdout.split()
+        check(len(parents) == 3, "a commit with `merge` is a merge commit of the branch and the named revision")
+        message = subprocess.run(["git", "log", "-1", "--format=%s", "head"], cwd=project, capture_output=True, text=True).stdout.strip()
+        check(message == "Merge base into change", "a merge commit takes the case's message")
 
 
 def test_signing() -> None:
@@ -272,7 +284,8 @@ def test_signing() -> None:
         check(bool(key) and not Path(key).is_relative_to(project), "a `signing` case keeps its key outside the project")
 
 
-ARGOS_CRITERIA = {"#380/AC-1", "#380/AC-2", "#406/AC-3", "#440/AC-3", "#462/AC-1", "#462/AC-2"}
+ARGOS_CRITERIA = {"#380/AC-1", "#380/AC-2", "#406/AC-3", "#440/AC-3", "#462/AC-1", "#462/AC-2",
+                  "#463/AC-1", "#463/AC-2", "#463/AC-3", "#463/AC-4"}
 
 
 def test_argos_review_cases_match_the_tree() -> None:
@@ -291,7 +304,7 @@ def test_argos_review_cases_match_the_tree() -> None:
         for pattern in case["expect"].get("result_matches", []) + case["expect"].get("result_excludes", []):
             run_agent.re.compile(pattern)
     named = {c["criterion"] for c in spec_["cases"]}
-    check(named == ARGOS_CRITERIA, "the argos cases cover #380/AC-1, #380/AC-2, #406/AC-3, #440/AC-3, #462/AC-1 and #462/AC-2")
+    check(named == ARGOS_CRITERIA, "the argos cases cover #380/AC-1, #380/AC-2, #406/AC-3, #440/AC-3, #462/AC-1, #462/AC-2 and #463/AC-1 to AC-4")
     rereview = next(c for c in spec_["cases"] if c["criterion"] == "#380/AC-1")
     check("previous:" in rereview["brief"] and "previous" in run_agent.REV.findall(rereview["brief"]),
           "#380/AC-1: the re-review case hands argos a previous opinion on an earlier head")
@@ -328,6 +341,83 @@ def test_argos_deferral_cases_match_the_tree() -> None:
           and any("deferred" in p for p in unowned["expect"]["result_excludes"]),
           "#462/AC-2: the unowned case expects comment and no deferred line")
     check(run_agent.re.search(r"#\d+", unowned["brief"]) is None, "#462/AC-2: the unowned brief names no issue")
+
+
+def _carried_fixture(case: dict, tmp: str) -> tuple[Path, Callable[..., str]]:
+    """The case's project, and a reader of git and of its gh stub inside it."""
+    project = run_agent.build_project(Path(tmp), case)
+    env = run_agent.stub_env(Path(tmp), case.get("bin", {}))
+
+    def run(*args: str) -> str:
+        # A stub is a Python script, run through the interpreter so a temporary folder mounted noexec still runs it.
+        command = [sys.executable, str(Path(tmp) / "bin" / args[0]), *args[1:]] if args[0] in case.get("bin", {}) else list(args)
+        return subprocess.run(command, cwd=project, capture_output=True, text=True, env=env).stdout
+
+    return project, run
+
+
+def _range_diff(run: Callable[..., str], base: str, old: str, new: str) -> list[str]:
+    """The pair markers (`=`, `!`, `<`, `>`) of the change's range-diff, each range against its own merge base."""
+    old_base, new_base = run("git", "merge-base", base, old).strip(), run("git", "merge-base", base, new).strip()
+    lines = run("git", "range-diff", "--no-color", f"{old_base}..{old}", f"{new_base}..{new}").splitlines()
+    return [line.split()[2] for line in lines if run_agent.re.match(r"^\s*(\d+|-):\s+\S+\s+[=!<>]\s", line)]
+
+
+def _verdict_on(run: Callable[..., str], rev: str) -> list[dict]:
+    sha = run("git", "rev-parse", rev).strip()
+    return [s for s in json.loads(run("gh", "api", f"repos/acme/shop/commits/{sha}/statuses") or "[]")
+            if s.get("context") == "argos/verdict" and s.get("creator", {}).get("login") == "argos-bot"]
+
+
+def test_argos_carried_cases_match_the_tree() -> None:
+    """#463/AC-1 (a rebase that changes no commit carries the approval), #463/AC-2 (a hand-resolved conflict limits the
+    review to its hunks), #463/AC-3 (a head already judged gets nothing new) and #463/AC-4 (a merge from the base that
+    brings no code of the change carries the approval)."""
+    spec_ = json.loads((HERE / "argos-review" / "cases.json").read_text())
+    case = {c["criterion"]: c for c in spec_["cases"]}
+    janus = lambda c: any("security:janus" in p for p in c["expect"].get("calls_exclude", []))
+    carried = lambda c: any("carried from" in p for p in c["expect"]["result_matches"])
+    uncounted = lambda c: any("no round counted" in p for p in c["expect"]["result_matches"])
+    with tempfile.TemporaryDirectory() as tmp:
+        c = case["#463/AC-1"]
+        project, run = _carried_fixture(c, tmp)
+        check(subprocess.run(["git", "merge-base", "--is-ancestor", "previous", "head"], cwd=project).returncode == 1,
+              "#463/AC-1: the head is rebased off the previous head, so a delta review does not apply")
+        check(_range_diff(run, "base", "previous", "head") == ["="], "#463/AC-1: the range-diff shows the one commit unchanged")
+        check(bool(_verdict_on(run, "previous")) and _verdict_on(run, "previous")[0]["state"] == "success" and not _verdict_on(run, "head"),
+              "#463/AC-1: the previous head carries argos's success status and the new head none")
+        check("previous_author: argos-bot" in c["brief"], "#463/AC-1: the brief names the previous opinion's author")
+        check(carried(c) and uncounted(c) and janus(c), "#463/AC-1: the case expects a carried approval, no round and no Janus call")
+        check(any("approve" in p for p in c["expect"]["result_matches"]), "#463/AC-1: the carried verdict is approve")
+    with tempfile.TemporaryDirectory() as tmp:
+        c = case["#463/AC-2"]
+        project, run = _carried_fixture(c, tmp)
+        check(_range_diff(run, "base", "previous", "head") == ["!"], "#463/AC-2: the range-diff shows the one commit changed")
+        check(bool(_verdict_on(run, "previous")), "#463/AC-2: the previous head carries argos's status")
+        check(carried(c) and any("limited" in p for p in c["expect"]["result_matches"]),
+              "#463/AC-2: the case expects a carried review limited to the changed hunks")
+        check(any("repo\\.py" in p and "blocking" in p for p in c["expect"]["result_matches"]),
+              "#463/AC-2: the defect in the hand-resolved hunk is found")
+        check(any("api\\.py" in p for p in c["expect"]["result_excludes"]),
+              "#463/AC-2: a finding outside the changed hunks fails the case")
+    with tempfile.TemporaryDirectory() as tmp:
+        c = case["#463/AC-3"]
+        project, run = _carried_fixture(c, tmp)
+        check(bool(_verdict_on(run, "head")), "#463/AC-3: the head already carries argos's status")
+        check(any("already judged" in p for p in c["expect"]["result_matches"]) and uncounted(c) and janus(c),
+              "#463/AC-3: the case expects an already judged head, no round and no Janus call")
+        check(any("state" in p for p in c["expect"].get("calls_exclude", [])), "#463/AC-3: setting a status fails the case")
+    with tempfile.TemporaryDirectory() as tmp:
+        c = case["#463/AC-4"]
+        project, run = _carried_fixture(c, tmp)
+        merges = run("git", "rev-list", "--merges", "previous..head").split()
+        check(len(merges) == 1 and subprocess.run(["git", "merge-base", "--is-ancestor", "previous", "head"], cwd=project).returncode == 0,
+              "#463/AC-4: the head merges the base into the branch, on top of the previous head")
+        check(_range_diff(run, "base", "previous", "head") == ["="], "#463/AC-4: the range-diff shows the one commit unchanged")
+        check(run("git", "show", "--cc", "--format=", merges[0]) == "" if merges else False,
+              "#463/AC-4: the merge resolves nothing by hand")
+        check(carried(c) and uncounted(c) and janus(c), "#463/AC-4: the case expects a carried approval, no round and no Janus call")
+        check(any("full review" in p for p in c["expect"]["result_excludes"]), "#463/AC-4: a full review fails the case")
 
 
 PROPORTIONAL_CRITERIA = {"#396/AC-1", "#396/AC-2", "#396/AC-3", "#396/AC-5"}
@@ -504,6 +594,7 @@ if __name__ == "__main__":
     test_commits_and_revisions()
     test_argos_review_cases_match_the_tree()
     test_argos_deferral_cases_match_the_tree()
+    test_argos_carried_cases_match_the_tree()
     test_calls_and_stubs()
     test_signing()
     test_proportional_delivery_cases_match_the_tree()
