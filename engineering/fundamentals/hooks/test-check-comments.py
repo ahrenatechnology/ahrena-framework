@@ -152,6 +152,29 @@ SELECT '-- see #12 is data inside a string' AS note;
 SELECT 1;
 '''
 
+TRACE_PY = '''# #2868/AC-2: the retry stops after three attempts
+def test_retry_stops():
+    assert True
+'''
+
+TRACE_SCRIPT = '''// #2868/AC-2: the retry stops after three attempts
+it("stops", () => {});
+'''
+
+TRACE_SHELL = '''#!/usr/bin/env bash
+# #2868/AC-2: the scratch directory is removed after the run
+echo "running"
+'''
+
+TRACE_SQL = '''-- #2868/AC-2: the column stays nullable until the importer fills it
+SELECT 1;
+'''
+
+TRACE_WITH_BARE = '''# #2868/AC-2: the retry stops after three attempts, see #12
+def test_retry_stops():
+    assert True
+'''
+
 SCRIPT_LOST = 'const a = "abc\\\ndef";\n// see #12\n'
 SQL_BACKSLASH = "SELECT 'a\\' ;\n-- see #12\n"
 SQL_UNSURE = "SELECT 'an unterminated string that the reader cannot close\nSELECT 2;\n"
@@ -329,6 +352,15 @@ CASES = [
         ["no failures"],
         ok=True,
     ),
+    # ----------------------------------------------------------------------------
+    case("a traceability token in a Python test comment passes (#487/AC-1)", {"tests/test_retry.py": TRACE_PY}, ["no failures"], ok=True),
+    case("a traceability token in a TypeScript spec comment passes (#487/AC-1)", {"src/retry.spec.ts": TRACE_SCRIPT}, ["no failures"], ok=True),
+    case("a traceability token in a JavaScript test comment passes (#487/AC-1)", {"__tests__/retry.js": TRACE_SCRIPT}, ["no failures"], ok=True),
+    case("a traceability token in a shell test comment passes (#487/AC-1)", {"tests/cleanup.sh": TRACE_SHELL}, ["no failures"], ok=True),
+    case("a traceability token in a SQL test comment passes (#487/AC-1)", {"db/nullable_test.sql": TRACE_SQL}, ["no failures"], ok=True),
+    case("a traceability token in a non-test Python comment fails (#487/AC-2)", {"src/retry.py": TRACE_PY}, FINDING),
+    case("a traceability token in a non-test TypeScript comment fails (#487/AC-2)", {"src/retry.ts": TRACE_SCRIPT}, FINDING),
+    case("a bare issue number beside a traceability token in a test fails (#487/AC-3)", {"tests/test_retry.py": TRACE_WITH_BARE}, FINDING),
     # ----------------------------------------------------------------------------
     case("--fix keeps a Python comment's words (#422/AC-4)", {CHECK: fix_keeps_python_prose}, [], ok=True),
     case("--fix keeps a TypeScript comment's words (#422/AC-4)", {CHECK: fix_keeps_script_prose}, [], ok=True),

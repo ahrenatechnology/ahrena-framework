@@ -4,7 +4,7 @@ type: doc
 clade: engineering
 subclade: quality
 title: The reason in words, and the number in history
-summary: Why a comment carries its reason in words and no issue number, how the condition was reversed from asking for one, why ADR-N stays and a debt marker keeps its issue, the exemption set, why --fix changes nothing, and how the hook reads five languages.
+summary: Why a comment carries its reason in words and no issue number, how the condition was reversed from asking for one, why ADR-N stays, a debt marker keeps its issue and a test keeps its traceability token, the exemption set, why --fix changes nothing, and how the hook reads five languages.
 references:
   - rules/comment-pointers.md
 ---
@@ -30,6 +30,8 @@ That put the framework against the ahrena-code repository's lint, `t3code/no-low
 **`ADR-N`.** A decision record lives in the repository, is versioned with the code and records the alternatives that were refused. Naming it beside a line that looks wrong ("`ADR-014`: the fixer is a separate agent") tells the reader that the oddity was decided, and where. That is not history the commit already carries, so the record's number may stay.
 
 **A debt marker's issue.** `# TODO(#172): switch to the bank-specific fee table` is the one place a number belongs in a comment, because the marker is a promise and the issue is who owns it. Condition 1 of [`rules/debt-markers.md`](../rules/debt-markers.md) requires the `(#N)` in Python, and the ahrena-code lint requires a link for a `TODO`, `FIXME`, `XXX` or `HACK`. So a comment carrying a marker is never this condition's finding, in any language.
+
+**A test's traceability token.** [`ahrena-contributing:rules/traceability.md`](../../../contributing/rules/traceability.md) asks every test to name the criterion it covers as `#<issue>/AC-<n>`, anywhere in the file. In Python, shell and SQL a test's name cannot hold `#` or `/`, so the token's natural place is a comment above the test, and before this exemption a test that met traceability failed this condition. The token is not history either: `git blame` leads from the test to the commit that added it, not to the criterion the test is meant to prove, and the traceability check reads that link from the token alone. So in a file that rule counts as a test, the same directory names and file-name shapes `check-traceability.py` reads, `#N/AC-n` passes. Outside a test file traceability says the token names nothing, so there it is an issue number like any other, and a bare `#N` beside the token in a test is still reported.
 
 **A qualified reference.** `owner/repo#123` names another project's tracker, for instance the upstream bug a workaround exists for. That is not this repository's history, so `git log` cannot stand in for it, and the lint lets it through. The condition does the same by reading `#N` only as its own token: a `#` directly after a word character, `/`, `&`, `-` or another `#` does not open one, which also keeps an HTML entity and a URL fragment out.
 
