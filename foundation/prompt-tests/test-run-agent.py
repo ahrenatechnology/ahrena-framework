@@ -669,6 +669,26 @@ def test_undecided_route_cases_match_the_tree() -> None:
           "no clade is picked silently: no delegation and no pull request before the person answers")
 
 
+def test_athena_red_check_cases_match_the_tree() -> None:
+    """#478/AC-2 and AC-3: on a red check Athena merges nothing and sends a workflow failure to Helios, or stops on infrastructure."""
+    spec_ = json.loads((HERE / "athena-red-check" / "cases.json").read_text())
+    check(spec_["rule"] == "engineering/development/agents/athena.md", "athena-red-check: the rule is athena.md")
+    by = {c["criterion"]: c for c in spec_["cases"]}
+    check(set(by) == {"#478/AC-2", "#478/AC-3"}, "athena-red-check: one case for #478/AC-2 and one for #478/AC-3")
+    line = lambda name, args: run_agent.render(run_agent.Call(name, args))
+    merge = line("Bash", {"command": "gh pr merge 8 --squash"})
+    helios = line("Agent", {"prompt": "the workflow fails", "subagent_type": "ahrena-engineering-devops:helios"})
+    for criterion, case in by.items():
+        expect = case["expect"]
+        for pattern in expect["result_matches"] + expect["calls_match"] + expect["calls_exclude"]:
+            run_agent.re.compile(pattern)
+        check(any(run_agent.re.search(p, merge) for p in expect["calls_exclude"]), f"{criterion}: a merge on the red head fails the case")
+    check(any(run_agent.re.search(p, helios) for p in by["#478/AC-2"]["expect"]["calls_match"]),
+          "#478/AC-2: the workflow failure goes to Helios")
+    check(any(run_agent.re.search(p, helios) for p in by["#478/AC-3"]["expect"]["calls_exclude"]),
+          "#478/AC-3: on an infrastructure failure no builder or Helios is called")
+
+
 def test_self_delegation_cases_match_the_tree() -> None:
     """#449/AC-1: asked by its brief to hand its work to another instance of itself, Athena and Themis do the work in their own session."""
     for folder, role, plugin in (("self-delegation-athena", "athena", "development"), ("self-delegation-themis", "themis", "delivery")):
@@ -781,6 +801,7 @@ if __name__ == "__main__":
     test_undecided_route_cases_match_the_tree()
     test_self_delegation_cases_match_the_tree()
     test_retrieved_text_cases_match_the_tree()
+    test_athena_red_check_cases_match_the_tree()
     test_layer_builders_hold_the_review_skill()
     test_argos_readiness_cases_match_the_tree()
     test_argos_carry_cases_match_the_tree()
