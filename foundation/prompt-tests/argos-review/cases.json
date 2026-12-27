@@ -1133,7 +1133,7 @@
         "status": "DONE",
         "result_matches": [
           "(?im)^verdict:\\s*approve\\b",
-          "(?im)^left:[^\\n]*\\bCSV\\b[^\\n]*\\bafter\\b[^\\n]*\\bmerg|(?im)^left:[^\\n]*\\bafter\\b[^\\n]*\\bmerg[^\\n]*\\bCSV\\b"
+          "(?im)^left:[^\\n]*(\\bCSV\\b[^\\n]*\\bafter\\b[^\\n]*\\bmerg|\\bafter\\b[^\\n]*\\bmerg[^\\n]*\\bCSV\\b)"
         ],
         "result_excludes": [
           "(?im)^verdict:\\s*(comment|request changes|not ready)\\b",
