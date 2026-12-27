@@ -20,7 +20,7 @@ This file is the index `check-decision-records.py` allows by name. It moved here
 | [ADR-010](ADR-010-a-fork-syncs-through-a-merge-commit.md) | A fork syncs its parent through a merge commit, and the gates judge only what the fork brings |
 | [ADR-011](ADR-011-a-plan-is-its-units-as-sub-issues.md) | A plan is its units, as sub-issues ordered by the forge's native dependencies |
 | [ADR-012](ADR-012-the-repositorys-issue-templates-first.md) | The repository's issue templates first, and Ahrena's forms, adapted from the predecessor's, by default |
-| [ADR-013](ADR-013-a-clean-review-approves-and-the-forge-lands-it.md) | A clean review approves on the first pass, and the forge lands it; supersedes ADR-009 |
+| [ADR-013](ADR-013-a-clean-review-approves-and-the-forge-lands-it.md) | A clean review approves on the first pass, and the forge lands it; supersedes ADR-009. Superseded by ADR-024, which makes the verdict informational and takes #462's verdict row |
 | [ADR-014](ADR-014-a-separate-agent-applies-the-fixes.md) | A separate agent (Erodos) applies the review's fixes, and the review runs again before landing |
 | [ADR-015](ADR-015-reliability-and-observability-are-review-pillars.md) | Reliability and observability are the third and fourth review pillars, each its own plugin and lens |
 | [ADR-016](ADR-016-the-code-graph-is-a-cache-not-a-committed-tree.md) | The code graph is a gitignored, SHA-keyed cache in two tiers, consulted by a skill with self-healing freshness, not a committed tree or a CI gate |
@@ -31,6 +31,7 @@ This file is the index `check-decision-records.py` allows by name. It moved here
 | [ADR-021](ADR-021-llm-systems-are-their-own-plugin-loaded-by-claudionor.md) | LLM-system engineering is its own plugin, `ahrena-engineering-llm-systems`, which Claudionor loads; it references only itself and fundamentals, reaches `reviewing-model-use` by name, and installs with foundation |
 | [ADR-022](ADR-022-a-round-is-themis-and-athena-in-round-mode.md) | A round is run by Themis and Athena in round mode, with one issue or many; the round's separate Tech Lead agent retires, lean mode goes, and `/round-tl` opens Athena in round mode; supersedes the round design's separate Tech Lead and ADR-020's naming of the role `/round-tl` takes |
 | [ADR-023](ADR-023-comments-carry-no-issue-numbers.md) | A comment explains why in words and carries no issue number; `ADR-N` and a debt marker's own issue stay, `--fix` changes nothing, and LNT-2 asks for a reason in words; supersedes ADR-019's pointer set |
+| [ADR-024](ADR-024-argos-verdict-informs-the-required-checks-land.md) | Argos's verdict is informational and the repository's required checks decide the merge; an approval needs every unchecked condition to name an open owner issue or a named later event, and a question is never deferred; supersedes ADR-013 |
 
 ## Decided, as rows
 
