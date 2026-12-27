@@ -282,17 +282,20 @@ def is_test(rel: str) -> bool:
     return any(part in TEST_DIRS for part in parts[:-1]) or TEST_NAME.match(parts[-1]) is not None
 
 
-def _references(text: str, test: bool = False) -> bool:
-    """Whether a comment's own text carries an unquoted issue reference and no task marker.
-
-    In a test file the traceability token `#N/AC-n` is removed first: it names
-    the criterion the test covers, which git history does not record, the way a
-    debt marker's own `(#N)` names its issue. A bare `#N` beside it still counts.
-    """
+def _references(text: str) -> bool:
+    """Whether a comment's own text carries an unquoted issue reference and no task marker."""
     unquoted = QUOTED.sub("", text)
-    if test:
-        unquoted = TRACEABILITY_TOKEN.sub("", unquoted)
     return TASK_MARKER.search(unquoted) is None and ISSUE_REFERENCE.search(unquoted) is not None
+
+
+def _test_references(text: str) -> bool:
+    """The same question for a comment in a test file.
+
+    The traceability token `#N/AC-n` is removed first: it names the criterion
+    the test covers, which git history does not record, the way a debt marker's
+    own `(#N)` names its issue. A bare `#N` beside it still counts.
+    """
+    return _references(TRACEABILITY_TOKEN.sub("", QUOTED.sub("", text)))
 
 
 def _delegated(comment: str) -> bool:
@@ -304,7 +307,7 @@ def _delegated(comment: str) -> bool:
 
 def _offending(src: Source) -> Iterator[tokenize.TokenInfo]:
     """Each in-scope Python comment this condition flags: an issue reference, no exemption."""
-    test = is_test(src.rel)
+    references = _test_references if is_test(src.rel) else _references
     for token in _comments(src.text):
         line = token.start[0]
         if not src.in_scope(line):
@@ -312,7 +315,7 @@ def _offending(src: Source) -> Iterator[tokenize.TokenInfo]:
         comment = token.string
         if _exempt(comment) or _delegated(comment):
             continue
-        if _references(comment[1:], test):
+        if references(comment[1:]):
             yield token
 
 
@@ -815,13 +818,13 @@ def _exempt_other(comment: Comment, directives: re.Pattern) -> bool:
 def _other_offending(src: Source, reader: Reader, comments: list[Comment]) -> list[Comment]:
     """Each in-scope non-Python comment this condition flags: an issue reference, no exemption."""
     out: list[Comment] = []
-    test = is_test(src.rel)
+    references = _test_references if is_test(src.rel) else _references
     for comment in comments:
         if not src.touches(comment.line, comment.last):
             continue
         if _exempt_other(comment, reader.directives):
             continue
-        if _references(comment.body, test):
+        if references(comment.body):
             out.append(comment)
     return out
 
