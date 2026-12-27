@@ -66,6 +66,11 @@ that cannot name its file and line, its rule and condition number, the state
 observed and the change that resolves it is not published short — it is
 dropped, or rewritten as a question.
 
+**A carried verdict says so on the verdict line**: `approve — carried from
+commit `PREVIOUS-SHA`, which this commit repeats after a base-only update`, with
+the findings of that verdict copied as they stood. **A hunks review says what it
+read**: `reviewed the hunks commits `SHA` and `SHA` changed since `PREVIOUS-SHA``.
+
 **On a re-review, write the origin after the file and line**: `(new)`,
 `(open)` or `(missed)`, as the reviewer set it against the head of the previous
 opinion. A missed finding is on a line that did not change since that head.

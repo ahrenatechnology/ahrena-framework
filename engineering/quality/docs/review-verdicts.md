@@ -58,7 +58,7 @@ A commit status is something a ruleset can require. After the comment, the revie
 
 **Comment is `failure`** because row two is a review that has not finished. A required check that passed over a question, or an unchecked condition that names no owner, would let the change merge past exactly the hole the row exists to name.
 
-**A new head has no status.** The forge keeps statuses per commit, and a push moves the head to a commit nobody reviewed. The reviewer never copies a status forward. A required `argos/verdict` check therefore blocks an unreviewed head, and the same missing status is what a refused call leaves behind, which is the safe direction.
+**A new head has no status.** The forge keeps statuses per commit, and a push moves the head to a commit nobody reviewed. The reviewer never copies a status forward. A required `argos/verdict` check therefore blocks an unreviewed head, and the same missing status is what a refused call leaves behind, which is the safe direction. A base-only update is the one head the reviewer publishes on without a lens: when the range-diff shows every commit unchanged and the patch is the same, there is nothing new to read, and the reviewer publishes the verdict it already gave as `carried from` the earlier head. That is a decision about the new head, recorded on it, not a status copied forward; a commit that changed in a conflict gets a review of the hunks it changed.
 
 **Nothing here turns a ruleset on.** The skill shows a ruleset body that requires the context and says it is shown, not enabled. The repository owner decides whether and where to enable it, in evaluate enforcement first.
 

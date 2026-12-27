@@ -55,8 +55,11 @@ committed in order on a branch (`head_branch`, default `change`) cut from
 `main`: a review case whose change has a history, such as a re-review against
 the head an earlier opinion read. A commit with `from` resets that branch to
 the named revision first, so the next commits rewrite its history, as a rebase
-or a force-push does. The brief names a tagged commit as `{rev:<tag>}`,
-replaced with its full sha before the agent runs.
+or a force-push does. A commit with `merge` takes no files and merges that
+revision into the branch, a merge from the base; one with `advance` then moves
+`main` to it, locally and on `origin`, as a base that moved under the change
+does (#463/AC-4). The brief names a tagged commit as `{rev:<tag>}`, replaced
+with its full sha before the agent runs.
 
 The agents run with the plugins copied out of this checkout, with no project or
 user settings and no MCP server, so the prompt under test is the only build
@@ -303,9 +306,15 @@ def build_project(root: Path, case: dict) -> Path:
     for commit in case.get("commits", []):
         if commit.get("from"):
             git("checkout", "-q", "-B", case.get("head_branch", "change"), commit["from"], cwd=project)
-        write_files(project, commit["files"])
-        git("add", "-A", cwd=project)
-        git("commit", "-q", "-m", commit["message"], cwd=project)
+        if commit.get("merge"):
+            git("merge", "-q", "--no-ff", "-m", commit["message"], commit["merge"], cwd=project)
+        else:
+            write_files(project, commit["files"])
+            git("add", "-A", cwd=project)
+            git("commit", "-q", "-m", commit["message"], cwd=project)
+        if commit.get("advance"):
+            git("branch", "-f", "main", "HEAD", cwd=project)
+            git("push", "-q", "-f", "origin", "main", cwd=project)
         if commit.get("tag"):
             git("tag", commit["tag"], cwd=project)
     write_files(project, case.get("head_files", {}))

@@ -48,7 +48,7 @@ Take the head from step 1 of the review, not from the branch tip now. Keep the f
 
 List the comments this reviewer has published on the pull request and look for a marker with the same `ahrena-review:<pr>:<sha>` as the one from step 1, whatever its `verdict=`. Compare the shas by prefix, so a comment written with seven characters matches a later one written with forty.
 
-**A match** means this is a re-run on the same commit. Edit that comment in place, replacing its body, marker included: the verdict may be a different one. Nothing about a different state of the change is lost, because the verdict being overwritten is about the same commit.
+**A match** means this is a re-run on the same commit. A reviewer that returns the verdict a head already carries, as Argos does, re-runs there only to settle the questions a person answered. Edit that comment in place, replacing its body, marker included: the verdict may be a different one. Nothing about a different state of the change is lost, because the verdict being overwritten is about the same commit.
 
 **No match** means the head has moved, or this is the first review. Publish a new comment.
 
@@ -104,7 +104,7 @@ Comment is `failure` because row two is a review that has not finished, and a ch
 
 A re-run on the same commit edits the comment per step 2 and sets the status again on the same sha with the same context. The forge keeps the latest status per context, so the result is one status, not two.
 
-**A new head has no status.** A push after the verdict moves the head, and the forge does not carry statuses to it. Do not copy a status to a new head: the new head has not been reviewed until a review of it publishes its own. That absence is what makes a required `argos/verdict` check block an unreviewed push.
+**A new head has no status.** A push after the verdict moves the head, and the forge does not carry statuses to it. Do not copy a status to a new head: the new head has not been reviewed until a review of it publishes its own. That absence is what makes a required `argos/verdict` check block an unreviewed push. The one exception is a verdict the review carried: when `git range-diff` shows every commit of the new head unchanged against the head the verdict was given on and the two patch ids are equal, the review publishes that verdict on the new head, a new comment under its marker and the status with the description `carried from <previous short-sha>`. That is a review deciding the new head holds no new code, not a status copied forward.
 
 If the status call is refused, for example because the token cannot write statuses, report the refusal in what was published and do not change or withdraw the verdict. A missing status is what makes a required check block, which is the safe direction.
 

@@ -72,6 +72,8 @@ A reviewer may open a skill no route selected when the pull request's descriptio
 
 ## 3. Run the shipped detector over the changed Python files
 
+Every detector in this step decides its condition exactly, so its result is a check's, not a reader's. When the review gates the merge on the checks, as `ahrena-engineering-code-review:argos` does, a hit from a detector run here is handed back as that detector's result for the gate, never as a finding, and a failing required check stops the review before this skill runs. Any other caller writes the hits as the findings below.
+
 ```sh
 python3 engineering/fundamentals/hooks/check-structure.py --changed <base>...<head> path/to/changed.py
 ```
