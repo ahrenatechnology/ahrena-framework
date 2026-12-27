@@ -9,7 +9,7 @@ sample project the model sees is built from the installer's template and
 compared with what the installer writes. The model runs are not exercised: they
 need a credential, and what they do is what the set is for.
 
-Covers #377/AC-1, #377/AC-2, #377/AC-3 and #377/AC-4.
+Covers #377/AC-1, #377/AC-2, #377/AC-3, #377/AC-4 and #473/AC-3.
 
 Usage:
     python3 foundation/prompt-tests/test-run-directive.py
@@ -360,6 +360,29 @@ def test_the_printed_criterion_states_the_closed_set() -> None:
         check("and the like" not in text, f"AC-1: the {name} leaves no open set")
 
 
+def directive_sets() -> list[Path]:
+    """Every cases.json in the tree that pick-runner.py sends to run-directive.py."""
+    picker = importlib.util.spec_from_file_location("pick_runner", HERE / "pick-runner.py")
+    pick_runner = importlib.util.module_from_spec(picker)
+    picker.loader.exec_module(pick_runner)
+    return [p for p in sorted(HERE.glob("*/cases.json"))
+            if pick_runner.pick(json.loads(p.read_text(encoding="utf-8"))) == "run-directive.py"]
+
+
+def test_every_directive_set_survives_one_bad_sample() -> None:
+    """#473/AC-3: each directive set takes at least 3 samples per case, and one failed sample of 3 does not fail a case."""
+    sets = directive_sets()
+    check(CASES_PATH in sets, "#473/AC-3: the directive sets are found")
+    for path in sets:
+        t = json.loads(path.read_text(encoding="utf-8"))["threshold"]
+        name = path.parent.name
+        check(t["samples"] >= 3, f"#473/AC-3: {name} takes at least 3 samples per case")
+        check(run_directive.samples_for(None, t) >= 3, f"#473/AC-3: {name} runs at least 3 samples by default")
+        check(run_directive.case_passes(2, 3, t), f"#473/AC-3: {name} passes a case on 2 of 3 samples")
+        n = t["samples"]
+        check(run_directive.case_passes(n - 1, n, t), f"#473/AC-3: {name} passes a case with one of its {n} samples failed")
+
+
 def main() -> int:
     for test in (test_build_cases_enter_through_athena, test_non_build_cases_stay_out, test_set_has_both_kinds,
                  test_project_is_built_from_the_template, test_threshold_is_declared_first_and_decides,
@@ -368,7 +391,8 @@ def main() -> int:
                  test_any_acting_tool_before_athena_counts_as_acting,
                  test_read_only_bash_is_not_acting, test_read_only_bash_before_athena_passes_a_disguised_write_fails,
                  test_an_undecided_run_keeps_its_reason,
-                 test_main_with_jobs_reports_the_verdict, test_projects_are_built_in_the_main_thread, test_skill_names_the_command, test_the_printed_criterion_states_the_closed_set):
+                 test_main_with_jobs_reports_the_verdict, test_projects_are_built_in_the_main_thread, test_skill_names_the_command, test_the_printed_criterion_states_the_closed_set,
+                 test_every_directive_set_survives_one_bad_sample):
         test()
     failed = [label for label, ok in results if not ok]
     for label, ok in results:
