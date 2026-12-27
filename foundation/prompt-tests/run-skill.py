@@ -31,7 +31,8 @@ it works on. It is decided by scripts only, no judge model:
 positive passes when the model calls the Skill tool for the skill, a negative
 when it does not. Phrases may attach a sample text or code from the file.
 
-A case runs `--samples` times and passes when most samples pass. Exit 0 when
+A case runs `--samples` times (3 by default) and passes when most samples
+pass, so one bad sample of 3 does not fail it (#473). Exit 0 when
 every case passes, 1 when one fails, 2 when a run could not be decided. The
 model calls need a credential; CI runs them on the pull request that changes a
 set (`prompt-tests.yml`, #382). `test-run-skill.py` pins
@@ -41,7 +42,7 @@ the deciding logic against golden outputs and mutants of them, and
 Usage:
     python3 foundation/prompt-tests/run-skill.py foundation/prompt-tests/rewriting-ai-prose/cases.json
     python3 foundation/prompt-tests/run-skill.py foundation/prompt-tests/rewriting-ai-prose/triggers.json --jobs 4
-    python3 foundation/prompt-tests/run-skill.py <cases.json> --only checkout-default-mode --samples 3 --out report.md
+    python3 foundation/prompt-tests/run-skill.py <cases.json> --only checkout-default-mode --samples 1 --out report.md
 """
 
 from __future__ import annotations
@@ -319,7 +320,7 @@ def _arguments(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("cases", type=Path)
     parser.add_argument("--only", help="comma list of case or phrase ids")
-    parser.add_argument("--samples", type=int, default=1)
+    parser.add_argument("--samples", type=int, default=3, help="samples per case; a case passes on most of them")
     parser.add_argument("--jobs", type=int, default=3)
     parser.add_argument("--model")
     parser.add_argument("--out", type=Path)

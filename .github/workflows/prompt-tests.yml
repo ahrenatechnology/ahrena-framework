@@ -1,14 +1,17 @@
 name: prompt-tests
 
-# The prompt tests call a model, so they run apart from `validate`: only on a
-# pull request that adds or changes a set, and by hand for a named set (#382).
+# The prompt tests call a model, so they run apart from `validate`: on a pull
+# request that adds or changes a set, and by hand for a named set (#382).
 # Each changed `cases.json` goes to the runner its shape calls for; the job
 # fails when the runner exits non-zero, which is a failed or an undecided case.
+#
+# The job `run` is a required check on main (#472), so it reports on every
+# pull request: with no paths filter, the "Pick the sets to run" step decides
+# what runs, and a pull request that changes no set passes at once, saying so
+# (#473). Renaming the job strands the ruleset's required context.
 on:
   pull_request:
     types: [opened, synchronize, reopened]
-    paths:
-      - "foundation/prompt-tests/**/cases.json"
   workflow_dispatch:
     inputs:
       cases:
@@ -65,8 +68,17 @@ jobs:
         run: |
           if [ -n "$TOKEN" ]; then echo "present=true" >> "$GITHUB_OUTPUT"; fi
 
+      - name: Pass when no set changed
+        if: steps.sets.outputs.sets == ''
+        run: |
+          echo "No prompt-test set changed: no cases.json was added or changed, so nothing ran."
+          echo "Prompt tests: **no set changed**, nothing to run." >> "$GITHUB_STEP_SUMMARY"
+
+      # A run without the credential (a fork's pull request) passes with a
+      # warning: the required check is then green without a model call, and
+      # the set has to be run by hand (workflow_dispatch) before it lands.
       - name: Skip without the credential
-        if: steps.cred.outputs.present != 'true'
+        if: steps.cred.outputs.present != 'true' && steps.sets.outputs.sets != ''
         run: |
           echo "::warning::CLAUDE_CODE_OAUTH_TOKEN is not available to this run (a fork?). The prompt tests did not run."
           echo "Prompt tests **skipped**: no credential for this run." >> "$GITHUB_STEP_SUMMARY"

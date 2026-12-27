@@ -9,7 +9,7 @@ fail with the failure it was built to cause, so a case that can no longer fail
 is caught here and not on the day a model drops a fact. The model runs are not
 exercised: they need a credential, and what they do is what the test is for.
 
-Covers #365/AC-3, #365/AC-6, #365/AC-7 and #365/AC-9.
+Covers #365/AC-3, #365/AC-6, #365/AC-7, #365/AC-9 and #473/AC-2.
 
 Usage:
     python3 foundation/prompt-tests/test-run-skill.py
@@ -239,6 +239,22 @@ def test_helpers() -> None:
     check(run_skill.surviving_tells("Espero ter ajudado!", PATTERNS, ["chatbot-closer"]) == [], "a tell the case allows is not counted")
 
 
+def test_default_is_a_majority_of_three() -> None:
+    """#473/AC-2: with no --samples each case runs 3 times and passes on 2 of 3."""
+    args = run_skill._arguments(["cases.json"])
+    check(args.samples == 3, "#473/AC-2: --samples defaults to 3")
+    case = SPEC["cases"][0]
+    golden = sample(case)
+
+    def outcome(failed: list[bool]) -> list[tuple[run_skill.Sample, list[str]]]:
+        return [(golden, ["a failure"] if f else []) for f in failed]
+
+    _, two_of_three = run_skill.report_case("c", outcome([False, False, True]))
+    _, one_of_three = run_skill.report_case("c", outcome([False, True, True]))
+    check(two_of_three == 0, "#473/AC-2: 2 of 3 samples pass a case")
+    check(one_of_three == 1, "#473/AC-2: 1 of 3 samples fails a case")
+
+
 if __name__ == "__main__":
     test_goldens_pass()
     test_rewrite_cases_fail_when_a_fact_is_dropped()
@@ -253,6 +269,7 @@ if __name__ == "__main__":
     test_cases_match_the_data()
     test_triggers()
     test_helpers()
+    test_default_is_a_majority_of_three()
     for label, ok in results:
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")
     failed = [label for label, ok in results if not ok]
