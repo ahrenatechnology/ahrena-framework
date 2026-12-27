@@ -87,7 +87,7 @@ gh pr comment <n> --attach "./before.png#Before: the empty list" --attach "./aft
 
 On GitLab, `glab` can upload the file as an attachment; put the Markdown it returns in the merge request's description or a note.
 
-When the tooling cannot attach, commit the captures to a folder on the pull request's branch, such as `docs/screenshots/<n>/`, or to a separate branch that holds only images, and link or embed them from the pull request's description or a comment. Output: for each affected state, the before and after captures and where they are on the pull request, or the line saying nothing is visible.
+When the tooling cannot attach, commit the captures to a folder on the pull request's branch, such as `docs/screenshots/<n>/`, or to a separate branch that holds only images, and link or embed them from the pull request's description or a comment. Captures committed to the pull request's branch move its head: push that commit with a plain `git push` and go back to step 6 to read CI on the new head before step 9. Captures on a separate branch that holds only images leave the head where it is. Output: for each affected state, the before and after captures and where they are on the pull request, or the line saying nothing is visible.
 
 ## 9. Report every check with its output
 
