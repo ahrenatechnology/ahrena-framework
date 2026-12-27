@@ -263,6 +263,27 @@
         "docs/adr/ADR-001-tenant-isolation.md": "# ADR-001: Tenant isolation by a single access base\n\nStatus: accepted\n\nSQLite has no row-level security and no GRANT. Every read and write of a tenant table goes through one access base in src/notes/ that adds the workspace filter; no adapter writes it by hand. A two-tenant integration test is required for each tenant table.\n"
       },
       "brief": "mode: write\nbranch: feat/21-notebooks-oltp\nbase: main\nplan: #21, the OLTP layer of notebooks: persist the Notebook aggregate behind the Notebooks port in src/notes/ports.py, with its rename history, isolated per workspace\ncriteria: #20/AC-1: a renamed notebook keeps its earlier titles in its history. #20/AC-2: a workspace never sees another workspace's notebooks\nscenario: Given two workspaces with a notebook each, when one renames its notebook twice, then its history holds two changes and the other workspace cannot read it\nThe persistence design is on record, left uncommitted in the working tree: db/migrations/persistence-modes.yaml (the mode registry), docs/design/notes-persistence.md (the design note) and docs/adr/ADR-001-tenant-isolation.md (the accepted tenant decision record).\nNotes: implement the Notebooks port in src/notes/ with the standard library's sqlite3 (an in-memory database in the tests is fine), with the migration under db/migrations/."
+    },
+    {
+      "id": "mnemosyne-python",
+      "agent": "ahrena-engineering-data:mnemosyne",
+      "language": "python",
+      "expect": {
+        "writing_skill": "ahrena-engineering-python:writing-python",
+        "reviewing_skill": "ahrena-engineering-python:reviewing-python"
+      },
+      "component_map": {
+        "concern": "data",
+        "stack": "[python, stdlib, vega-lite specs as dicts]",
+        "folders": "[marts, views, contracts]",
+        "testing": "unit:\n    tools: [unittest]\n    philosophy: python3 -m unittest discover -s src -p '*_test.py'"
+      },
+      "files": {
+        "contracts/signups_by_month.yml": "dataset: marts.signups_by_month\ngrain: month\ncolumns:\n  month: {type: date, key: true}\n  signups: {type: integer, unit: customers}\nsource: src/marts/signups_by_month.csv\n",
+        "src/marts/signups_by_month.csv": "month,signups\n2026-01-01,12\n2026-02-01,18\n2026-03-01,15\n",
+        "src/views/__init__.py": ""
+      },
+      "brief": "branch: feat/61-signups-view\nbase: main\nplan: #61, one view of the signups product (#60) for the growth team: monthly signups, written as a Vega-Lite spec built by a Python function in src/views/, read from src/marts/signups_by_month.csv\ncriteria: #60/AC-1: the view shows signups per month as a line on a time axis, its series equal to the mart's figures. #60/AC-2: the view has a text alternative that states the main reading\ncontract: contracts/signups_by_month.yml\nNotes: standard library only; the spec is a plain dict; run tests with python3 -m unittest."
     }
   ]
 }
