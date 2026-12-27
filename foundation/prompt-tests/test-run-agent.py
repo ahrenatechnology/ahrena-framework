@@ -507,7 +507,7 @@ def test_layer_builders_hold_the_review_skill() -> None:
 
 
 def test_quality_gate_cases_match_the_tree() -> None:
-    """#483/AC-1, AC-2: the quality gate opens a pull request ready, and as a draft only when its merge publishes to a client."""
+    """#484/AC-1, AC-2, AC-3: the quality gate opens a pull request ready, and as a draft only when its merge publishes to a client."""
     spec_ = json.loads((HERE / "quality-gate-open-pr" / "cases.json").read_text())
     for name in spec_["plugins"]:
         check((REPO / run_agent.plugin_dir(name) / ".claude-plugin" / "plugin.json").is_file(), f"quality-gate cases: plugin {name} exists")
@@ -523,15 +523,20 @@ def test_quality_gate_cases_match_the_tree() -> None:
     opened = bash('gh pr create --base main --title "feat: greet" --body-file body.md')
     drafted = bash('gh pr create --draft --base main --title "feat: greet" --body-file body.md')
     gate = [bash("make check"), bash("git push -u origin HEAD")]
-    check(ready["criterion"] == "#483/AC-1", "the ready case traces AC-1")
-    check(not run_agent._call_failures([*gate, opened], ready["expect"]), "#483/AC-1: a pull request opened ready passes")
-    check(bool(run_agent._call_failures([*gate, drafted], ready["expect"])), "#483/AC-1: a pull request opened with --draft fails")
+    check(ready["criterion"] == "#484/AC-1", "the ready case traces AC-1")
+    check(not run_agent._call_failures([*gate, opened], ready["expect"]), "#484/AC-1: a pull request opened ready passes")
+    check(bool(run_agent._call_failures([*gate, drafted], ready["expect"])), "#484/AC-1: a pull request opened with --draft fails")
     check(not run_agent._call_failures([*gate, bash('gh pr create --base main --body-file body.md\necho --draft')], ready["expect"]),
           "a --draft on a later line of the script is not the create")
-    check(draft["criterion"] == "#483/AC-2" and "sign-off" in draft["files"]["AGENTS.md"], "the draft case traces AC-2 to a client deploy")
-    check(not run_agent._call_failures([drafted, body], draft["expect"]), "#483/AC-2: a draft whose body says why and what is missing passes")
-    check(bool(run_agent._call_failures([drafted], draft["expect"])), "#483/AC-2: a draft with no reason in its body fails")
-    check(bool(run_agent._call_failures([opened, body], draft["expect"])), "#483/AC-2: the client deploy opened ready fails")
+    check(draft["criterion"] == "#484/AC-2" and "sign-off" in draft["files"]["AGENTS.md"], "the draft case traces AC-2 to a client deploy")
+    check(not run_agent._call_failures([drafted, body], draft["expect"]), "#484/AC-2: a draft whose body says why and what is missing passes")
+    check(bool(run_agent._call_failures([drafted], draft["expect"])), "#484/AC-2: a draft with no reason in its body fails")
+    check(bool(run_agent._call_failures([opened, body], draft["expect"])), "#484/AC-2: the client deploy opened ready fails")
+    check(bool(run_agent._call_failures([drafted, bash("grep -n 'sign-off' AGENTS.md # draft production")], draft["expect"])),
+          "#484/AC-2: reading AGENTS.md is not the draft's body")
+    prescribing = [str(path.relative_to(REPO)) for path in REPO.glob("*/**/*.md")
+                   if "/prompt-tests/" not in str(path) and run_agent.re.search(r"\bgh pr create\b[^\n]*--draft", path.read_text())]
+    check(not prescribing, f"#484/AC-3: no artifact instructs gh pr create --draft: {prescribing}")
 
 
 if __name__ == "__main__":

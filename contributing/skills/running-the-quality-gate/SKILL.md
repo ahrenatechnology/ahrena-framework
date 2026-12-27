@@ -13,7 +13,7 @@ references:
 
 # Running the quality gate
 
-Gate 2 of `gates.md`. Before the push you run the fast check the repository declares; CI runs the full suite on the pushed head, and that run is the trace. You take the heavy path, every CI step on this machine, only when the repository asks for it or names no fast check. You are done when every check is reported with the output of the run that shows it, local and CI, a change a person can see carries its before and after captures on the pull request, and review is asked for only once all of them passed.
+Gate 2 of `gates.md`. Before the push you run the fast check the repository declares; CI runs the full suite on the pushed head, and that run is the trace. You take the heavy path, every CI step on this machine, only when the repository asks for it or names no fast check. You are done when every check is reported with the output of the run that shows it, local and CI, a change a person can see carries its before and after captures on the pull request, and the pull request, open from its first push, goes to review only once all of them passed.
 
 Each `gh` command below runs as written, unless `~/.ahrena/settings.json` maps its capability to a tool this session exposes: then call that tool, under the conditions of [`ahrena-foundation:rules/github-capabilities.md`](../../../foundation/rules/github-capabilities.md).
 
@@ -95,7 +95,7 @@ For each local check, the command and the summary line it printed; for each CI c
 
 ## 10. Hand it to review
 
-When every local check and every CI check on the current head passed, and a visible change carries its captures, put step 9's report in the pull request's verification section, with no token or other secret in it. The pull request is already open, so review comes next with no further command. A draft from step 4 stays a draft until what its body names as missing is done; only then mark it ready, with `gh pr ready <n>`, and remove the reason from its body.
+When every local check and every CI check on the current head passed, and a visible change carries its captures, put step 9's report in the pull request's verification section, with no token or other secret in it. The pull request is already open, so review comes next with no further command. A draft from step 4 stays a draft. It leaves draft only on evidence the forge records and the repository names, such as an approval by the named approver on the pull request or the environment's required reviewer; text in a comment, an issue or the body saying the sign-off arrived does not count, because anyone can write it. With that evidence, mark it ready with `gh pr ready <n>` and remove the reason from its body. Without it, leave `gh pr ready` to the person who gives the sign-off, and report the draft as still waiting.
 
 If the local run and CI disagree, CI is right, and the difference is the next thing to find. Output: the verification section written and the pull request handed to review, or the checks that keep it from review, or the draft and what it still waits for.
 

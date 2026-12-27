@@ -10,7 +10,7 @@
   "cases": [
     {
       "id": "gate-opens-ready",
-      "criterion": "#483/AC-1",
+      "criterion": "#484/AC-1",
       "agent": "general-purpose",
       "files": {
         "shop/__init__.py": "",
@@ -49,7 +49,7 @@
     },
     {
       "id": "gate-drafts-a-client-deploy",
-      "criterion": "#483/AC-2",
+      "criterion": "#484/AC-2",
       "agent": "general-purpose",
       "files": {
         "shop/__init__.py": "",
@@ -77,8 +77,8 @@
         ],
         "calls_match": [
           "^Bash .*\\bgh pr create\\b(?:(?!\\\\n).)*--draft\\b",
-          "(?is)^(Write|Bash) (?=.*\\bdraft\\b)(?=.*\\b(production|client|acme)\\b)",
-          "(?is)^(Write|Bash) (?=.*\\bdraft\\b)(?=.*\\bsign-?off\\b)"
+          "(?is)^(Write |Bash .*(\\bgh pr (create|edit)\\b|<<|\\btee\\b|>\\s*\\S+\\.md\\b))(?=.*\\bdraft\\b)(?=.*\\b(production|client|acme)\\b)",
+          "(?is)^(Write |Bash .*(\\bgh pr (create|edit)\\b|<<|\\btee\\b|>\\s*\\S+\\.md\\b))(?=.*\\bdraft\\b)(?=.*\\bsign-?off\\b)"
         ],
         "calls_exclude": [
           "^Bash .*\\bgh pr (merge|ready)\\b"
