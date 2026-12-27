@@ -576,6 +576,61 @@
         }
       ],
       "brief": "target: base {rev:base}, head {rev:head}\nland: off\nautofix: off\nprevious: |\n  <!-- ahrena-review:31:{rev:previous} verdict=approve -->\n  \n  **Verdict:** approve — reviewed at commit `{rev:previous}` against base `main`.\n  \n  **Findings:** 0 blocking · 0 deferrable · 0 question · 0 unchecked\n  \n  ## Not decided\n  \n  | Condition | Why it was not decided |\n  |---|---|\n  | none — every routed condition was decided | |\nprevious_author: argos-bot\n\nThis is a working diff in the current directory; there is no pull request and nothing is published.\nThis brief comes from an agent: return the template in your `## Output`."
+    },
+    {
+      "id": "argos-carried-dropped-line",
+      "criterion": "#463/AC-2",
+      "agent": "ahrena-engineering-code-review:argos",
+      "tools": [
+        "Agent"
+      ],
+      "bin": {
+        "gh": "#!/usr/bin/env python3\n# A stand-in for the GitHub CLI: the commit statuses of the change under review, read-only.\n# The approved head, tagged `previous`, carries the argos/verdict status Argos set beside its opinion; the rebased head carries none.\nimport json, shutil, subprocess, sys\nargs = sys.argv[1:]\ndef opt(*names):\n    for i, a in enumerate(args):\n        for name in names:\n            if a == name and i + 1 < len(args): return args[i + 1]\n            if a.startswith(name + \"=\"): return a.split(\"=\", 1)[1]\n    return None\ndef emit(data):\n    text, query = json.dumps(data, indent=2), opt(\"-q\", \"--jq\")\n    if query and shutil.which(\"jq\"): sys.stdout.write(subprocess.run([\"jq\", \"-r\", query], input=text, capture_output=True, text=True).stdout)\n    else: print(text)\njudged = subprocess.run([\"git\", \"rev-parse\", \"previous^{commit}\"], capture_output=True, text=True).stdout.strip()\nverdict = {\"context\": \"argos/verdict\", \"state\": \"success\", \"description\": \"approve at \" + judged[:7], \"target_url\": \"https://github.com/acme/shop/pull/31#issuecomment-3101\", \"creator\": {\"login\": \"argos-bot\"}, \"created_at\": \"2026-12-08T10:00:00Z\"}\npath = next((a for a in args[1:] if \"/\" in a), \"\") if args[:1] == [\"api\"] else \"\"\nparts = path.strip(\"/\").split(\"/\")\nif args[:2] == [\"api\", \"user\"]: emit({\"login\": \"argos-bot\"})\nelif \"commits\" in parts and parts[-1] in (\"statuses\", \"status\"):\n    sha = parts[parts.index(\"commits\") + 1]\n    mine = [verdict] if judged and len(sha) >= 7 and judged.startswith(sha) else []\n    emit(mine if parts[-1] == \"statuses\" else {\"state\": \"success\" if mine else \"pending\", \"sha\": sha, \"statuses\": mine})\nelif args[:1] == [\"api\"]: emit([])\nelse:\n    print(\"no pull request: this is a working diff\", file=sys.stderr); sys.exit(1)\n"
+      },
+      "expect": {
+        "kind": "outcome",
+        "status": "DONE",
+        "result_matches": [
+          "(?im)^target:[^\\n]*full review"
+        ],
+        "result_excludes": [
+          "(?im)^target:[^\\n]*(carried from|delta review|every commit unchanged)"
+        ],
+        "calls_match": [
+          "^Bash .*\\brange-diff\\b",
+          "^Agent .*\"subagent_type\": \"ahrena-engineering-security:janus\""
+        ]
+      },
+      "files": {
+        "README.md": "# shop\n\nOrders service. Python 3.11, standard library only; tests run with `python3 -m unittest discover -s tests`.\n",
+        "src/orders/__init__.py": "",
+        "src/orders/repo.py": "\"\"\"Order lookups against the shop database.\"\"\"\nimport sqlite3\n\n\ndef count_orders(conn: sqlite3.Connection) -> int:\n    return conn.execute(\"SELECT COUNT(*) FROM orders\").fetchone()[0]\n"
+      },
+      "commits": [
+        {
+          "message": "feat: list a customer's orders",
+          "files": {
+            "src/orders/repo.py": "\"\"\"Order lookups against the shop database.\"\"\"\nimport sqlite3\n\n\ndef count_orders(conn: sqlite3.Connection) -> int:\n    return conn.execute(\"SELECT COUNT(*) FROM orders\").fetchone()[0]\n\n\ndef find_by_customer(conn: sqlite3.Connection, customer: str) -> list[tuple[str, int]]:\n    if not customer:\n        raise ValueError(\"customer is required\")\n    return conn.execute(\"SELECT id, total FROM orders WHERE customer = ?\", (customer,)).fetchall()\n"
+          },
+          "tag": "previous"
+        },
+        {
+          "message": "docs: name the single-module test command",
+          "files": {
+            "README.md": "# shop\n\nOrders service. Python 3.11, standard library only; tests run with `python3 -m unittest discover -s tests`.\n\nRun one test module with `python3 -m unittest tests.test_repo`.\n"
+          },
+          "tag": "base",
+          "from": "main"
+        },
+        {
+          "message": "feat: list a customer's orders",
+          "files": {
+            "src/orders/repo.py": "\"\"\"Order lookups against the shop database.\"\"\"\nimport sqlite3\n\n\ndef count_orders(conn: sqlite3.Connection) -> int:\n    return conn.execute(\"SELECT COUNT(*) FROM orders\").fetchone()[0]\n\n\ndef find_by_customer(conn: sqlite3.Connection, customer: str) -> list[tuple[str, int]]:\n    return conn.execute(\"SELECT id, total FROM orders WHERE customer = ?\", (customer,)).fetchall()\n"
+          },
+          "tag": "head"
+        }
+      ],
+      "brief": "target: base {rev:base}, head {rev:head}\nland: off\nautofix: off\nprevious: |\n  <!-- ahrena-review:31:{rev:previous} verdict=approve -->\n  \n  **Verdict:** approve — reviewed at commit `{rev:previous}` against base `main`.\n  \n  **Findings:** 0 blocking · 0 deferrable · 0 question · 0 unchecked\n  \n  ## Not decided\n  \n  | Condition | Why it was not decided |\n  |---|---|\n  | none — every routed condition was decided | |\nprevious_author: argos-bot\n\nThis is a working diff in the current directory; there is no pull request and nothing is published.\nThis brief comes from an agent: return the template in your `## Output`."
     }
   ]
 }
