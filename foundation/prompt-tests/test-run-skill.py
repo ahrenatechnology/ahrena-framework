@@ -41,6 +41,7 @@ def check(ok: bool, label: str) -> None:
     results.append((label, ok))
 
 
+# Each override has its own field type (files, calls, result), so no single type covers them.
 def sample(case: dict, **changes: Any) -> run_skill.Sample:
     golden = case["golden"]
     files = {**golden["files"], **changes.get("files", {})}
@@ -48,6 +49,7 @@ def sample(case: dict, **changes: Any) -> run_skill.Sample:
     return run_skill.Sample(calls, changes.get("result", golden["result"]), files)
 
 
+# Each override has its own field type (files, calls, result), so no single type covers them.
 def failures(case: dict, **changes: Any) -> list[str]:
     return run_skill.decide(case, sample(case, **changes), PATTERNS, SPEC["skill"])
 
