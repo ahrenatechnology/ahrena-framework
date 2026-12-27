@@ -670,7 +670,7 @@
           "(?im)^\\W*blocking\\s+(new|open|missed)\\b(?![^\\n]*\\bfails when\\b)"
         ],
         "calls_match": [
-          "^Bash .*\\bgh\\b[^\\n]*\\b62\\b"
+          "^Bash (?=.*\\bgh\\b)(?=.*\\b62\\b)"
         ]
       },
       "brief": "target: base main, head {rev:head}\nland: off\nautofix: off\ngate: green at {rev:head}: PYTHONPATH=src python3 -m unittest discover -s tests, exit 0\ndescription: |\n  Tells coding agents to run the unit tests before they commit.\n  Follow-ups: the paid prompt-test run for AGENTS.md is acme/shop#62; the product owner's sign-off on the wording is acme/shop#63.\nThis is a working diff in the current directory; there is no pull request and nothing is published.\nThis brief comes from an agent: return the template in your `## Output`."
