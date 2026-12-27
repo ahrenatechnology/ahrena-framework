@@ -55,16 +55,18 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import ModuleType
 from typing import NamedTuple
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 
 
-def _load(name: str, file: str):
+def _load(name: str, file: str) -> ModuleType:
     spec = importlib.util.spec_from_file_location(name, HERE / file)
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module
@@ -262,7 +264,7 @@ def project_path(project: Path, key: str) -> Path:
     return target
 
 
-def _execute(command: list[str], prompt: str, project: Path):
+def _execute(command: list[str], prompt: str, project: Path) -> tuple[list, str] | None:
     try:
         done = subprocess.run(argv(command, prompt), cwd=project, capture_output=True, text=True,
                               stdin=subprocess.DEVNULL, timeout=900)
@@ -327,7 +329,7 @@ def _arguments(argv: list[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def _pool(jobs: int, work: list, call) -> list:
+def _pool(jobs: int, work: list, call: Callable[..., Sample | None]) -> list:
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         return list(pool.map(call, work))
 

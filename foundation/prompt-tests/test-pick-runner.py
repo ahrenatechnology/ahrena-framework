@@ -123,7 +123,7 @@ def picked(files: dict[str, str]) -> str:
         return output.read_text().split("sets=", 1)[1].strip()
 
 
-# #473/AC-1: the job reports on every pull request, and passes at once, saying so, when no set changed.
+# The job reports on every pull request, and passes at once, saying so, when no set changed.
 on_block = WORKFLOW.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
 pull_request = on_block.split("pull_request:", 1)[1].split("workflow_dispatch:", 1)[0]
 check("#473/AC-1: pull_request has no paths filter", "paths:" not in pull_request and "paths-ignore:" not in pull_request)
@@ -136,7 +136,7 @@ check("#473/AC-1: with no set the run says no set changed",
 check("#473/AC-1: with no set nothing calls the model",
       all("steps.sets.outputs.sets != ''" in WORKFLOW.split(f"      - name: {step}", 1)[1].split("\n      - ", 1)[0]
           for step in ("Skip without the credential", "Install the Claude Code CLI", "Run the sets")))
-# A pull request that changes a set still runs it, as before (#473, checked by review).
+# A pull request that changes a set still runs it, as before; review checks this criterion.
 check("a pull request that changes a set picks it",
       picked({"foundation/prompt-tests/x/cases.json": "{}\n", "docs/notes.md": "x\n"}) == "foundation/prompt-tests/x/cases.json")
 

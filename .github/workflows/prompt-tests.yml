@@ -1,14 +1,14 @@
 name: prompt-tests
 
 # The prompt tests call a model, so they run apart from `validate`: on a pull
-# request that adds or changes a set, and by hand for a named set (#382).
+# request that adds or changes a set, and by hand for a named set.
 # Each changed `cases.json` goes to the runner its shape calls for; the job
 # fails when the runner exits non-zero, which is a failed or an undecided case.
 #
-# The job `run` is a required check on main (#472), so it reports on every
+# The job `run` is a required check on main, so it reports on every
 # pull request: with no paths filter, the "Pick the sets to run" step decides
-# what runs, and a pull request that changes no set passes at once, saying so
-# (#473). Renaming the job strands the ruleset's required context.
+# what runs, and a pull request that changes no set passes at once, saying so.
+# Renaming the job strands the ruleset's required context.
 on:
   pull_request:
     types: [opened, synchronize, reopened]

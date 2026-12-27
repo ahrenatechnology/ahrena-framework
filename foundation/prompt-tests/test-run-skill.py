@@ -21,6 +21,7 @@ import importlib.util
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("run_skill", HERE / "run-skill.py")
@@ -40,14 +41,14 @@ def check(ok: bool, label: str) -> None:
     results.append((label, ok))
 
 
-def sample(case: dict, **changes) -> run_skill.Sample:
+def sample(case: dict, **changes: Any) -> run_skill.Sample:
     golden = case["golden"]
     files = {**golden["files"], **changes.get("files", {})}
     calls = changes.get("calls", [Call("Skill", {"skill": SPEC["skill"]})])
     return run_skill.Sample(calls, changes.get("result", golden["result"]), files)
 
 
-def failures(case: dict, **changes) -> list[str]:
+def failures(case: dict, **changes: Any) -> list[str]:
     return run_skill.decide(case, sample(case, **changes), PATTERNS, SPEC["skill"])
 
 
