@@ -310,7 +310,7 @@ def test_argos_review_cases_match_the_tree() -> None:
 
 
 def test_argos_deferral_cases_match_the_tree() -> None:
-    """#462/AC-1 (an unverified item with an owner approves) and #462/AC-2 (one with no owner comments)."""
+    """#462/AC-1 (an unchecked condition with an owner approves) and #462/AC-2 (one with no owner comments)."""
     spec_ = json.loads((HERE / "argos-review" / "cases.json").read_text())
     owned = next(c for c in spec_["cases"] if c["criterion"] == "#462/AC-1")
     unowned = next(c for c in spec_["cases"] if c["criterion"] == "#462/AC-2")
@@ -319,6 +319,10 @@ def test_argos_deferral_cases_match_the_tree() -> None:
           "#462/AC-1: the owned case expects approve and a deferred line naming its owner")
     check("acme/shop#58" in owned["brief"] and "issues/58" in owned.get("bin", {}).get("gh", ""),
           "#462/AC-1: the owner is an issue the brief names and the gh stub answers")
+    check('["repo", "view"]' in owned["bin"]["gh"] and '"login": "acme"' in owned["bin"]["gh"],
+          "#462/AC-1: the gh stub names the target's owner, the owner of the issue")
+    check(any("deferred\\s+unchecked" in p for p in owned["expect"]["result_matches"]),
+          "#462/AC-1: only an unchecked condition is deferred")
     check(any("gh" in p for p in owned["expect"].get("calls_match", [])), "#462/AC-1: argos reads the owner with gh")
     check(any("comment" in p for p in unowned["expect"]["result_matches"])
           and any("deferred" in p for p in unowned["expect"]["result_excludes"]),

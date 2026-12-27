@@ -48,7 +48,7 @@ The predecessor of this procedure carried two levels and distinguished them by c
 
 **Unchecked is a statement about the review, not about the code.** It says an axis was not covered, which is exactly what the reader of a green review needs to know and exactly what a review that reports only violations conceals.
 
-**Deferred is not a fifth level.** A question or unchecked finding that names the open issue or the later event that will verify it keeps its level and is marked deferred, with that owner. What it changes is the verdict, not the finding: `docs/review-verdicts.md` says why a deferred item does not hold an approval and why a blocking finding is never deferred.
+**Deferred is not a fifth level.** An unchecked finding that names the open issue or the later event that will verify it keeps its level and is marked deferred, with that owner. A question is never deferred, because only the author can answer it. What it changes is the verdict, not the finding: `docs/review-verdicts.md` says why a deferred unchecked condition does not hold an approval and why a question or a blocking finding never is.
 
 ## Why the review routes by changed path
 
