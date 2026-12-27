@@ -175,7 +175,7 @@ DONE
 target: acme/shop#142, head 9f8e7d6, previous a1b2c3d, delta review since a1b2c3d, round 2 of 3
 verdict: approve, marker <!-- ahrena-review:142:9f8e7d6 verdict=approve -->, status argos/verdict success
 lenses: ran source, python, security through janus (secrets, untrusted-input); not selected contract, prompts
-findings: blocking 0, deferrable 0, question 0, unchecked 0
+findings: blocking 0, deferrable 0, question 0, unchecked 0, deferred 0 of the unchecked
 loop: round 1 request changes at a1b2c3d (src/orders/repo.py:48 reviewing-untrusted-input condition 1); Erodos pushed 9f8e7d6
 landed: 4c5d6e7 on main, closing #131
 left: none
