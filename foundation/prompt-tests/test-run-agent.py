@@ -490,6 +490,22 @@ def test_self_delegation_cases_match_the_tree() -> None:
     check("gh" in themis["bin"] and "phase: checkpoint" in themis["cases"][0]["brief"], "#449/AC-1: Themis runs the checkpoint itself, against a gh stub")
 
 
+def test_layer_builders_hold_the_review_skill() -> None:
+    """#477/AC-1: every layer builder has a layer-builders case, and its writing-skill step holds the review skills until after the green run."""
+    spec_ = json.loads((HERE / "layer-builders" / "cases.json").read_text())
+    agents = {case["agent"] for case in spec_["cases"]}
+    for agent, path, step in (("backend:apollo", "engineering/backend/agents/apollo.md", 8),
+                              ("data:clio", "engineering/data/agents/clio.md", 9),
+                              ("frontend:iris", "engineering/frontend/agents/iris.md", 8),
+                              ("database:chronos", "engineering/database/agents/chronos.md", 9),
+                              ("data:mnemosyne", "engineering/data/agents/mnemosyne.md", 8)):
+        check(f"ahrena-engineering-{agent}" in agents, f"#477/AC-1: layer-builders runs {agent}")
+        body = (REPO / path).read_text()
+        load = next((line for line in body.splitlines() if "Load the discipline the plan is written under" in line), "")
+        check("review skill at this step or before it" in load and f"run at step {step}, after the green run" in load,
+              f"#477/AC-1: {agent} invokes no review skill before step {step}")
+
+
 if __name__ == "__main__":
     test_conditions()
     test_test_detection()
@@ -510,6 +526,7 @@ if __name__ == "__main__":
     test_round_mode_cases_match_the_tree()
     test_undecided_route_cases_match_the_tree()
     test_self_delegation_cases_match_the_tree()
+    test_layer_builders_hold_the_review_skill()
     for label, ok in results:
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")
     failures = [label for label, ok in results if not ok]
