@@ -56,7 +56,7 @@ gh pr create --base <branch-below> --title "<type>: <subject>" --body-file <body
 gh stack link <bottom-pr> <next-pr> <top-pr>
 ```
 
-`gh stack submit --auto` also works, but it opens drafts with generated titles that fail `pr-quality.md`, so fix each with `gh pr edit` afterwards.
+`gh stack submit --auto` also works, but it opens drafts with generated titles that fail `pr-quality.md`, so fix each with `gh pr edit` afterwards and mark it ready with `gh pr ready`. A layer stays a draft only in the case `running-the-quality-gate` step 4 names: merging it publishes to production or to a client's environment, and its body says why and what is missing.
 
 ## 5. Native: keep it current
 
