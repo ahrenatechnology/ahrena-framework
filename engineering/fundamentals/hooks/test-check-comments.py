@@ -152,28 +152,31 @@ SELECT '-- see #12 is data inside a string' AS note;
 SELECT 1;
 '''
 
-TRACE_PY = '''# #2868/AC-2: the retry stops after three attempts
+TRACE_TOKEN = "#" + "2868/AC-2"
+"""A sample criterion token, joined at runtime so this repository's traceability check never reads it as one of its own criteria."""
+
+TRACE_PY = '''# @TOKEN: the retry stops after three attempts
 def test_retry_stops():
     assert True
-'''
+'''.replace("@TOKEN", TRACE_TOKEN)
 
-TRACE_SCRIPT = '''// #2868/AC-2: the retry stops after three attempts
+TRACE_SCRIPT = '''// @TOKEN: the retry stops after three attempts
 it("stops", () => {});
-'''
+'''.replace("@TOKEN", TRACE_TOKEN)
 
 TRACE_SHELL = '''#!/usr/bin/env bash
-# #2868/AC-2: the scratch directory is removed after the run
+# @TOKEN: the scratch directory is removed after the run
 echo "running"
-'''
+'''.replace("@TOKEN", TRACE_TOKEN)
 
-TRACE_SQL = '''-- #2868/AC-2: the column stays nullable until the importer fills it
+TRACE_SQL = '''-- @TOKEN: the column stays nullable until the importer fills it
 SELECT 1;
-'''
+'''.replace("@TOKEN", TRACE_TOKEN)
 
-TRACE_WITH_BARE = '''# #2868/AC-2: the retry stops after three attempts, see #12
+TRACE_WITH_BARE = '''# @TOKEN: the retry stops after three attempts, see #12
 def test_retry_stops():
     assert True
-'''
+'''.replace("@TOKEN", TRACE_TOKEN)
 
 SCRIPT_LOST = 'const a = "abc\\\ndef";\n// see #12\n'
 SQL_BACKSLASH = "SELECT 'a\\' ;\n-- see #12\n"
