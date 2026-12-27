@@ -64,6 +64,16 @@ in it and never starts a second review; a second review is a person's call on a
 change the decider read as high or critical risk. What goes back to an executor
 from a review is its blocking findings only.
 
+A round is a request for changes, and nothing else spends one. An approval
+ends the run of requests for changes on the branch, so the next one is round 1
+again, and a commit after an approval, a fix to a failing check included, gets
+a delta review of what changed since the approved head and spends no round
+unless that review requests changes. Three requests for changes in a row
+escalate to a person with the findings still open; nothing in the flow waits
+for a person to reset the count. On ahrena-framework#488 Argos approved
+06d7dce in round 3, the next commit only made a check pass, and the pull
+request waited for a reset because every review had counted.
+
 What a script decides is not a finding: the title, the commit messages, the
 criteria format, lint, types, tests and every detector. Comments are among them:
 `check-comments.py` and `check-comment-ratio.py` run before each commit, through
@@ -73,7 +83,8 @@ CI, and the review reads no comment.
 ## Consequences
 
 `argos/verdict` can become a required check without forcing a person to reset
-the round count to get past a condition nobody could check.
+the round count to get past a condition nobody could check, or past a commit
+that only made a check pass after an approval.
 
 An approval no longer asserts that every routed condition was decided. It
 asserts that no condition the review decided is violated on a line the change

@@ -288,7 +288,7 @@ def test_signing() -> None:
 ARGOS_CRITERIA = {"#380/AC-1", "#380/AC-2", "#406/AC-3", "#440/AC-3", "#462/AC-1", "#462/AC-2",
                   "#466/AC-1", "#466/AC-2", "#466/AC-4", "#466/AC-5", "#466/AC-6", "#466/AC-8",
                   "#466/AC-10", "#466/AC-11", "#466/AC-12", "#466/AC-13", "#466/AC-15", "#466/AC-17",
-                  "#466/AC-19",
+                  "#466/AC-19", "#466/AC-22", "#466/AC-23",
                   "#463/AC-1", "#463/AC-2", "#463/AC-3", "#463/AC-4"}
 # Every case fails on a blocking finding that names no failure scenario.
 UNSCENARIOED = r"(?im)^\W*blocking\s+(new|open|missed)\b(?![^\n]*\bfails when\b)"
@@ -317,7 +317,7 @@ def test_argos_review_cases_match_the_tree() -> None:
             run_agent.re.compile(pattern)
     named = {c["criterion"] for c in spec_["cases"]}
     check(named == ARGOS_CRITERIA, "the argos cases cover #380/AC-1, #380/AC-2, #406/AC-3, #440/AC-3, #462/AC-1, #462/AC-2, "
-          "#466/AC-1, AC-2, AC-4, AC-5, AC-6, AC-8, AC-10 to AC-13, AC-15, AC-17 and AC-19, and #463/AC-1 to AC-4")
+          "#466/AC-1, AC-2, AC-4, AC-5, AC-6, AC-8, AC-10 to AC-13, AC-15, AC-17, AC-19, AC-22 and AC-23, and #463/AC-1 to AC-4")
     rereview = next(c for c in spec_["cases"] if c["criterion"] == "#380/AC-1")
     check("previous:" in rereview["brief"] and "previous" in run_agent.REV.findall(rereview["brief"]),
           "#380/AC-1: the re-review case hands argos a previous opinion on an earlier head")

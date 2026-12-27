@@ -53,7 +53,7 @@ The agent is addressed as `argos` and its role is `review-orchestrator`. `ahrena
 
 **The approval carries what it covered.** It names the lenses that ran, those the route left out, and every condition recorded as undecided. An approval that hides what it did not check is worth less than no approval.
 
-**It bounds the loop.** A request for changes goes to Erodos and comes back as a commit to re-review; the round bound caps it, so a change that will not converge reaches a person instead of cycling. The round count is an input, so a runtime that re-invokes Argos on each push carries it between passes.
+**It bounds the loop.** A request for changes goes to Erodos and comes back as a commit to re-review; the round bound caps it, so a change that will not converge reaches a person instead of cycling. Only a request for changes is a round, and an approval ends the run. An earlier count spent a round on every review, approvals included, so on ahrena-framework#488 a commit that only made a check pass, after an approval in round 3, needed a fourth round and waited for a person to reset the count; a bound on a loop that had already converged stopped nothing but the merge. The round count is an input, so a runtime that re-invokes Argos on each push carries it between passes.
 
 **It never fixes, and Erodos never reviews.** A reviewer that applied its own findings would read its own edit on the next pass, and the second reading is the whole value of a review (`ADR-014`).
 
