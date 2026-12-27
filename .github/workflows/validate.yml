@@ -89,6 +89,9 @@ jobs:
       - name: Test the comments hook
         run: python3 engineering/fundamentals/hooks/test-check-comments.py
 
+      - name: Test the comment-ratio hook and the builders' pre-commit gate
+        run: python3 engineering/fundamentals/hooks/test-check-comment-ratio.py
+
       - name: Test the backstage-language hook
         run: python3 engineering/fundamentals/hooks/test-check-backstage-language.py
 

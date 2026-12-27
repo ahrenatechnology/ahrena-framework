@@ -397,7 +397,7 @@ def test_athena_slices_delegates_and_merges() -> None:
     check(not stale, "#440/AC-2 Athena's delegation table has no old layer rows and no Janus row" + (f": {stale}" if stale else ""))
     check("ahrena-engineering-security:janus" not in body, "#440/AC-2 Athena runs no Janus of her own; Argos calls it")
     check("runs its own Argos" not in body and "in-loop" not in body, "#440/AC-2 no executor runs an Argos of its own under Athena")
-    check("one Argos review per commit" in body, "#440/AC-2 Athena runs one Argos review per commit")
+    check("once per pull request, at its end, after the deterministic checks" in body, "#466/AC-7 Athena runs one Argos review per pull request, after its checks")
     check("two agent levels" in table, "#440/AC-2 Athena's delegation keeps two agent levels")
     merge = _step_of(body, "gh pr merge")
     check(merge == 12, f"#440/AC-2 Athena merges at step 12 (found {merge})")

@@ -44,7 +44,7 @@ The predecessor of this procedure carried two levels and distinguished them by c
 
 **Blocking needs a failure scenario.** A violation the reviewer cannot turn into "this input, in this state, makes it do that" is a note: it is recorded as deferrable and does not hold the verdict. A doubt whether the defect is real is a question. The scenario is what lets the author agree or disagree in one reading, and a block without one costs a round to learn that it was a preference.
 
-**What a check decides is not a finding.** The pull-request title, the commit messages, the criteria format and their traceability, lint, the tests and every detector decide their conditions exactly. A failing required check means the change is not ready for review, and a detector the reviewer runs itself reports to the gate, not to the verdict. The same goes for what belongs to the author or the product owner: the issue's text, the wording of its criteria, whether the result is accepted, and a test asked for only to prove a criterion. An item another issue owns is a named follow-up.
+**What a check decides is not a finding.** The pull-request title, the commit messages, the criteria format and their traceability, lint, the tests and every detector decide their conditions exactly. A failing or pending required check means the change is not ready for review, and a detector the reviewer runs itself reports to the gate, not to the verdict. The same goes for what belongs to the author or the product owner: the issue's text, the wording of its criteria, whether the result is accepted, and a test asked for only to prove a criterion. An item another issue owns is a named follow-up.
 
 **Deferrable is about the diff, not about importance.** A pre-existing violation is real and the author did not introduce it. Asking them to fix it because they happened to edit the file next door is how an unrelated change grows a refactor, and the refactor is then reviewed by nobody. The finding is recorded so the next person has it; it does not gate this change.
 
@@ -52,7 +52,7 @@ The predecessor of this procedure carried two levels and distinguished them by c
 
 **Unchecked is a statement about the review, not about the code.** It says an axis was not covered, which is exactly what the reader of a green review needs to know and exactly what a review that reports only violations conceals.
 
-**Deferred is not a fifth level.** An unchecked finding that names the open issue or the later event that will verify it keeps its level and is marked deferred, with that owner. A question is never deferred, because only the author can answer it. What it changes is the verdict, not the finding: `docs/review-verdicts.md` says why a deferred unchecked condition does not hold an approval and why a question or a blocking finding never is.
+**Deferred is not a fifth level.** An unchecked finding that names the open issue or the later event that will verify it keeps its level and is marked deferred, with that owner, so the reader knows who verifies it. A question is never deferred, because only the author can answer it. Neither changes the verdict: `docs/review-verdicts.md` says why only a blocking finding holds a merge.
 
 ## Why the review routes by changed path
 

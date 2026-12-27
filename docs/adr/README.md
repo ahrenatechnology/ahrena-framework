@@ -31,6 +31,7 @@ This file is the index `check-decision-records.py` allows by name. It moved here
 | [ADR-021](ADR-021-llm-systems-are-their-own-plugin-loaded-by-claudionor.md) | LLM-system engineering is its own plugin, `ahrena-engineering-llm-systems`, which Claudionor loads; it references only itself and fundamentals, reaches `reviewing-model-use` by name, and installs with foundation |
 | [ADR-022](ADR-022-a-round-is-themis-and-athena-in-round-mode.md) | A round is run by Themis and Athena in round mode, with one issue or many; the round's separate Tech Lead agent retires, lean mode goes, and `/round-tl` opens Athena in round mode; supersedes the round design's separate Tech Lead and ADR-020's naming of the role `/round-tl` takes |
 | [ADR-023](ADR-023-comments-carry-no-issue-numbers.md) | A comment explains why in words and carries no issue number; `ADR-N` and a debt marker's own issue stay, `--fix` changes nothing, and LNT-2 asks for a reason in words; supersedes ADR-019's pointer set |
+| [ADR-024](ADR-024-only-a-defect-in-the-diff-holds-the-review.md) | Only a blocking finding, a defect on a line the change touched with its failure scenario, fails the review; everything else approves and opens no issue. The review runs once per head, after the checks, in CI where CI runs Argos, and reads no comment; amends ADR-013's verdict paragraph and keeps its merge gate |
 
 ## Decided, as rows
 
