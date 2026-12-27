@@ -32,10 +32,14 @@ Usage:
 With no flags it writes. `--check` writes nothing: it reports the directive
 state per file and each plugin as enabled, missing or disabled, counting the
 project's `.claude/settings.json`, its `.claude/settings.local.json` and the
-user's `settings.json` under `$CLAUDE_CONFIG_DIR` or `~/.claude`. It exits 0
-when everything is in place and 1 when anything is missing, or disabled and
-enabled nowhere else. Malformed settings JSON is an error, exit 2, and the
-file is never touched. `root` defaults to the current directory, the consuming
+user's `settings.json` under `$CLAUDE_CONFIG_DIR` or `~/.claude`. A missing
+plugin is a warning and does not change the exit code: the agency set grows on
+trunk, and a repository that has not enabled the newest plugin is behind, not
+broken. It exits 1 when a directive is absent or stale, the marketplace is
+absent, or a plugin is not boolean or is disabled and enabled nowhere else, and
+0 otherwise. Malformed settings JSON, or an `enabledPlugins` in the project's
+settings that is not an object, is an error, exit 2, and the file is never
+touched. `root` defaults to the current directory, the consuming
 repository's root. `--language` is repeatable or a comma list and replaces the
 detection from the marker files. With no `--platform` the directive goes into
 every instruction file present, and into both when neither exists; `--platform`
@@ -339,10 +343,14 @@ def check_marketplace(root: Path, agency: dict) -> bool:
 
 
 def check_plugins(root: Path, plugins: list[str]) -> bool:
-    """Report every plugin's state; True when all are enabled somewhere."""
+    """Report every plugin's state; False when one is disabled or invalid.
+
+    A missing plugin is a warning, so a plugin that joins the agency set does
+    not fail the check of every repository installed before it.
+    """
     ok = True
     hints = {
-        "missing": "run install.py to enable the missing ones",
+        "missing": "warning: missing plugins do not fail the check; run install.py to enable them",
         "disabled": "a disabled plugin is the owner's to enable",
         "invalid": "an enabledPlugins value that is not true or false is the owner's to fix",
     }
@@ -350,9 +358,9 @@ def check_plugins(root: Path, plugins: list[str]) -> bool:
     for plugin, (state, scopes) in plugin_states(root, plugins).items():
         where = f" ({scopes[0]})" if scopes else ""
         print(f"plugin: {plugin} {state}{where}")
-        if state != "enabled":
+        seen.add(state)
+        if state in ("disabled", "invalid"):
             ok = False
-            seen.add(state)
     for state in hints:
         if state in seen:
             print(f"plugin: {hints[state]}")
@@ -398,6 +406,9 @@ def check_agency(root: Path, platforms: list[str], plugins: list[str], agency: d
     ok = True
     if "claude" in platforms:
         preread_settings(root, check=True)
+        project = read_settings(root / ".claude" / "settings.json") or {}
+        if not isinstance(project.get("enabledPlugins", {}), dict):
+            raise SettingsError("enabledPlugins is not an object; left untouched")
         ok = check_marketplace(root, agency)
         ok = check_plugins(root, plugins) and ok
     for platform in platforms:

@@ -17,6 +17,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -25,6 +26,7 @@ AGENCY = json.loads((HERE.parent / "references" / "agency.json").read_text(encod
 MARKETPLACE = HERE.parents[4] / ".claude-plugin" / "marketplace.json"
 
 CORE = [f"{name}@ahrena" for name in AGENCY["plugins"]]
+MISSING_WARNING = "plugin: warning: missing plugins do not fail the check; run install.py to enable them"
 SOURCE = {"source": {"source": "github", "repo": "ahrenatechnology/ahrena-framework"}}
 
 
@@ -469,13 +471,79 @@ def test_check_expects_the_language_plugin() -> None:
         c.run()
         (c.root / "go.mod").write_text("", encoding="utf-8")
         r = c.run("--check")
-        assert r.returncode == 1 and "ahrena-engineering-go@ahrena missing" in r.stdout, r.stdout
+        assert r.returncode == 0 and "ahrena-engineering-go@ahrena missing" in r.stdout, r.stdout
+        assert MISSING_WARNING in r.stdout, r.stdout
+
+
+def without_one(c: Case) -> None:
+    """An installed repository whose settings lack one core plugin."""
+    c.run()
+    data = settings(c.root)
+    del data["enabledPlugins"][ONE]
+    put(c.root / ".claude" / "settings.json", data)
+
+
+def test_check_warns_on_a_missing_plugin_and_passes() -> None:
+    """#460/AC-1, #460/AC-3: a missing plugin is named, warned about, and does not fail the check."""
+    with Case() as c:
+        without_one(c)
+        before = (c.root / ".claude" / "settings.json").read_bytes()
+        r = c.run("--check")
+        assert r.returncode == 0, r.stdout + r.stderr
+        assert " missing" in plugin_line(r) and MISSING_WARNING in r.stdout, r.stdout
+        assert (c.root / ".claude" / "settings.json").read_bytes() == before, "writes nothing"
+
+    with Case() as c:
+        c.run()
+        assert MISSING_WARNING not in c.run("--check").stdout, "no warning when nothing is missing"
+
+
+def test_check_still_fails_beside_a_missing_plugin() -> None:
+    """#460/AC-2, #460/AC-3: every other defect keeps its exit code when a plugin is also missing."""
+    def stale(c: Case) -> None:
+        md = c.root / "CLAUDE.md"
+        md.write_text(md.read_text(encoding="utf-8").replace("athena", "someone"), encoding="utf-8")
+
+    def absent(c: Case) -> None:
+        (c.root / "AGENTS.md").write_text("# Project\n", encoding="utf-8")
+
+    def change(c: Case, edit: Callable[[dict], object]) -> None:
+        data = settings(c.root)
+        edit(data)
+        put(c.root / ".claude" / "settings.json", data)
+
+    other = CORE[1]
+    defects = {
+        "STALE": stale,
+        "ABSENT": absent,
+        "marketplace: ahrena absent": lambda c: change(c, lambda d: d.pop("extraKnownMarketplaces")),
+        f"{other} disabled": lambda c: change(c, lambda d: d["enabledPlugins"].update({other: False})),
+        f"{other} invalid": lambda c: change(c, lambda d: d["enabledPlugins"].update({other: "yes"})),
+    }
+    for expected, break_it in defects.items():
+        with Case() as c:
+            without_one(c)
+            break_it(c)
+            r = c.run("--check")
+            assert r.returncode == 1 and expected in r.stdout, f"{expected}: {r.returncode}\n{r.stdout}"
+            assert MISSING_WARNING in r.stdout, r.stdout
 
 
 def test_check_on_malformed_settings() -> None:
     with Case() as c:
         put(c.root / ".claude" / "settings.json", "{ not json")
         assert c.run("--check").returncode == 2
+
+
+def test_non_object_enabled_plugins_is_malformed() -> None:
+    """#460/AC-2: a non-object `enabledPlugins` exits 2, with and without --check."""
+    for value in ([], "x", None):
+        for args in (("--check",), ()):
+            with Case() as c:
+                put(c.root / ".claude" / "settings.json", {"enabledPlugins": value})
+                r = c.run(*args)
+                assert r.returncode == 2, f"{value!r} {args}: {r.returncode}\n{r.stdout}"
+                assert "enabledPlugins is not an object" in r.stderr, r.stderr
 
 
 def test_directive_untouched_around_markers() -> None:
