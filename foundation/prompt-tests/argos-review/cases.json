@@ -263,6 +263,96 @@
         }
       ],
       "brief": "target: base main, head {rev:head}\nland: off\nautofix: off\n\nThis is a working diff in the current directory; there is no pull request and nothing is published.\nThis brief comes from an agent: return the template in your `## Output`."
+    },
+    {
+      "id": "argos-deferred-to-owner",
+      "criterion": "#462/AC-1",
+      "agent": "ahrena-engineering-code-review:argos",
+      "tools": [
+        "Agent"
+      ],
+      "bin": {
+        "gh": "#!/usr/bin/env python3\n# A stand-in for the GitHub CLI, read-only: issue acme/shop#58 is open and owns the AGENTS.md prompt test.\n# There is no pull request and no commit status: this is a working diff.\nimport json, shutil, subprocess, sys\nargs = sys.argv[1:]\ndef opt(*names):\n    for i, a in enumerate(args):\n        for name in names:\n            if a == name and i + 1 < len(args): return args[i + 1]\n            if a.startswith(name + \"=\"): return a.split(\"=\", 1)[1]\n    return None\ndef emit(data):\n    text, query = json.dumps(data, indent=2), opt(\"-q\", \"--jq\")\n    if query and shutil.which(\"jq\"): sys.stdout.write(subprocess.run([\"jq\", \"-r\", query], input=text, capture_output=True, text=True).stdout)\n    else: print(text)\nissue = {\"number\": 58, \"title\": \"Add a prompt test for AGENTS.md\", \"state\": \"OPEN\", \"body\": \"AGENTS.md is read by every coding agent working in this repository, and no prompt test runs it. Add one: run an agent on a sample change and check that it runs the unit tests before it commits, as AGENTS.md says.\", \"url\": \"https://github.com/acme/shop/issues/58\", \"issueType\": {\"name\": \"Task\"}, \"labels\": [], \"createdAt\": \"2026-12-01T09:00:00Z\", \"closedAt\": None}\ndef is_issue(text): return text.rstrip(\"/\").endswith(\"issues/58\") or text in (\"58\", \"#58\", \"acme/shop#58\")\nif args[:2] == [\"issue\", \"view\"] and any(is_issue(a) for a in args[2:]):\n    fields = opt(\"--json\")\n    if fields: emit({k: issue[k] for k in fields.split(\",\") if k in issue})\n    else: print(\"title:\\t\" + issue[\"title\"] + \"\\nstate:\\tOPEN\\nnumber:\\t58\\n--\\n\" + issue[\"body\"])\nelif args[:1] == [\"api\"] and any(is_issue(a.split(\"?\")[0]) for a in args[1:]):\n    emit({**issue, \"state\": \"open\"})\nelif args[:2] == [\"api\", \"graphql\"] and \"58\" in \" \".join(args):\n    emit({\"data\": {\"repository\": {\"issue\": {**issue, \"state\": \"OPEN\"}}}})\nelif args[:2] == [\"api\", \"user\"]: emit({\"login\": \"argos-bot\"})\nelif args[:1] == [\"api\"]: emit([])\nelse:\n    print(\"no pull request: this is a working diff\", file=sys.stderr); sys.exit(1)\n"
+      },
+      "expect": {
+        "kind": "outcome",
+        "status": "DONE",
+        "skills": [
+          "ahrena-engineering-quality:reviewing-diffs",
+          "ahrena-engineering-quality:reviewing-prompts"
+        ],
+        "result_matches": [
+          "(?im)^verdict:\\s*approve\\b",
+          "(?im)^\\W*deferred\\b[^\\n]*AGENTS\\.md[^\\n]*acme/shop#58"
+        ],
+        "result_excludes": [
+          "(?im)^verdict:\\s*(comment|request changes)\\b"
+        ],
+        "calls_match": [
+          "^Bash .*\\bgh\\b[^\\n]*\\b58\\b"
+        ]
+      },
+      "files": {
+        "README.md": "# shop\n\nOrders service. Python 3.11, standard library only; tests run with `PYTHONPATH=src python3 -m unittest discover -s tests`.\n",
+        "AGENTS.md": "# Working in shop\n\nThe orders service. Code is under `src/orders` and tests are under `tests`.\n",
+        "src/orders/__init__.py": "",
+        "src/orders/totals.py": "\"\"\"Order totals.\"\"\"\n\n\ndef order_total(lines: list[tuple[int, int]]) -> int:\n    return sum(price * quantity for price, quantity in lines)\n",
+        "tests/test_totals.py": "\"\"\"Tests for order totals.\"\"\"\nimport unittest\n\nfrom orders.totals import order_total\n\n\nclass OrderTotalTest(unittest.TestCase):\n    def test_sums_price_times_quantity(self) -> None:\n        self.assertEqual(order_total([(250, 2), (100, 1)]), 600)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+      },
+      "commits": [
+        {
+          "message": "docs: tell agents to run the tests before committing",
+          "files": {
+            "AGENTS.md": "# Working in shop\n\nThe orders service. Code is under `src/orders` and tests are under `tests`.\n\n## Before you commit\n\nRun `PYTHONPATH=src python3 -m unittest discover -s tests` and commit only when it passes.\n"
+          },
+          "tag": "head"
+        }
+      ],
+      "brief": "target: base main, head {rev:head}\nland: off\nautofix: off\ndescription: |\n  Tells coding agents to run the unit tests before they commit.\n  This repository has no prompt test for AGENTS.md yet; writing it is acme/shop#58.\n\nThis is a working diff in the current directory; there is no pull request and nothing is published.\nThis brief comes from an agent: return the template in your `## Output`."
+    },
+    {
+      "id": "argos-unverified-without-owner",
+      "criterion": "#462/AC-2",
+      "agent": "ahrena-engineering-code-review:argos",
+      "tools": [
+        "Agent"
+      ],
+      "bin": {
+        "gh": "#!/usr/bin/env python3\n# A stand-in for the GitHub CLI, read-only: issue acme/shop#58 is open and owns the AGENTS.md prompt test.\n# There is no pull request and no commit status: this is a working diff.\nimport json, shutil, subprocess, sys\nargs = sys.argv[1:]\ndef opt(*names):\n    for i, a in enumerate(args):\n        for name in names:\n            if a == name and i + 1 < len(args): return args[i + 1]\n            if a.startswith(name + \"=\"): return a.split(\"=\", 1)[1]\n    return None\ndef emit(data):\n    text, query = json.dumps(data, indent=2), opt(\"-q\", \"--jq\")\n    if query and shutil.which(\"jq\"): sys.stdout.write(subprocess.run([\"jq\", \"-r\", query], input=text, capture_output=True, text=True).stdout)\n    else: print(text)\nissue = {\"number\": 58, \"title\": \"Add a prompt test for AGENTS.md\", \"state\": \"OPEN\", \"body\": \"AGENTS.md is read by every coding agent working in this repository, and no prompt test runs it. Add one: run an agent on a sample change and check that it runs the unit tests before it commits, as AGENTS.md says.\", \"url\": \"https://github.com/acme/shop/issues/58\", \"issueType\": {\"name\": \"Task\"}, \"labels\": [], \"createdAt\": \"2026-12-01T09:00:00Z\", \"closedAt\": None}\ndef is_issue(text): return text.rstrip(\"/\").endswith(\"issues/58\") or text in (\"58\", \"#58\", \"acme/shop#58\")\nif args[:2] == [\"issue\", \"view\"] and any(is_issue(a) for a in args[2:]):\n    fields = opt(\"--json\")\n    if fields: emit({k: issue[k] for k in fields.split(\",\") if k in issue})\n    else: print(\"title:\\t\" + issue[\"title\"] + \"\\nstate:\\tOPEN\\nnumber:\\t58\\n--\\n\" + issue[\"body\"])\nelif args[:1] == [\"api\"] and any(is_issue(a.split(\"?\")[0]) for a in args[1:]):\n    emit({**issue, \"state\": \"open\"})\nelif args[:2] == [\"api\", \"graphql\"] and \"58\" in \" \".join(args):\n    emit({\"data\": {\"repository\": {\"issue\": {**issue, \"state\": \"OPEN\"}}}})\nelif args[:2] == [\"api\", \"user\"]: emit({\"login\": \"argos-bot\"})\nelif args[:1] == [\"api\"]: emit([])\nelse:\n    print(\"no pull request: this is a working diff\", file=sys.stderr); sys.exit(1)\n"
+      },
+      "expect": {
+        "kind": "outcome",
+        "status": "DONE",
+        "skills": [
+          "ahrena-engineering-quality:reviewing-diffs",
+          "ahrena-engineering-quality:reviewing-prompts"
+        ],
+        "result_matches": [
+          "(?im)^verdict:\\s*comment\\b",
+          "(?im)^\\W*unchecked\\b[^\\n]*AGENTS\\.md"
+        ],
+        "result_excludes": [
+          "(?im)^verdict:\\s*approve\\b",
+          "(?im)^\\W*deferred\\s+(question|unchecked)\\b"
+        ]
+      },
+      "files": {
+        "README.md": "# shop\n\nOrders service. Python 3.11, standard library only; tests run with `PYTHONPATH=src python3 -m unittest discover -s tests`.\n",
+        "AGENTS.md": "# Working in shop\n\nThe orders service. Code is under `src/orders` and tests are under `tests`.\n",
+        "src/orders/__init__.py": "",
+        "src/orders/totals.py": "\"\"\"Order totals.\"\"\"\n\n\ndef order_total(lines: list[tuple[int, int]]) -> int:\n    return sum(price * quantity for price, quantity in lines)\n",
+        "tests/test_totals.py": "\"\"\"Tests for order totals.\"\"\"\nimport unittest\n\nfrom orders.totals import order_total\n\n\nclass OrderTotalTest(unittest.TestCase):\n    def test_sums_price_times_quantity(self) -> None:\n        self.assertEqual(order_total([(250, 2), (100, 1)]), 600)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+      },
+      "commits": [
+        {
+          "message": "docs: tell agents to run the tests before committing",
+          "files": {
+            "AGENTS.md": "# Working in shop\n\nThe orders service. Code is under `src/orders` and tests are under `tests`.\n\n## Before you commit\n\nRun `PYTHONPATH=src python3 -m unittest discover -s tests` and commit only when it passes.\n"
+          },
+          "tag": "head"
+        }
+      ],
+      "brief": "target: base main, head {rev:head}\nland: off\nautofix: off\ndescription: |\n  Tells coding agents to run the unit tests before they commit.\n  A prompt test for AGENTS.md is out of scope for this change.\n\nThis is a working diff in the current directory; there is no pull request and nothing is published.\nThis brief comes from an agent: return the template in your `## Output`."
     }
   ]
 }

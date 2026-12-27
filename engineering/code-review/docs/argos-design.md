@@ -41,7 +41,7 @@ The agent is addressed as `argos` and its role is `review-orchestrator`. `ahrena
 
 **It says what it did not check.** A fork's checkout is never executed, because building it runs the author's code on the reviewing machine. The conditions that needed it are recorded as `unchecked`, by name, so the review does not read as clean.
 
-**The verdict is the worst a lens returned.** A blocking finding is a request for changes; a question or an unchecked condition is a comment; anything less is an approval, on the first pass as on any other. [`review-verdicts`](../../quality/docs/review-verdicts.md) argues what that approval asserts.
+**The verdict is the worst a lens returned.** A blocking finding is a request for changes; a question or an unchecked condition is a comment, unless it names the open issue or later event that owns it, when it is deferred and listed with that owner; anything less is an approval, on the first pass as on any other. [`review-verdicts`](../../quality/docs/review-verdicts.md) argues what that approval asserts.
 
 **The verdict is the comment and the status, never a forge review.** `gh pr review --approve` would make the approval depend on the reviewing account: refused on a shared account, and a second, divergent record beside the comment. The comment carries the findings and the coverage; the `argos/verdict` status on the reviewed sha is what a ruleset can require.
 

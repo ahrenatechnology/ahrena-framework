@@ -13,7 +13,7 @@ places each time.
 
 **Verdict:** request changes | comment | approve — reviewed at commit `SHORT-SHA` against base `BASE-REF`.
 
-**Findings:** N blocking · N deferrable · N question · N unchecked
+**Findings:** N blocking · N deferrable · N question · N unchecked · N of them deferred
 
 ## Blocking
 
@@ -34,6 +34,11 @@ places each time.
 
 | Condition | Why it was not decided |
 |---|---|
+
+## Deferred
+
+| Item | Question or unchecked | Why it is not verified here | Owner |
+|---|---|---|---|
 
 ## Accepted
 
@@ -64,6 +69,15 @@ dropped, or rewritten as a question.
 **On a re-review, write the origin after the file and line**: `(new)`,
 `(open)` or `(missed)`, as the reviewer set it against the head of the previous
 opinion. A missed finding is on a line that did not change since that head.
+
+**A deferred row names its owner**: `owner/repo#N` for an open issue the
+reviewer read and whose title or body names the item, or the later event by
+name (`the release cut after this merge`, `the prompt-test workflow, which
+needs the model credential`). The item leaves `Questions` and `Not decided` and
+is written here only, so a reader of the pull request sees what was not
+verified and who verifies it. "Out of scope" with no owner is not a row here:
+the item stays where it was and the verdict is comment. Drop the section when
+nothing is deferred.
 
 **An accepted row names its source**: the ADR path or the issue that accepts
 the state. A decision the pull request calls accepted with no such source

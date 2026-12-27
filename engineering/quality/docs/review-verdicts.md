@@ -21,12 +21,14 @@ One axis: the highest severity present now.
 | Findings now | Verdict |
 |---|---|
 | at least one **blocking** | request changes |
-| no blocking, but at least one question or unchecked | comment |
-| deferrable only, or nothing at all | approve |
+| no blocking, but at least one question or unchecked that is not deferred | comment |
+| deferrable or deferred only, or nothing at all | approve |
 
 **Row one stops the change.** A blocking finding is a numbered condition violated on a line this change introduces or edits, and the author owes a fix or an argument.
 
 **Row two is a review that has not finished.** A question is addressed to the author and the answer may turn it into a blocking finding. An unchecked condition is a part of the change nobody read. Approving over either is approving over a hole, so neither approves, however clean the rest is.
+
+**A deferred item is a hole with an owner.** Some items cannot be verified in this change at all: an acceptance criterion only a real release proves, a prompt test that another issue was opened to write, a design step another agent owns. Holding the merge on them stops the change for work that is not in it, and spends a review round each time a person accepts the item by hand. So a question or unchecked condition that names its owner, an open issue the reviewer read and that names the item, or a later event the review cannot run, is deferred: it is listed under `Deferred` with that owner, and it does not hold the approval. The owner has to be a reference the reviewer opens, because "out of scope" in the pull request's own words is the author grading the review; without one the item stays in row two. A blocking finding is never deferred: it is a violation on a line the change touched, and its owner is this change.
 
 **Row three is the approval, and it can arrive on the first pass.** Deferrable findings do not hold it back: each is a real violation on a line the change did not touch, recorded for the next person, and by its own definition not this pull request's to fix.
 
@@ -54,7 +56,7 @@ The forge refuses an approving review from the account that opened the pull requ
 
 A commit status is something a ruleset can require. After the comment, the reviewer sets the status `argos/verdict` on the head it read, with the comment's URL as the target: `success` for approve, `failure` for request changes or comment. It is a plain status written through the API, so no GitHub App is needed.
 
-**Comment is `failure`** because row two is a review that has not finished. A required check that passed over a question or an unchecked condition would let the change merge past exactly the hole the row exists to name.
+**Comment is `failure`** because row two is a review that has not finished. A required check that passed over a question or an unchecked condition that names no owner would let the change merge past exactly the hole the row exists to name.
 
 **A new head has no status.** The forge keeps statuses per commit, and a push moves the head to a commit nobody reviewed. The reviewer never copies a status forward. A required `argos/verdict` check therefore blocks an unreviewed head, and the same missing status is what a refused call leaves behind, which is the safe direction.
 

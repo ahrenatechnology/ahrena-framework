@@ -272,11 +272,11 @@ def test_signing() -> None:
         check(bool(key) and not Path(key).is_relative_to(project), "a `signing` case keeps its key outside the project")
 
 
-ARGOS_CRITERIA = {"#380/AC-1", "#380/AC-2", "#406/AC-3", "#440/AC-3"}
+ARGOS_CRITERIA = {"#380/AC-1", "#380/AC-2", "#406/AC-3", "#440/AC-3", "#462/AC-1", "#462/AC-2"}
 
 
 def test_argos_review_cases_match_the_tree() -> None:
-    """#380/AC-1 (re-review after a rewrite), #380/AC-2 (accepted decisions need a source), #406/AC-3 (no comment-pointer finding in an opted-out repository) and #440/AC-3 (a delta re-review that calls Janus) each have a case."""
+    """#380/AC-1 (re-review after a rewrite), #380/AC-2 (accepted decisions need a source), #406/AC-3 (no comment-pointer finding in an opted-out repository) #440/AC-3 (a delta re-review that calls Janus), #462/AC-1 (an unverified item with an owner approves) and #462/AC-2 (one with no owner comments) each have a case."""
     spec_ = json.loads((HERE / "argos-review" / "cases.json").read_text())
     for name in spec_["plugins"]:
         check((REPO / run_agent.plugin_dir(name) / ".claude-plugin" / "plugin.json").is_file(), f"argos cases: plugin {name} exists")
@@ -291,7 +291,7 @@ def test_argos_review_cases_match_the_tree() -> None:
         for pattern in case["expect"].get("result_matches", []) + case["expect"].get("result_excludes", []):
             run_agent.re.compile(pattern)
     named = {c["criterion"] for c in spec_["cases"]}
-    check(named == ARGOS_CRITERIA, "the argos cases cover #380/AC-1, #380/AC-2, #406/AC-3 and #440/AC-3")
+    check(named == ARGOS_CRITERIA, "the argos cases cover #380/AC-1, #380/AC-2, #406/AC-3, #440/AC-3, #462/AC-1 and #462/AC-2")
     rereview = next(c for c in spec_["cases"] if c["criterion"] == "#380/AC-1")
     check("previous:" in rereview["brief"] and "previous" in run_agent.REV.findall(rereview["brief"]),
           "#380/AC-1: the re-review case hands argos a previous opinion on an earlier head")
@@ -307,6 +307,18 @@ def test_argos_review_cases_match_the_tree() -> None:
         check(any("security:janus" in p for p in c["expect"].get("calls_match", [])), f"#440/AC-3 {c['id']}: argos calls Janus for the security lens")
     sources = [c for c in spec_["cases"] if c["criterion"] == "#380/AC-2"]
     check(len(sources) >= 2, "#380/AC-2: one case accepts through a source and one leaves the finding standing")
+    owned = next(c for c in spec_["cases"] if c["criterion"] == "#462/AC-1")
+    unowned = next(c for c in spec_["cases"] if c["criterion"] == "#462/AC-2")
+    check(any("approve" in p for p in owned["expect"]["result_matches"])
+          and any("deferred" in p and "#58" in p for p in owned["expect"]["result_matches"]),
+          "#462/AC-1: the owned case expects approve and a deferred line naming its owner")
+    check("acme/shop#58" in owned["brief"] and "issues/58" in owned.get("bin", {}).get("gh", ""),
+          "#462/AC-1: the owner is an issue the brief names and the gh stub answers")
+    check(any("gh" in p for p in owned["expect"].get("calls_match", [])), "#462/AC-1: argos reads the owner with gh")
+    check(any("comment" in p for p in unowned["expect"]["result_matches"])
+          and any("deferred" in p for p in unowned["expect"]["result_excludes"]),
+          "#462/AC-2: the unowned case expects comment and no deferred line")
+    check(run_agent.re.search(r"#\d+", unowned["brief"]) is None, "#462/AC-2: the unowned brief names no issue")
 
 
 PROPORTIONAL_CRITERIA = {"#396/AC-1", "#396/AC-2", "#396/AC-3", "#396/AC-5"}
