@@ -1,6 +1,6 @@
 ---
 name: installing-the-agency
-description: Install the agency in a repository. Use when setting it up so build work enters through Athena — enables the agency plugins in .claude/settings.json and writes the entry directive into every instruction file present (CLAUDE.md, AGENTS.md), or both when neither exists, idempotently and without clobbering; --check reports what is missing.
+description: Install the agency in a repository. Use when setting it up so build work enters through Athena — enables the agency plugins in the user's settings.json with the marketplace updating itself (or in .claude/settings.json with --scope project), writes the entry directive into every instruction file present (CLAUDE.md, AGENTS.md), or both when neither exists, idempotently and without clobbering, and removes stale project-scope installs; --check reports what is missing.
 type: skill
 clade: engineering
 subclade: development
@@ -42,7 +42,11 @@ the current one, and a run from inside the plugin folder would write there.
 Run the script in `--check` mode. It writes nothing. It reports the directive's
 state in each instruction file and each agency plugin as enabled, missing,
 disabled or invalid, and the `ahrena` marketplace declaration, counting the project's `.claude/settings.json` and
-`.claude/settings.local.json` and the user's `settings.json`:
+`.claude/settings.local.json` and the user's `settings.json`. With no `--scope`
+it judges the project's install when the project's `.claude/settings.json`
+declares the marketplace, and the user's otherwise. At user scope it also fails on a marketplace without `autoUpdate` and on project-scope
+records of the agency's plugins in `<config>/plugins/installed_plugins.json`,
+which pin the version a repository installed and hide every update:
 
 ```sh
 # Claude Code
@@ -56,9 +60,15 @@ step 3 has work. The directive's state is reported per file.
 
 ## 3. Install, idempotently
 
-Run the same script without `--check`. It does two things:
+Run the same script without `--check`. It does two things, and a third on request:
 
-- **Merges the agency into `.claude/settings.json`.** The set is declared in
+- **Merges the agency into the user's `settings.json`**, under
+  `$CLAUDE_CONFIG_DIR` or `~/.claude`, with `autoUpdate: true` on the `ahrena`
+  marketplace. The first session registers the marketplace and the next one
+  installs the plugins; from then on Claude Code updates them in the background
+  after a session starts, and every repository on the machine runs the current `main`;
+  nothing pins a version. `--scope project` writes the repository's
+  `.claude/settings.json` instead, without auto-update. The set is declared in
   [`references/agency.json`](references/agency.json): the `ahrena` marketplace
   and the eleven core plugins, plus the language, Terraform or cloud plugin for
   each marker file at the repository root (`pyproject.toml`, `tsconfig.json`,
@@ -68,11 +78,22 @@ Run the same script without `--check`. It does two things:
   `--language python|typescript|go|rust|terraform|aws|gcp|azure|devops` names. The
   merge only adds. It keeps every other key and its order, never flips a plugin
   the user disabled, and never overwrites an `ahrena` marketplace entry that
-  exists; it reports a disabled plugin and a marketplace that differs. It is not
-  `claude plugin marketplace add`, which rewrites an entry the user already has.
+  exists, except that a user-scope entry with the same source and no
+  `autoUpdate` gains `autoUpdate: true`; it reports a disabled plugin and a
+  marketplace that differs. It is not `claude plugin marketplace add`, which
+  rewrites an entry the user already has.
 - **Writes the directive** between `<!-- ahrena:agency:start -->` and
   `<!-- ahrena:agency:end -->` in the instruction file, replacing only what sits
   between them. The same run on a repository with both files writes both.
+- **Removes stale project-scope installs**, with `--clean-project-installs`, at
+  user scope only: the project and local records of `*@ahrena` plugins in
+  `<config>/plugins/installed_plugins.json`, for every repository at once, with a
+  backup beside the file, and the `ahrena` marketplace and enabled plugins in
+  this repository's `.claude/settings.json` and `.claude/settings.local.json`. A
+  plugin set to false stays. Run it when step 2 reports stale records, from a
+  terminal with no Claude Code session open, not through `/install-agency`: a
+  session keeps writing `installed_plugins.json`, and whether an open one writes
+  back the records it loaded has not been checked.
 
 ```sh
 # Claude Code
@@ -108,10 +129,13 @@ is the illustrative script to adapt when a project wants the loop run that way.
 
 ## 5. Hand back what was ensured or what is missing
 
-Return which instruction files were written and which were already current
-(every file present, or both when neither existed), which plugins were enabled
-and which already were, any plugin the owner disabled, a marketplace entry that
-differs from the declared one, and — when `AGENTS.md` was written — the
+Return the scope written or judged and the settings file it names, which
+instruction files were written and which were already current (every file
+present, or both when neither existed), which plugins were enabled and which
+already were, any plugin the owner disabled, a marketplace entry that differs
+from the declared one or lacks `autoUpdate`, the stale project-scope records
+`--check` reported, and, after `--clean-project-installs`, how many records it
+removed and the backup's path. When `AGENTS.md` was written, also return the
 `max_depth` guidance. A disabled plugin or a config the owner must set is carried
 back as a report, not worked around, exactly as the graph doctor carries its
 `to enable` lines. The script's own tests are
@@ -177,7 +201,7 @@ skills/installing-the-agency/
 │   ├── athena.workflow.js   the Claude Code Workflow binding, illustrative
 │   └── AGENTS.codex.md      the Codex directive template and subagent note
 └── scripts/
-    ├── install.py           merge settings.json, write the directive, --check, stdlib
+    ├── install.py           merge settings.json, write the directive, clean stale installs, --check, stdlib
     └── test-install.py      its tests
 
 Flat. One level under skills/. A nested skill is invisible to DeepSeek.

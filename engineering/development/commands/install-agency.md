@@ -1,10 +1,10 @@
 ---
 name: install-agency
-description: Install the agency in this repository, or report what is missing — enable its plugins in settings.json and write the entry directive, idempotently.
+description: Install the agency, or report what is missing — enable its plugins in the user's settings.json with the marketplace updating itself, write the entry directive in this repository, idempotently, and clean stale project-scope installs.
 type: command
 clade: engineering
 subclade: development
-argument-hint: "[--check] [--platform claude|codex] [--language python|typescript|go|rust|terraform|aws|gcp|azure]"
+argument-hint: "[--check] [--scope user|project] [--clean-project-installs] [--platform claude|codex] [--language python|typescript|go|rust|terraform|aws|gcp|azure]"
 references:
   - skills/installing-the-agency/SKILL.md
 ---
@@ -17,7 +17,9 @@ Invoke `installing-the-agency` with the arguments below.
 
 | Argument | Required | Meaning |
 |---|---|---|
-| `--check` | no | Report the directive and each plugin as enabled, missing, disabled or invalid, and the marketplace declaration, writing nothing. Without it, the plugins are enabled and the directive is written or refreshed |
+| `--check` | no | Report the directive and each plugin as enabled, missing, disabled or invalid, the marketplace declaration and, at user scope, stale project-scope installs, writing nothing. With no `--scope` it judges the repository's own install when its `.claude/settings.json` declares the marketplace, else the user's. Without it, the plugins are enabled and the directive is written or refreshed |
+| `--scope user\|project` | no | Where the plugins are enabled. `user`, the default, writes the user's `settings.json` (`$CLAUDE_CONFIG_DIR` or `~/.claude`) with `autoUpdate: true` on the marketplace, so every repository on the machine gets the current version. `project` writes the repository's `.claude/settings.json`, as earlier versions did |
+| `--clean-project-installs` | no | Also remove the project-scope records of the agency's plugins from `<config>/plugins/installed_plugins.json`, for every repository at once, and the `ahrena` install from this repository's `.claude/settings.json` and `.claude/settings.local.json`, keeping a plugin set to false. User scope only; not with `--check`. Run it from a terminal with no Claude Code session open, not through this command |
 | `--platform claude\|codex` | no | Limit the run to one instruction file. Without it, every file present is written, and both are created when neither exists. A repository with only `AGENTS.md` is a Codex-only run and skips `.claude/settings.json`; pass `--platform claude` to write it. `codex` skips `.claude/settings.json`. A repository with only `AGENTS.md` is a Codex-only run; pass `--platform claude` to write `CLAUDE.md` and the settings |
 | `--language python\|typescript\|go\|rust\|terraform\|aws\|gcp\|azure` | no | Enable that language, Terraform or cloud plugin instead of the ones detected from the repository's marker files. Repeatable, or a comma list |
 
