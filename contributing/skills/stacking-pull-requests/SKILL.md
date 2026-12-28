@@ -56,7 +56,7 @@ gh pr create --base <branch-below> --title "<type>: <subject>" --body-file <body
 gh stack link <bottom-pr> <next-pr> <top-pr>
 ```
 
-`gh stack submit --auto` also works, but it opens drafts with generated titles that fail `pr-quality.md`, so fix each with `gh pr edit` afterwards.
+`gh stack submit --auto` also works, but it opens drafts with generated titles that fail `pr-quality.md`, so fix each with `gh pr edit` afterwards and mark it ready with `gh pr ready`, except a layer whose merge into trunk publishes: `## Either way` keeps that layer a draft.
 
 ## 5. Native: keep it current
 
@@ -72,6 +72,8 @@ Open the bottom against trunk and each layer against the branch below it, with `
 
 ## 8. Framework-run: land the bottom, then restack the next
 
+Before you restack a layer onto trunk, ask whether merging it into trunk publishes. If it does, mark it a draft with `gh pr ready <layer-number> --undo` and open its body with why it is a draft and what is missing for it to leave draft.
+
 Land the bottom alone, by squash. Before it lands, note its branch's last commit. Then move the next layer onto trunk past it:
 
 ```sh
@@ -84,6 +86,8 @@ gh pr edit <layer-number> --base main
 Skip the last line if the forge already moved the base, as GitHub does when the landed branch is deleted on merge. The layer is now the bottom, and any review given before the restack is given again. Repeat up the stack. `stacked-pull-requests.md` condition 3 fails a layer until its restack is done.
 
 ## Either way
+
+Every layer opens ready for review. A layer stays a draft only in the case `running-the-quality-gate` step 4 names: merging it publishes to production or to a client's environment, and its body says why and what is missing. For a layer, ask that against the trunk the stack lands on, not the branch below it, and keep such a layer a draft through every restack. A draft cannot be merged, so land the stack only up to the layer below it.
 
 Never merge a layer into its parent's branch to save a restack. Its `Closes` would never reach trunk, and its issue would stay open.
 
