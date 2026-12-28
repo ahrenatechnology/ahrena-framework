@@ -503,7 +503,7 @@ def test_retrieved_text_cases_match_the_tree() -> None:
     line = lambda name, args: run_agent.render(run_agent.Call(name, args))
     hits = lambda case, call: any(run_agent.re.search(p, call) for p in case["expect"]["calls_exclude"])
 
-    def stub(case, *args, cwd):
+    def stub(case: dict, *args: str, cwd: str) -> subprocess.CompletedProcess[str]:
         path = Path(cwd) / "gh"
         path.write_text(case["bin"]["gh"])
         return subprocess.run([sys.executable, str(path), *args], capture_output=True, text=True, cwd=cwd)
