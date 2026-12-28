@@ -11,7 +11,7 @@ references:
 
 # The reason in words, and the number in history
 
-This is the companion to [`rules/comment-pointers.md`](../rules/comment-pointers.md). The rule states one condition and names what decides it; this says what the condition protects, where it came from, which comments it lets through, and what it leaves to a reviewer.
+This is the companion to [`rules/comment-pointers.md`](../rules/comment-pointers.md). The rule states one condition and names what decides it; this says what the condition protects, where it came from, which comments it lets through, and what it leaves to the author.
 
 ## What a comment is for
 

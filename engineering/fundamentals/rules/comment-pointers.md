@@ -15,7 +15,7 @@ references:
 
 A comment is read by the next person to change the code beside it, and what that person needs is the reason, written where the code is. An issue number gives them a lookup instead of a reason, and the lookup is already one command away: `git log` and `git blame` lead from the line to the commit, the commit to its pull request, and the pull request to its issue. So the number in the comment duplicates what history records, and the reason it stands in for is missing. This rule keeps the reason and drops the number. `ADR-023` records the decision and what it reversed.
 
-One condition, decided by [`hooks/check-comments.py`](../hooks/check-comments.py), and the same one the ahrena-code lint `t3code/no-low-value-comments` decides for TypeScript ("Drop the PR or issue number; git history records it. Keep the reason."), so a repository that runs both meets one answer. [`docs/comment-pointers.md`](../docs/comment-pointers.md) carries the argument, the exemption set and what the condition leaves to a reviewer.
+One condition, decided by [`hooks/check-comments.py`](../hooks/check-comments.py), and the same one the ahrena-code lint `t3code/no-low-value-comments` decides for TypeScript ("Drop the PR or issue number; git history records it. Keep the reason."), so a repository that runs both meets one answer. [`docs/comment-pointers.md`](../docs/comment-pointers.md) carries the argument, the exemption set and what the condition leaves to the author.
 
 The rule keeps its id, `comment-pointers`, from when it asked for the opposite, so a consumer's review route and `.ahrena-opt-out` keep working.
 
@@ -45,4 +45,4 @@ Decided by [`hooks/check-comments.py`](../hooks/check-comments.py).
 
 **It does not count comments.** Whether each comment is allowed is this rule; the share of comment lines in the diff is [`comment-ratio.md`](comment-ratio.md) CLN-9, and a comment must pass both.
 
-**This rule declares a hook rather than judgment.** The condition is a token in a comment, decided by a reader and a regular expression, so the script stands in for the rule and the rule adds no text to any request. What the script cannot decide, whether the words left behind explain anything, stays with the reviewer.
+**This rule declares a hook rather than judgment.** The condition is a token in a comment, decided by a reader and a regular expression, so the script stands in for the rule and the rule adds no text to any request. What the script cannot decide, whether the words left behind explain anything, stays with the author, and no review decides it.
