@@ -7,7 +7,7 @@ refusal is paired with the report it must let through: a merge claim with its
 pull request, checks and commit; a `landed: no: land off`; a report that is
 not `DONE`; a stop already retried by a stop hook.
 
-The cases decide #490/AC-2: the hook blocks a done report without evidence
+The cases decide #491/AC-2: the hook blocks a done report without evidence
 and allows one with evidence.
 
 Usage:
