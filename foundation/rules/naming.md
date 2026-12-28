@@ -54,7 +54,7 @@ So an agent declares both.
 | Field | What it is | Example |
 |---|---|---|
 | `name` | The handle. How a person invokes it, and what appears in the platform's agent list. | `claudionor` |
-| `role` | The subject, as a noun phrase. What the agent actually is. | `artifact-author` |
+| `role` | The subject, as a noun phrase. What the agent actually is. | `skill-and-agent-developer` |
 
 Both are kebab-case and both obey the no-type-prefix and no-clade-prefix conditions above. `name` matches the filename, as for every other type. `role` is free of the disk.
 

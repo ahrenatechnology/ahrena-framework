@@ -4,7 +4,7 @@ description: { the specialism, then when to hand work to it. Written for the cal
 type: agent
 clade: <plugin-clade>
 subclade: <optional>
-role: <the subject as a noun phrase, kebab-case, e.g. artifact-author>
+role: <the subject as a noun phrase, kebab-case, e.g. skill-and-agent-developer>
 tools: <comma-separated, only the tools the Procedure uses, e.g. Read, Grep, Bash, Skill>
 model: <opus for a lead (role tech-lead, product-manager or round-lead), otherwise the model the work needs>
 references:
