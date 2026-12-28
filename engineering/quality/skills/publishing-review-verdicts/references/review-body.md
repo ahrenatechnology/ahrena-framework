@@ -88,6 +88,39 @@ changes nothing and gets no row here.
 `rules/kiss.md`. The number is what turns a page into a sentence the author
 can agree or disagree with.
 
+## A carried verdict
+
+The skeleton for a new head that changed only by a sync with its base. The
+marker follows the same contract, on the new head. Everything between the
+rules is the body.
+
+---
+
+<!-- ahrena-review:PR-NUMBER:NEW-SHA verdict=approve|request-changes|comment -->
+
+**Verdict:** approve | request changes | comment — carried from `PREVIOUS-SHORT-SHA` ([the approval](PREVIOUS-COMMENT-URL)), reviewed at commit `SHORT-SHA` against base `BASE-REF`.
+
+**Range-diff:** N commits, N unchanged, N changed by a resolved conflict.
+
+**Findings:** N blocking · N deferrable · N question · N unchecked, N of them deferred
+
+## Not decided
+
+| Condition | Why it was not decided |
+|---|---|
+
+---
+
+**With every commit unchanged**, the verdict is approve, the findings count is
+the one of the approval carried, and `Not decided` has one row: `none — no
+lens ran: every commit is unchanged since PREVIOUS-SHORT-SHA, and that
+approval's coverage applies`.
+
+**With hunks changed by a resolved conflict**, the verdict line adds `review
+limited to the N hunks changed since PREVIOUS-SHORT-SHA`, a `Limited to`
+line lists each hunk as `file:start-end`, and the finding sections of the
+full skeleton follow the counts, for those hunks only.
+
 ## A filled example
 
 ---

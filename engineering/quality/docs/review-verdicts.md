@@ -58,7 +58,7 @@ A commit status is something a ruleset can require. After the comment, the revie
 
 **Comment is `failure`** because row two is a review that has not finished. A required check that passed over a question, or an unchecked condition that names no owner, would let the change merge past exactly the hole the row exists to name.
 
-**A new head has no status.** The forge keeps statuses per commit, and a push moves the head to a commit nobody reviewed. The reviewer never copies a status forward. A required `argos/verdict` check therefore blocks an unreviewed head, and the same missing status is what a refused call leaves behind, which is the safe direction.
+**A new head has no status.** The forge keeps statuses per commit, and a push moves the head to a commit nobody reviewed. The reviewer never copies a status forward. A required `argos/verdict` check therefore blocks an unreviewed head, and the same missing status is what a refused call leaves behind, which is the safe direction. A carried verdict is not a copy: the reviewer reads the range-diff of the new head against the head it approved, and publishes its own comment and status on the new head only when that diff shows the change unchanged, or reviews the hunks a resolved conflict changed. It saves a review run. The required checks on the new head still decide the merge.
 
 **Nothing here turns a ruleset on.** The skill shows a ruleset body that requires the context and says it is shown, not enabled. The repository owner decides whether and where to enable it, in evaluate enforcement first.
 
