@@ -56,11 +56,11 @@ The old fix removed the comment, which was coherent when the finding was the pro
 
 The hook reads Python through the standard library's tokenizer, TypeScript and JavaScript through a lexer that tracks strings, template literals and regular expressions, and shell and SQL for whole-line comments. Each reader skips a file it cannot read with certainty rather than report on a guess.
 
-In Python the comment is shared with two other conditions: a comment that parses as code is [`rules/clean-code.md`](../rules/clean-code.md) condition 3's, and a comment carrying a `TODO`, `TBD`, `FIXME` or `XXX` is `debt-markers.md` condition 1's. Those two are Python-only, so in the other four languages nothing is delegated. One consequence is new with the reversal: outside Python, a bare `// TODO` with no issue used to be reported here as pointerless prose, and now is not. The ahrena-code lint reports it in TypeScript; in a repository without such a lint, a reviewer does.
+In Python the comment is shared with two other conditions: a comment that parses as code is [`rules/clean-code.md`](../rules/clean-code.md) condition 3's, and a comment carrying a `TODO`, `TBD`, `FIXME` or `XXX` is `debt-markers.md` condition 1's. Those two are Python-only, so in the other four languages nothing is delegated. One consequence is new with the reversal: outside Python, a bare `// TODO` with no issue used to be reported here as pointerless prose, and now is not. The ahrena-code lint reports it in TypeScript; in a repository without such a lint, the marker passes.
 
 ## Where this stops
 
-**It does not judge the reason.** A comment that restates the line below it, or describes behaviour the code no longer has, passes. [`docs/clean-code.md`](clean-code.md) carries what a reviewer asks about comment hygiene.
+**It does not judge the reason.** A comment that restates the line below it, or describes behaviour the code no longer has, passes. Those are the author's to keep or delete, with [`docs/clean-code.md`](clean-code.md) as the guide. A reviewer raises no finding on a comment: this hook and [`comment-ratio.md`](../rules/comment-ratio.md) are the whole of comment hygiene.
 
 **It does not resolve an `ADR-N`.** `# ADR-9999` passes whether or not the record exists; checking it would mean reading the consumer's decision log, which the hook does not assume exists.
 
