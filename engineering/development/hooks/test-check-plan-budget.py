@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+"""Tests for check-plan-budget.py.
+
+The hook is loaded as a module and driven with an injected clock and a
+throwaway state directory, so no case waits. Each refusal is paired with the
+call it must let through: a write before the budget, a commit and a push after
+it, a read after it, another agent's write, and the main session's.
+
+The cases decide:
+- #520/AC-1: a builder's write after 15 minutes of development on its plan is
+  refused, with a message that tells it to return a split of the plan or the
+  reason it needs more.
+- #520/AC-2: a builder's write before the budget, and its commit and push
+  after it, go through.
+- #520/AC-3: a tool call by an agent that is not a builder, or by the main
+  session, is never refused by the budget.
+- #520/AC-4: the budget is read from an environment variable when set, and is
+  15 minutes otherwise.
+
+Usage:
+    python3 engineering/development/hooks/test-check-plan-budget.py
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import subprocess
+import sys
+import tempfile
+from collections.abc import Callable
+from pathlib import Path
+from types import ModuleType
+from typing import Any
+
+HOOK = Path(__file__).resolve().parent / "check-plan-budget.py"
+APOLLO = "ahrena-engineering-backend:apollo"
+ARGOS = "ahrena-engineering-code-review:argos"
+START = 1_000_000.0
+MINUTE = 60.0
+# Any: a hook event and the hook's reply are decoded JSON for the harness.
+Event = dict[str, Any]
+
+
+def load_hook() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("check_plan_budget", HOOK)
+    if spec is None or spec.loader is None:
+        raise SystemExit(f"cannot load {HOOK}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def event(tool: str, tool_input: Event, agent: str | None = APOLLO,
+          agent_id: str | None = "agent-1") -> Event:
+    found: Event = {"session_id": "s-1", "tool_name": tool, "tool_input": tool_input}
+    if agent:
+        found["agent_type"] = agent
+    if agent_id:
+        found["agent_id"] = agent_id
+    return found
+
+
+def write(agent: str | None = APOLLO, agent_id: str | None = "agent-1") -> Event:
+    return event("Write", {"file_path": "/tmp/x.py", "content": "x"}, agent, agent_id)
+
+
+def bash(command: str) -> Event:
+    return event("Bash", {"command": command})
+
+
+def denied(decision: Event) -> bool:
+    return bool(decision.get("hookSpecificOutput", {}).get("permissionDecision") == "deny")
+
+
+class Clock:
+    """Runs the hook against one state directory and one environment."""
+
+    def __init__(self, hook: ModuleType, root: Path, env: dict[str, str] | None = None) -> None:
+        self.hook, self.root, self.env = hook, root, env or {}
+
+    def at(self, minutes: float, call: Event) -> Event:
+        result: Event = self.hook.evaluate(call, self.env, self.root, START + minutes * MINUTE)
+        return result
+
+    def started(self, call: Event | None = None) -> Clock:
+        self.at(0, call or event("Read", {"file_path": "/tmp/x.py"}))
+        return self
+
+
+Case = tuple[str, Callable[[Path], bool]]
+
+
+def refusals(hook: ModuleType) -> list[Case]:
+    """#520/AC-1: every write after the budget is refused, and says what to return."""
+    writes = [
+        ("Write", {"file_path": "/a"}), ("Edit", {"file_path": "/a"}),
+        ("MultiEdit", {"file_path": "/a"}), ("NotebookEdit", {"notebook_path": "/a"}),
+        ("Bash", {"command": "rm -rf build"}), ("Bash", {"command": "echo x > out.txt"}),
+        ("Bash", {"command": "cat a; touch b"}), ("Bash", {"command": "git -C /p reset --hard"}),
+        ("Bash", {"command": "python3 -m pytest"}), ("Bash", {"command": "sed -i s/a/b/ f"}),
+        ("Bash", {"command": "ls $(rm x)"}), ("Bash", {"command": "find . -delete"}),
+        ("Bash", {"command": "git status\nmkdir x"}), ("Bash", {"command": "git -C /p branch -D old"}),
+    ]
+    cases: list[Case] = [
+        (f"#520/AC-1 {tool} {args} after the budget",
+         lambda root, t=tool, a=args: denied(Clock(hook, root).started().at(16, event(t, a))))
+        for tool, args in writes
+    ]
+
+    def says_what_to_return(root: Path) -> bool:
+        decision = Clock(hook, root).started().at(16, write())
+        reason = str(decision.get("hookSpecificOutput", {}).get("permissionDecisionReason", ""))
+        return all(word in reason for word in ("NEEDS_APPROVAL", "split", "BLOCKED", "[plan-budget]"))
+
+    cases.append(("#520/AC-1 the refusal names NEEDS_APPROVAL with a split, or BLOCKED", says_what_to_return))
+    return cases
+
+
+def passes(hook: ModuleType) -> list[Case]:
+    """#520/AC-2: a write before the budget, and a commit, push or read after it, go through."""
+    after = [
+        "git commit -m 'feat: x'", "git -C /p push", "git add -A && git commit -m x",
+        "git -C /p add f.py && git -C /p commit -m \"$(cat <<'EOF'\nfeat: x\n\nbody\nEOF\n)\"",
+        "git commit -F - <<'EOF'\nfeat: x\nEOF", "git status", "ls -la | head -5",
+        "git log --oneline -3 2>&1", "grep -rn x . > /dev/null", "git push -u origin feat/520-x",
+        "git -C /p branch --show-current",
+    ]
+    cases: list[Case] = [
+        (f"#520/AC-2 Bash {command!r} after the budget",
+         lambda root, c=command: not denied(Clock(hook, root).started().at(16, bash(c))))
+        for command in after
+    ]
+    cases += [
+        ("#520/AC-2 a write before the budget",
+         lambda root: not denied(Clock(hook, root).started().at(14, write()))),
+        ("#520/AC-2 a read after the budget",
+         lambda root: not denied(Clock(hook, root).started().at(16, event("Read", {"file_path": "/a"})))),
+        ("#520/AC-2 the clock starts at the builder's first call, not before",
+         lambda root: not denied(Clock(hook, root).at(16, write()))),
+        ("#520/AC-2 each invocation keeps its own clock",
+         lambda root: not denied(Clock(hook, root).started().at(16, write(agent_id="agent-2")))),
+    ]
+    return cases
+
+
+def untouched(hook: ModuleType) -> list[Case]:
+    """#520/AC-3: other agents and the main session are never refused."""
+    def other(agent: str | None, agent_id: str | None) -> Callable[[Path], bool]:
+        def check(root: Path) -> bool:
+            clock = Clock(hook, root).started(write(agent, agent_id))
+            return not denied(clock.at(60, write(agent, agent_id)))
+        return check
+
+    return [
+        ("#520/AC-3 a reviewer agent", other(ARGOS, "agent-r")),
+        ("#520/AC-3 the coordinator", other("ahrena-engineering-development:athena", "agent-a")),
+        ("#520/AC-3 a built-in agent", other("Explore", "agent-e")),
+        ("#520/AC-3 the main session", other(None, None)),
+        ("#520/AC-3 a main session started with --agent", other(APOLLO, None)),
+    ]
+
+
+def budgets(hook: ModuleType) -> list[Case]:
+    """#520/AC-4: the budget comes from AHRENA_PLAN_BUDGET_MINUTES, and is 15 otherwise."""
+    def at(minutes: float, env: dict[str, str] | None) -> Callable[[Path], bool]:
+        return lambda root: denied(Clock(hook, root, env).started().at(minutes, write()))
+
+    five = {"AHRENA_PLAN_BUDGET_MINUTES": "5"}
+    return [
+        ("#520/AC-4 a budget of 5 refuses at 6 minutes", at(6, five)),
+        ("#520/AC-4 a budget of 5 allows at 4 minutes", lambda root: not at(4, five)(root)),
+        ("#520/AC-4 the default allows at 14 minutes", lambda root: not at(14, None)(root)),
+        ("#520/AC-4 the default refuses at 16 minutes", at(16, None)),
+        ("#520/AC-4 an unreadable value falls back to 15", lambda root: not at(14, {"AHRENA_PLAN_BUDGET_MINUTES": "x"})(root)),
+    ]
+
+
+def failures_pass(hook: ModuleType) -> list[Case]:
+    """A hook that cannot decide lets the call through."""
+    def corrupt(root: Path) -> bool:
+        Clock(hook, root).started()
+        for state in root.iterdir():
+            state.write_text("not json")
+        return not denied(Clock(hook, root).at(16, write()))
+
+    def malformed(_: Path) -> bool:
+        done = subprocess.run([sys.executable, str(HOOK)], input="not json", capture_output=True, text=True)
+        return done.returncode == 0 and json.loads(done.stdout) == {}
+
+    def unwritable(root: Path) -> bool:
+        blocker = root / "file"
+        blocker.write_text("")
+        return not denied(Clock(hook, blocker / "state").at(16, write()))
+
+    return [("unreadable state", corrupt), ("malformed input", malformed), ("unwritable state", unwritable)]
+
+
+def main() -> int:
+    hook = load_hook()
+    cases = refusals(hook) + passes(hook) + untouched(hook) + budgets(hook) + failures_pass(hook)
+    failed = []
+    for label, check in cases:
+        with tempfile.TemporaryDirectory() as raw:
+            if not check(Path(raw)):
+                failed.append(label)
+    for label in failed:
+        print(f"FAIL {label}")
+    print(f"{len(cases) - len(failed)}/{len(cases)} passed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
