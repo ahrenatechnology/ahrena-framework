@@ -49,7 +49,8 @@ state per file and each plugin as enabled, missing or disabled, counting the
 project's `.claude/settings.json`, its `.claude/settings.local.json` and the
 user's `settings.json` under `$CLAUDE_CONFIG_DIR` or `~/.claude`. It exits 0
 when everything is in place and 1 when anything is missing, or disabled and
-enabled nowhere else. With no `--scope`, `--check` judges the project's own
+enabled nowhere else. A stale directive only warns and does not fail, so a
+change to the directive text here never stops a consumer's CI (#505). With no `--scope`, `--check` judges the project's own
 install when its `.claude/settings.json` declares the marketplace, as a
 repository's CI does, and the user's otherwise. At user scope it also fails on
 a marketplace without `autoUpdate` and on stale project-scope records. Malformed settings JSON is an error, exit 2, and the
@@ -160,6 +161,11 @@ def current_block(text: str) -> str | None:
     return text[start : end + len(END)]
 
 
+def current_block_of(path: Path) -> str | None:
+    """The marker region of `path`, or None when the file or a marker is absent."""
+    return current_block(path.read_text(encoding="utf-8")) if path.is_file() else None
+
+
 def splice(text: str) -> str:
     """`text` with the marker region replaced by the current block, or appended.
 
@@ -176,7 +182,11 @@ def splice(text: str) -> str:
 
 
 def check_directive(path: Path, platform: str) -> bool:
-    """Report the directive's state in `path`; True when present and current."""
+    """Report the directive's state in `path`; True when present, current or stale.
+
+    A stale block only warns: the directive text changes on this repository's
+    `main`, which consumers' CI fetches, and that must not fail their check.
+    """
     text = path.read_text(encoding="utf-8") if path.is_file() else ""
     found = current_block(text)
     if found is None:
@@ -185,8 +195,8 @@ def check_directive(path: Path, platform: str) -> bool:
     if found == block():
         print(f"{platform}: directive present and current in {path.name}")
         return True
-    print(f"{platform}: directive STALE in {path.name}; run install.py to refresh it")
-    return False
+    print(f"{platform}: directive STALE in {path.name}; run install.py to refresh it (warning, not a failure)")
+    return True
 
 
 def write_directive(path: Path, platform: str) -> bool:
@@ -589,9 +599,10 @@ def check_agency(root: Path, plugins: list[str], agency: dict, args: argparse.Na
         if scope == "user":
             ok = check_installs(agency) and ok
     for platform in platforms:
-        current = check_directive(root / TARGET[platform], platform)
-        note_codex(platform, pending=not current)
-        ok = current and ok
+        path = root / TARGET[platform]
+        present = check_directive(path, platform)
+        note_codex(platform, pending=current_block_of(path) != block())
+        ok = present and ok
     return ok
 
 

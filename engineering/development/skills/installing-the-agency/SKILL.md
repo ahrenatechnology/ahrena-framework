@@ -55,8 +55,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/installing-the-agency/scripts/install.py" 
 python3 <skill-dir>/scripts/install.py --check --platform codex .
 ```
 
-Exit 0 means everything is in place and there is nothing to do; exit 1 means
-step 3 has work. The directive's state is reported per file.
+Exit 1 means step 3 has work. Exit 0 means the plugins, the marketplace and
+every directive are in place, though a directive may be stale: a stale block is
+a warning, so a change to the directive text never fails a consumer's CI, and
+step 3 still refreshes it. The directive's state is reported per file.
 
 ## 3. Install, idempotently
 
@@ -173,8 +175,9 @@ checks that what this script writes is the template between its markers.
 
 ## When this skill does not apply
 
-**Everything is already in place.** When `--check` exits 0, there is nothing to
-ensure; re-running is harmless, and it changes nothing.
+**Everything is already in place.** When `--check` exits 0 with no directive
+reported STALE, there is nothing to ensure; re-running is harmless, and it
+changes nothing.
 
 **Running the orchestration.** This skill installs the agency and routes build
 work to it; turning an issue into a landed stack is
