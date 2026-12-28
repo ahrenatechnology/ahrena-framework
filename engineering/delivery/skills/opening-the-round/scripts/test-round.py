@@ -14,8 +14,10 @@ pinned against #225's acceptance criteria:
                closing comment with its six parts and the day's numbers
     #225/AC-5  left-over activities go on top with state and round count, and
                one entering its third round is raised, not carried
-    #225/AC-10 the Slack summary is 5 to 8 lines, posts only on a recorded
-               standing ok, and the week's last round adds the series
+    #225/AC-10 the Slack summary is 5 to 8 lines, and the week's last round
+               adds the series
+    #497/AC-2  the Slack summary posts only on the person's ok on its final
+               text; a recorded standing ok is reported, never applied
     #225/AC-11 completion rate, next capacity (mean of the last 5 rounds) and
                item age come from the closed Round issues, and the opening
                uses that capacity

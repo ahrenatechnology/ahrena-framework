@@ -1,6 +1,6 @@
 ---
 name: closing-the-round
-description: Close a round of work — close each done activity's issue with its evidence, write state, reason and next step on each left-over one, post the closing comment with the day's numbers and next capacity, close the Round issue, and draft the Slack summary and the week's series. Use when /round-close runs, fifteen minutes before a round's window ends, or when a Round issue is still open after its window. Posts to Slack only on the person's ok or a recorded standing ok.
+description: Close a round of work — close each done activity's issue with its evidence, write state, reason and next step on each left-over one, post the closing comment with the day's numbers and next capacity, close the Round issue, and draft the Slack summary and the week's series. Use when /round-close runs, fifteen minutes before a round's window ends, or when a Round issue is still open after its window. Posts to Slack only on the person's ok on the final text; a recorded standing ok is reported, never applied.
 type: skill
 clade: engineering
 subclade: delivery
