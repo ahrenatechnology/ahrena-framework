@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -844,6 +845,32 @@ def test_bad_scope_is_reported() -> None:
     with Case() as c:
         r = c.user("--scope", "global")
         assert r.returncode == 2 and "--scope is" in r.stderr, r.stderr
+
+
+COMMAND = HERE.parents[2] / "commands" / "install-agency.md"
+
+
+def command_frontmatter() -> dict[str, str]:
+    """The command's top-level `key: value` lines, between its two `---` fences."""
+    lines = COMMAND.read_text(encoding="utf-8").split("\n")
+    end = lines.index("---", 1)
+    return {k.strip(): v.strip() for k, _, v in (ln.partition(":") for ln in lines[1:end]) if v}
+
+
+def test_command_does_not_offer_the_terminal_only_flag() -> None:
+    """#509/AC-1: the flag is run from a terminal, so the command does not offer it."""
+    front = command_frontmatter()
+    for key in ("argument-hint", "description"):
+        assert "clean-project-installs" not in front[key], f"{key} offers it: {front[key]}"
+        assert "clean stale" not in front[key], f"{key} offers it: {front[key]}"
+
+
+def test_command_offers_only_flags_the_script_parses() -> None:
+    """#509/AC-2: every flag the argument hint offers is one install.py accepts."""
+    offered = set(re.findall(r"--[a-z][a-z-]*", command_frontmatter()["argument-hint"]))
+    parsed = set(re.findall(r"--[a-z][a-z-]*", subprocess.run(
+        [sys.executable, str(SCRIPT), "--help"], capture_output=True, text=True, check=True).stdout))
+    assert offered and offered <= parsed, f"offered but not parsed: {sorted(offered - parsed)}"
 
 
 def main() -> int:
