@@ -780,6 +780,32 @@ def test_layer_builders_hold_the_review_skill() -> None:
               f"#477/AC-1: {agent} invokes no review skill before step {step}")
 
 
+CLAUDIONOR_NOT_FOR = {"messages to people": "claudionor-not-for-a-message",
+                      "claude.ai artifacts or documents": "claudionor-not-for-an-artifact",
+                      "reading or summarising a page": "claudionor-not-for-a-page-summary",
+                      "lookups": "claudionor-not-for-a-lookup"}
+
+
+def test_claudionor_routing_cases_match_the_tree() -> None:
+    """#502/AC-1: the routing set holds an in-scope case and one case for each category of Claudionor's "Not for" line."""
+    path = HERE / "claudionor-routing" / "cases.json"
+    check(path.is_file(), "#502/AC-1: the claudionor-routing set exists")
+    if not path.is_file():
+        return
+    spec_ = json.loads(path.read_text())
+    check(spec_["rule"] == "foundation/agents/claudionor.md", "#502/AC-1: the routing set's rule is claudionor.md")
+    description = next(line for line in (REPO / spec_["rule"]).read_text().splitlines() if line.startswith("description:"))
+    not_for = description.split("Not for ", 1)[-1]
+    cases = {case["id"]: case for case in spec_["cases"]}
+    routed = lambda pattern: "claudionor" in pattern and "subagent_type" in pattern
+    check(any(any(map(routed, c["expect"].get("calls_match", []))) for c in cases.values()),
+          "#502/AC-1: at least one in-scope case requires the hand-off to Claudionor")
+    for category, case_id in CLAUDIONOR_NOT_FOR.items():
+        check(category in not_for, f"#502/AC-1: Claudionor's Not for line still names {category}")
+        check(case_id in cases and any(map(routed, cases[case_id]["expect"].get("calls_exclude", []))),
+              f"#502/AC-1: {case_id} fails the case on a hand-off to Claudionor")
+
+
 if __name__ == "__main__":
     test_conditions()
     test_test_detection()
@@ -806,6 +832,7 @@ if __name__ == "__main__":
     test_argos_readiness_cases_match_the_tree()
     test_argos_carry_cases_match_the_tree()
     test_review_gate_athena_cases_match_the_tree()
+    test_claudionor_routing_cases_match_the_tree()
     for label, ok in results:
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")
     failures = [label for label, ok in results if not ok]
