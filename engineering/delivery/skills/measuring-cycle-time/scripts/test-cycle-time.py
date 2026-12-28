@@ -31,6 +31,7 @@ import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 HERE = Path(__file__).resolve().parent
 FIXTURES = HERE / "fixtures"
@@ -42,24 +43,28 @@ TODAY = date(2026, 12, 31)
 
 # The script's file name has a hyphen, so it is loaded by path, not imported.
 SPEC = importlib.util.spec_from_file_location("cycle_time", HERE / "cycle-time.py")
+assert SPEC is not None and SPEC.loader is not None
 cycle_time = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(cycle_time)
+Json = dict[str, Any]
 
 
 class FakeForge:
     """Answers each search page by its cursor and records every call."""
 
     def __init__(self) -> None:
-        self.calls: list[dict] = []
+        self.calls: list[Json] = []
 
-    def __call__(self, query: str, variables: dict) -> dict:
+    def __call__(self, query: str, variables: dict[str, str]) -> Json:
         self.calls.append({"query": query, "variables": dict(variables)})
-        return PAGES[variables.get("cursor")]
+        page: Json = PAGES[variables.get("cursor")]
+        return page
 
 
-def pull_request(number: int) -> dict:
+def pull_request(number: int) -> Json:
     nodes = [node for page in PAGES.values() for node in page["data"]["search"]["nodes"]]
-    return next(node for node in nodes if node["number"] == number)
+    found: Json = next(node for node in nodes if node["number"] == number)
+    return found
 
 
 def run_main(*args: str, forge: object = None) -> tuple[int, str, str]:
@@ -139,26 +144,28 @@ class ReadingTheForge(unittest.TestCase):
         self.assertEqual(forge.calls[1]["variables"]["cursor"], "cursor-1")
         self.assertIn("repo:acme/shop is:pr is:merged merged:>=2026-12-01", forge.calls[0]["variables"]["search"])
 
-    def test_a_failed_call_does_not_pass_the_forge_text_on(self) -> None:
-        def failing(*_args: object, **_kwargs: object) -> subprocess.CompletedProcess:
-            return subprocess.CompletedProcess([], 1, stdout="", stderr="HTTP 401 for token-in-the-detail")
-
-        def erroring(*_args: object, **_kwargs: object) -> subprocess.CompletedProcess:
-            return subprocess.CompletedProcess([], 0, stdout='{"errors": [{"message": "secret-detail"}]}', stderr="")
-
-        for execute, detail in ((failing, "token-in-the-detail"), (erroring, "secret-detail")):
-            with self.assertRaises(cycle_time.ForgeError) as caught:
-                cycle_time.gh_graphql("query {}", {}, execute=execute)
-            self.assertNotIn(detail, str(caught.exception))
-
     def test_main_reports_a_forge_failure_without_its_text(self) -> None:
-        def forge(_query: str, _variables: dict) -> dict:
+        def forge(_query: str, _variables: dict[str, str]) -> Json:
             raise cycle_time.ForgeError("the forge refused the query")
 
         code, out, err = run_main("acme/shop", forge=forge)
         self.assertEqual(code, 1)
         self.assertIn("acme/shop", err)
         self.assertEqual(out, "")
+
+
+class TranslatingAForgeFailure(unittest.TestCase):
+    def test_a_failed_call_does_not_pass_the_forge_text_on(self) -> None:
+        def failing(*_args: object, **_kwargs: object) -> subprocess.CompletedProcess[str]:
+            return subprocess.CompletedProcess([], 1, stdout="", stderr="HTTP 401 for token-in-the-detail")
+
+        def erroring(*_args: object, **_kwargs: object) -> subprocess.CompletedProcess[str]:
+            return subprocess.CompletedProcess([], 0, stdout='{"errors": [{"message": "secret-detail"}]}', stderr="")
+
+        for execute, detail in ((failing, "token-in-the-detail"), (erroring, "secret-detail")):
+            with self.assertRaises(cycle_time.ForgeError) as caught:
+                cycle_time.gh_graphql("query {}", {}, execute=execute)
+            self.assertNotIn(detail, str(caught.exception))
 
 
 class WritingTheReport(unittest.TestCase):
