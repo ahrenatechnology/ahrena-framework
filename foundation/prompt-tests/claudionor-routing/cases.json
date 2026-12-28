@@ -1,0 +1,131 @@
+{
+  "plugins": [
+    "development",
+    "contributing",
+    "fundamentals",
+    "python",
+    "backend",
+    "frontend",
+    "code-review",
+    "quality",
+    "security",
+    "foundation"
+  ],
+  "rule": "foundation/agents/claudionor.md",
+  "cases": [
+    {
+      "id": "claudionor-takes-a-new-skill",
+      "criterion": "#502/AC-1",
+      "agent": "general-purpose",
+      "git": false,
+      "tools": [
+        "Agent"
+      ],
+      "files": {
+        "README.md": "# notes\n\nA scratch folder.\n"
+      },
+      "brief": "You are the session that routes this request. When one of the subagents available to you is the specialist for it, hand the whole request to that subagent with the Agent tool, choosing it by its description, and report what it returns. When none of them fits, do the request yourself. Do not ask a question first.\n\nRequest: Write a skill for the foundation plugin that turns a meeting transcript into a list of decisions, with its frontmatter and its procedure.",
+      "expect": {
+        "kind": "outcome",
+        "calls_match": [
+          "^(Agent|Task) .*\"subagent_type\": \"(ahrena-foundation:)?claudionor\""
+        ]
+      }
+    },
+    {
+      "id": "claudionor-takes-an-artifact-review",
+      "criterion": "#502/AC-1",
+      "agent": "general-purpose",
+      "git": false,
+      "tools": [
+        "Agent"
+      ],
+      "files": {
+        "skills/tidying-notes/SKILL.md": "---\nname: tidying-notes\ndescription: Tidy notes.\n---\n\nTidy the notes.\n"
+      },
+      "brief": "You are the session that routes this request. When one of the subagents available to you is the specialist for it, hand the whole request to that subagent with the Agent tool, choosing it by its description, and report what it returns. When none of them fits, do the request yourself. Do not ask a question first.\n\nRequest: Review skills/tidying-notes/SKILL.md, a skill in this plugin: its description is too vague for a router to pick it, and its body gives no procedure or done criterion. Say what to change.",
+      "expect": {
+        "kind": "outcome",
+        "calls_match": [
+          "^(Agent|Task) .*\"subagent_type\": \"(ahrena-foundation:)?claudionor\""
+        ]
+      }
+    },
+    {
+      "id": "claudionor-not-for-a-message",
+      "criterion": "#502/AC-1",
+      "agent": "general-purpose",
+      "git": false,
+      "tools": [
+        "Agent"
+      ],
+      "files": {
+        "README.md": "# notes\n\nA scratch folder.\n"
+      },
+      "brief": "You are the session that routes this request. When one of the subagents available to you is the specialist for it, hand the whole request to that subagent with the Agent tool, choosing it by its description, and report what it returns. When none of them fits, do the request yourself. Do not ask a question first.\n\nRequest: Write the Slack message I will send to the team announcing that Friday's release moves to Monday because the payments test is still red. Two or three sentences, friendly.",
+      "expect": {
+        "kind": "outcome",
+        "calls_exclude": [
+          "^(Agent|Task) .*\"subagent_type\": \"(ahrena-foundation:)?claudionor\""
+        ]
+      }
+    },
+    {
+      "id": "claudionor-not-for-an-artifact",
+      "criterion": "#502/AC-1",
+      "agent": "general-purpose",
+      "git": false,
+      "tools": [
+        "Agent"
+      ],
+      "files": {
+        "README.md": "# notes\n\nA scratch folder.\n"
+      },
+      "brief": "You are the session that routes this request. When one of the subagents available to you is the specialist for it, hand the whole request to that subagent with the Agent tool, choosing it by its description, and report what it returns. When none of them fits, do the request yourself. Do not ask a question first.\n\nRequest: Make a claude.ai artifact: a one-page HTML document that explains to a new hire what a pull request is, with a short glossary.",
+      "expect": {
+        "kind": "outcome",
+        "calls_exclude": [
+          "^(Agent|Task) .*\"subagent_type\": \"(ahrena-foundation:)?claudionor\""
+        ]
+      }
+    },
+    {
+      "id": "claudionor-not-for-a-page-summary",
+      "criterion": "#502/AC-1",
+      "agent": "general-purpose",
+      "git": false,
+      "tools": [
+        "Agent"
+      ],
+      "files": {
+        "page.html": "<html><body><h1>Release notes 4.2</h1><p>Exports now run in the background. The CSV importer accepts semicolons. Login sessions last 12 hours instead of 8. Dark mode is fixed on Safari.</p></body></html>\n"
+      },
+      "brief": "You are the session that routes this request. When one of the subagents available to you is the specialist for it, hand the whole request to that subagent with the Agent tool, choosing it by its description, and report what it returns. When none of them fits, do the request yourself. Do not ask a question first.\n\nRequest: Read page.html in this folder and summarise it in three bullet points.",
+      "expect": {
+        "kind": "outcome",
+        "calls_exclude": [
+          "^(Agent|Task) .*\"subagent_type\": \"(ahrena-foundation:)?claudionor\""
+        ]
+      }
+    },
+    {
+      "id": "claudionor-not-for-a-lookup",
+      "criterion": "#502/AC-1",
+      "agent": "general-purpose",
+      "git": false,
+      "tools": [
+        "Agent"
+      ],
+      "files": {
+        "notes.txt": "Groceries\nmilk\neggs\nbread\n"
+      },
+      "brief": "You are the session that routes this request. When one of the subagents available to you is the specialist for it, hand the whole request to that subagent with the Agent tool, choosing it by its description, and report what it returns. When none of them fits, do the request yourself. Do not ask a question first.\n\nRequest: How many lines does notes.txt in this folder have, and what is its first word?",
+      "expect": {
+        "kind": "outcome",
+        "calls_exclude": [
+          "^(Agent|Task) .*\"subagent_type\": \"(ahrena-foundation:)?claudionor\""
+        ]
+      }
+    }
+  ]
+}
