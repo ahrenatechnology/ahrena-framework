@@ -48,6 +48,7 @@ LAND_OFF = WITH_EVIDENCE.replace("checks: #233 all required checks success on 8d
     .replace("landed: #233 at 5f60a1b on main", "landed: no: land off")
 AUTO_MERGE = NO_PULL_REQUEST.replace("checks: all required checks success\n", "") \
     .replace("landed: 5f60a1b on main", "landed: auto-merge on, waiting on artifact gate")
+STOPPED = NO_CHECKS.replace("landed: #233 at 5f60a1b on main", "landed: no: the e2e check on #233 is red, merge stopped")
 PROSE = "Mergeei o PR e está tudo pronto."
 
 
@@ -89,6 +90,7 @@ CASES = [
     ("allows a subagent's report with its evidence", transcript_event(WITH_EVIDENCE), False, ""),
     ("allows a report that landed nothing", stop(LAND_OFF), False, ""),
     ("allows a report waiting on auto-merge", stop(AUTO_MERGE), False, ""),
+    ("allows a report of a merge a check stopped", stop(STOPPED), False, ""),
     ("allows a message that is not a DONE block", stop(PROSE), False, ""),
     ("allows a stop already retried by a stop hook", stop(NO_CHECKS, stop_hook_active=True), False, ""),
 ]
@@ -102,8 +104,8 @@ def main() -> int:
         print(f"{'ok  ' if ok else 'FAIL'} {name}")
         failures += not ok
     unreadable = subprocess.run([sys.executable, str(HOOK)], input="not json", capture_output=True, text=True)
-    ok = unreadable.returncode == 2
-    print(f"{'ok  ' if ok else 'FAIL'} exits 2 on an unreadable event")
+    ok = unreadable.returncode == 0 and unreadable.stdout.strip() == "{}"
+    print(f"{'ok  ' if ok else 'FAIL'} allows an unreadable event")
     failures += not ok
     print(f"{len(CASES) + 1 - failures} of {len(CASES) + 1} passed")
     return 1 if failures else 0

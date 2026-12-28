@@ -28,8 +28,9 @@ for a subagent, `transcript_path` otherwise).
 Usage (Claude Code passes the event on stdin):
     python3 check-done-evidence.py < EVENT.json
 
-Exit status: 0 with a JSON decision on stdout (empty object to allow), 2 when
-the event cannot be read. Standard library only.
+Exit status: always 0, with a JSON decision on stdout (empty object to allow).
+When the event or the transcript cannot be read, the hook allows the stop and
+prints the reason to stderr. Standard library only.
 """
 
 from __future__ import annotations
@@ -51,7 +52,11 @@ def assistant_text(line: str) -> str | None:
         record = json.loads(line)
     except ValueError:
         return None
+    if not isinstance(record, dict):
+        return None
     message = record.get("message") or {}
+    if not isinstance(message, dict):
+        return None
     if record.get("type") != "assistant" and message.get("role") != "assistant":
         return None
     content = message.get("content", "")
@@ -131,7 +136,7 @@ def main() -> int:
         result = evaluate(event if isinstance(event, dict) else {})
     except (OSError, ValueError, TypeError) as error:
         print(f"[done-evidence] could not read the stop event: {type(error).__name__}", file=sys.stderr)
-        return 2
+        result = {}
     print(json.dumps(result))
     return 0
 
