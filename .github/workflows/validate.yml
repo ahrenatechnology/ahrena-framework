@@ -211,6 +211,9 @@ jobs:
       - name: Test the traceability hook
         run: python3 contributing/hooks/test-check-traceability.py
 
+      - name: Test the builders' pre-push gate
+        run: python3 contributing/hooks/test-pre-push.py
+
       - name: Test the plan hook
         run: python3 contributing/hooks/test-check-plan.py
 
