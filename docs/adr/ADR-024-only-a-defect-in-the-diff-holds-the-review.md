@@ -87,9 +87,10 @@ own suites, so their hits elsewhere are a lens's evidence and its findings.
 Security is the exception to the failure scenario. A finding of the security
 lens blocks on the state its rule forbids, a whole error at an exit or a live
 credential, whether or not an input that exploits it exists yet, and it keeps
-the severity Janus gave it. A security lens that did not run whole, Janus
-blocked or a security condition left unchecked with no owner, never approves:
-the head is not ready and nothing is published. The owner decided this on
+the severity Janus gave it. A security lens that did not run, Janus blocked,
+never approves: the head is not ready and nothing is published. A security
+condition the lens ran and could not check is unchecked like any other, and
+holds nothing. The owner decided this on
 2026-12-28, answering the question the first review of #476 after its rebase
 raised: the scenario test lowered such findings to deferrable, while
 `rules/layer-exposure.md` calls the state a violation whatever it holds today.
