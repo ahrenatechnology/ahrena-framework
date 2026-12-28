@@ -76,7 +76,7 @@ Cost per delivery is optional, through `/issue-cost` from the `ahrena-costs` plu
 
 ## Visibility
 
-The round is open to the team, not only to the person who ran it. With the person's ok, or a standing ok they recorded for that project and channel, the closing posts a five-to-eight-line summary to the project's Slack channel. On the week's last round it adds the week's series: completion rate and capacity per round, and the oldest items. Round issues sit on the project's GitHub Projects board. The TL offers to archive child sessions whose pull requests merged, since an idle session still wakes on every notification.
+The round is open to the team, not only to the person who ran it. With the person's ok on its final text, the closing posts a five-to-eight-line summary to the project's Slack channel. On the week's last round it adds the week's series: completion rate and capacity per round, and the oldest items. Round issues sit on the project's GitHub Projects board. The TL offers to archive child sessions whose pull requests merged, since an idle session still wakes on every notification.
 
 ## On a platform without child sessions
 

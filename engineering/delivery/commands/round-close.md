@@ -21,4 +21,4 @@ Invoke `closing-the-round` with the argument below, in the PM of the round's ses
 
 ## What runs
 
-`skills/closing-the-round`, from step 1. The Slack summary is posted only on the person's ok or a standing ok recorded for that project and channel.
+`skills/closing-the-round`, from step 1. The Slack summary is posted only on the person's ok on its final text; a standing ok recorded for that project and channel does not replace it.
