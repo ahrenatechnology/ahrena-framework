@@ -65,13 +65,13 @@ def run(where: Path, spec: str) -> tuple[list[str], list[str]]:
                 cwd=where, capture_output=True, text=True, timeout=60,
             )
         except (OSError, subprocess.SubprocessError) as exc:
-            notes.append(f"{name} did not run: {exc}")
+            notes.append(f"{name} did not run ({type(exc).__name__})")
             continue
         output = (done.stdout + done.stderr).strip()
         if done.returncode == 1:
             refusals.append(f"{name}:\n{output}")
         elif done.returncode != 0:
-            notes.append(f"{name} could not decide, the commit goes on: {output}")
+            notes.append(f"{name} could not decide (exit {done.returncode}), the commit goes on")
     return refusals, notes
 
 

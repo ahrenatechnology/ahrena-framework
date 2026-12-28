@@ -27,7 +27,7 @@ The marker is the first line of the comment body, inside an HTML comment so it d
 
 The pull request number, the head commit the review looked at, and the verdict. The marker is written once the verdict is picked in step 3; steps 1 and 2 fix only its first two fields, which identify the review.
 
-**The contract.** The grammar is closed and one regular expression decides it:
+**The contract.** The grammar is closed and one regular expression decides it; a reader also accepts the legacy word `comment` in `verdict`, as below:
 
 ```text
 <!-- ahrena-review:<pr>:<sha> verdict=<approve|request-changes> -->
@@ -35,7 +35,7 @@ The pull request number, the head commit the review looked at, and the verdict. 
 
 - `<pr>`: decimal digits, no leading zero.
 - `<sha>`: 7 to 40 lowercase hexadecimal characters, a prefix of the head commit. A reader compares it by prefix against the head it is asking about, whichever length it is.
-- `verdict`: exactly one of `approve`, `request-changes`. The same word as the table in step 3, with a hyphen. An earlier comment may carry `comment`, the retired third word; a tool reads it as `approve` when the body lists no blocking finding.
+- `verdict`: a new comment writes exactly one of `approve`, `request-changes`, the same word as the table in step 3, with a hyphen. An earlier comment may carry `comment`, the retired third word: a reader still accepts it and reports `comment`, never `approve`, as `references/marker.py` does. Only a reviewer that reads the earlier body, as a carried verdict does, may weigh a `comment` with no blocking finding as an approval.
 - One space between the fields, one marker per comment, on the first line.
 
 The prose below the marker (the title, the verdict line, the tables) is free for a person and is not part of the contract: a tool reads the marker and nothing else. A marker that does not match, or that has no `verdict=`, is not a verdict; a reader reports it as `unknown`, never as approve. Adding or renaming a field changes the contract, so it is a change to this skill and to `references/marker.py`, and readers learn of it there.
@@ -62,8 +62,9 @@ One axis: whether a blocking finding is open now.
 |---|---|
 | at least one **blocking** | request changes |
 | no blocking: questions, deferrable findings, unchecked conditions, or nothing at all | approve |
+| the security lens did not run whole: its reviewer returned `BLOCKED`, or one of its conditions is unchecked and not deferred | none: the head is not ready, nothing is published |
 
-A blocking finding names a file, a line on it the diff adds or changes, and a concrete failure: the input or state, and the wrong result it produces. Everything else is listed in the body and holds nothing. A question goes under `Questions`, a condition the review could not check goes under `Not decided` with what would settle it, and an item outside the change goes under `Follow-ups`; none of them opens an issue while the pull request is open, and none of them turns the verdict into anything but approve. A follow-up is filed only after the merge, by the reviewer that landed it, with the `argos:follow-up` label; what the review could not verify, a tool or a script that could not run included, is never filed.
+A blocking finding names a file, a line on it the diff adds or changes, and a concrete failure: the input or state, and the wrong result it produces. A finding of the security lens needs no failure scenario: its rule makes the state itself the violation, so it keeps its severity and names, as its failure, the state the condition forbids. Everything else is listed in the body and holds nothing. A question goes under `Questions`, a condition the review could not check goes under `Not decided` with what would settle it, and an item outside the change goes under `Follow-ups`; none of them opens an issue while the pull request is open, and none of them turns the verdict into anything but approve, except an unchecked security condition, which the table above leaves unpublished. A follow-up is filed only after the merge, by the reviewer that landed it, with the `argos:follow-up` label; what the review could not verify, a tool or a script that could not run included, is never filed.
 
 There is no third verdict. `comment` was one: a review with no blocking finding that set `argos/verdict` to `failure`, so a required check could only clear by spending another round. When a caller hands this procedure a `comment` verdict with no blocking finding in it, publish approve.
 
@@ -100,7 +101,7 @@ Only a blocking finding fails the check, so a required `argos/verdict` holds a m
 
 A re-run on the same commit edits the comment per step 2 and sets the status again on the same sha with the same context. The forge keeps the latest status per context, so the result is one status, not two.
 
-**A new head has no status.** A push after the verdict moves the head, and the forge does not carry statuses to it. Do not copy a status to a new head: the new head has not been reviewed until a review of it publishes its own. That absence is what makes a required `argos/verdict` check block an unreviewed push. The one exception is a verdict the review carried: when `git range-diff` shows every commit of the new head unchanged against the head the verdict was given on and the two patch ids are equal, the review publishes that verdict on the new head, a new comment under its marker and the status with the description `carried from <previous short-sha>`. That is a review deciding the new head holds no new code, not a status copied forward.
+**A new head has no status.** A push after the verdict moves the head, and the forge does not carry statuses to it. Do not copy a status to a new head: the new head has not been reviewed until a review of it publishes its own. That absence is what makes a required `argos/verdict` check block an unreviewed push. The one exception is a verdict the review carried: when `git range-diff` shows every commit of the new head unchanged against the head the verdict was given on, the new range holds no merge commit (`git rev-list --merges` prints nothing, since `range-diff` does not show one), and the two patch ids are equal, the review publishes that verdict on the new head, a new comment under its marker and the status with the description `carried from <previous short-sha>`. That is a review deciding the new head holds no new code, not a status copied forward.
 
 If the status call is refused, for example because the token cannot write statuses, report the refusal in what was published and do not change or withdraw the verdict. A missing status is what makes a required check block, which is the safe direction.
 

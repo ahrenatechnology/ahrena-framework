@@ -156,7 +156,8 @@ def tally(paths: list[Path], scope: dict[Path, frozenset[int]], base: Path) -> t
         try:
             text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as exc:
-            print(f"{rel}\n    skipped, this file could not be read: {exc}", file=sys.stderr)
+            reason = exc.strerror if isinstance(exc, OSError) and exc.strerror else type(exc).__name__
+            print(f"{rel}\n    skipped, this file could not be read: {reason}", file=sys.stderr)
             continue
         counted = count(text, path.suffix, lines)
         if counted is None:
@@ -198,8 +199,8 @@ def main(argv: list[str]) -> int:
     paths = comments_module.sources([Path(a).resolve() for a in rest] or [base])
     try:
         scope = scoped(spec, paths)
-    except Unavailable as exc:
-        print(f"{CHANGED_FLAG}: {exc}", file=sys.stderr)
+    except Unavailable:
+        print(f"{CHANGED_FLAG}: git could not resolve the range {spec}", file=sys.stderr)
         return 2
     return decide(*tally(paths, scope, base))
 

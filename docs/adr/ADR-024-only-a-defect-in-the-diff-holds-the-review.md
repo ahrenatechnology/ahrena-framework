@@ -75,10 +75,24 @@ for a person to reset the count. On ahrena-framework#488 Argos approved
 request waited for a reset because every review had counted.
 
 What a script decides is not a finding: the title, the commit messages, the
-criteria format, lint, types, tests and every detector. Comments are among them:
+criteria format, lint, types, tests and every detector the forge runs on the
+changed file. Comments are among them:
 `check-comments.py` and `check-comment-ratio.py` run before each commit, through
 the builders' pre-commit hook in `ahrena-engineering-fundamentals`, and again in
-CI, and the review reads no comment.
+CI, and the review reads no comment. A detector the forge does not run on a
+file decides nothing there: in this repository CI runs the structure detector
+over `hooks/` only and the credential and exposure detectors only through their
+own suites, so their hits elsewhere are a lens's evidence and its findings.
+
+Security is the exception to the failure scenario. A finding of the security
+lens blocks on the state its rule forbids, a whole error at an exit or a live
+credential, whether or not an input that exploits it exists yet, and it keeps
+the severity Janus gave it. A security lens that did not run whole, Janus
+blocked or a security condition left unchecked with no owner, never approves:
+the head is not ready and nothing is published. The owner decided this on
+2026-12-28, answering the question the first review of #476 after its rebase
+raised: the scenario test lowered such findings to deferrable, while
+`rules/layer-exposure.md` calls the state a violation whatever it holds today.
 
 ## Consequences
 

@@ -128,6 +128,13 @@ def test_needs_changed() -> None:
     check(done.returncode == 2, "without --changed the run exits 2", done.stderr)
 
 
+def test_unresolved_range() -> None:
+    root = repo({}, {"a.py": code(3)})
+    done = subprocess.run([sys.executable, str(RATIO), "--changed", "nosuchref..HEAD"], cwd=root, capture_output=True, text=True)
+    named = "could not resolve the range nosuchref..HEAD" in done.stderr
+    check(done.returncode == 2 and named and "fatal" not in done.stderr, "an unresolved range exits 2 and keeps git's stderr out", done.stderr)
+
+
 def test_gate() -> None:
     pointer = repo({}, {"a.py": "def f():\n    return 1  # see #172\n"})
     done = gate(pointer, "git commit -m 'feat: f'")
@@ -151,6 +158,7 @@ if __name__ == "__main__":
     test_change_scope()
     test_typescript()
     test_needs_changed()
+    test_unresolved_range()
     test_gate()
     if FAILURES:
         print(f"\n{len(FAILURES)} failed:\n" + "\n".join(FAILURES))

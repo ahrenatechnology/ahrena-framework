@@ -304,21 +304,26 @@ def build_project(root: Path, case: dict) -> Path:
     if case.get("commits"):
         git("checkout", "-q", "-b", case.get("head_branch", "change"), cwd=project)
     for commit in case.get("commits", []):
-        if commit.get("from"):
-            git("checkout", "-q", "-B", case.get("head_branch", "change"), commit["from"], cwd=project)
-        if commit.get("merge"):
-            git("merge", "-q", "--no-ff", "-m", commit["message"], commit["merge"], cwd=project)
-        else:
-            write_files(project, commit["files"])
-            git("add", "-A", cwd=project)
-            git("commit", "-q", "-m", commit["message"], cwd=project)
-        if commit.get("advance"):
-            git("branch", "-f", "main", "HEAD", cwd=project)
-            git("push", "-q", "-f", "origin", "main", cwd=project)
-        if commit.get("tag"):
-            git("tag", commit["tag"], cwd=project)
+        apply_commit(project, case, commit)
     write_files(project, case.get("head_files", {}))
     return project
+
+
+def apply_commit(project: Path, case: dict, commit: dict) -> None:
+    """Make one entry of a case's `commits` in the project: a commit or a merge, then any branch move or tag."""
+    if commit.get("from"):
+        git("checkout", "-q", "-B", case.get("head_branch", "change"), commit["from"], cwd=project)
+    if commit.get("merge"):
+        git("merge", "-q", "--no-ff", "-m", commit["message"], commit["merge"], cwd=project)
+    else:
+        write_files(project, commit["files"])
+        git("add", "-A", cwd=project)
+        git("commit", "-q", "-m", commit["message"], cwd=project)
+    if commit.get("advance"):
+        git("branch", "-f", "main", "HEAD", cwd=project)
+        git("push", "-q", "-f", "origin", "main", cwd=project)
+    if commit.get("tag"):
+        git("tag", commit["tag"], cwd=project)
 
 
 def enable_signing(project: Path, keys: Path) -> None:
