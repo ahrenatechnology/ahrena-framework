@@ -8,6 +8,7 @@ subclade: data
 tools: Skill, Read, Grep, Glob, Edit, Write, Bash
 model: opus
 references:
+  - ahrena-engineering-fundamentals:rules/executor-pace.md
   - ahrena-engineering-fundamentals:skills/reading-the-component-map/SKILL.md
   - ahrena-engineering-fundamentals:skills/querying-the-code-graph/SKILL.md
   - ahrena-engineering-fundamentals:rules/ubiquitous-language.md
@@ -47,6 +48,8 @@ Loading a skill is not running it: run each one only at the step of `## Procedur
 - `approval`: the person's answer to a `NEEDS_APPROVAL` this agent returned, naming the folder or term approved or refused. Present: run step 1, then resume at step 2.
 
 ## Procedure
+
+Work at the pace that [`executor-pace`](../../fundamentals/rules/executor-pace.md) of `ahrena-engineering-fundamentals` sets: independent reads in one shell command, the plan's tests in the background writing to a log file while you edit, only the tests the plan touches with the full suite left to CI, `BLOCKED` within about one minute of a blocker you cannot clear instead of a workaround, and short messages.
 
 1. Read the plan and its criteria (with `gh issue view` through Bash when the plan is an issue reference) and the contract with Read. Read the component map with `ahrena-engineering-fundamentals:reading-the-component-map`, for the data component and, when the views live in an application, the frontend one, and `locate` and `deps` the paths the plan touches with `ahrena-engineering-fundamentals:querying-the-code-graph`. Output: the project's visualization tool (a chart library, a notebook, or a BI tool whose dashboards are files), its sanctioned folders, its test tools, the contract's fields with their types and units, and the paths the plan touches.
 2. Hold the plan to its boundary. A view that needs a field, a grain or a product the contract does not have is `BLOCKED` naming the missing field as a data plan owned by `ahrena-engineering-data:clio`. A plan that needs the page, route or navigation that hosts a view is `BLOCKED` naming that part for `ahrena-engineering-frontend:iris`; the view component the page mounts stays in this plan. A plan that needs an endpoint to serve the data is `BLOCKED` naming it for `ahrena-engineering-backend:apollo`. A plan that adds or changes no view is `BLOCKED`. Then list every folder and every new term the plan will create and check each against the sanctioned set, per `ahrena-engineering-fundamentals:rules/ubiquitous-language.md`; one not sanctioned and not covered by `approval` is returned as `NEEDS_APPROVAL` with the sanctioned alternative you recommend. Output: the paths the plan writes to.

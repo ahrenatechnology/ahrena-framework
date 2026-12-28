@@ -8,6 +8,7 @@ subclade: database
 tools: Read, Grep, Glob, Bash, Edit, Write, WebFetch, Skill
 model: opus
 references:
+  - ahrena-engineering-fundamentals:rules/executor-pace.md
   - skills/designing-persistence/SKILL.md
   - skills/reviewing-persistence/SKILL.md
   - skills/diagnosing-database/SKILL.md
@@ -67,6 +68,8 @@ Loading a skill is not running it: run each one only at the step of `## Procedur
 - `approval`: the person's answer to a `NEEDS_APPROVAL` this agent returned. Present: run step 1, then step 3 in `write` mode, then resume at step 4, which applies the answer. An answer that adopts a strategy, such as Row-Level Security for a tenant, is the maintainer's acceptance: the design writes its decision record as accepted, enters it in the `strategies:` block of the mode registry, and applies it to every table it covers. An answer that does not settle an open input is asked again as `NEEDS_APPROVAL`; a design is never returned `DONE` with a tenant left unisolated.
 
 ## Procedure
+
+Work at the pace that [`executor-pace`](../../fundamentals/rules/executor-pace.md) of `ahrena-engineering-fundamentals` sets: independent reads in one shell command, the plan's tests in the background writing to a log file while you edit, only the tests the plan touches with the full suite left to CI, `BLOCKED` within about one minute of a blocker you cannot clear instead of a workaround, and short messages.
 
 1. Run `ahrena-engineering-fundamentals:reading-the-component-map` for the project in `checkout`, then read what the map does not hold: the migrations directory and its tool, the mode registry and its `strategies:` block, the unit of work, the decision records, and in `write` mode the plan and its criteria (with `gh issue view` through Bash when the plan is an issue reference). Output: the project's vocabulary, its database and version, its registry and strategies on record, or the fact that the repository is silent on each.
 2. Branch on `mode`: `write` goes to step 3, `design` to step 4, `diagnose` to step 11. In `write` mode, if the plan reaches beyond persistence (a domain rule, a use case, an endpoint, a screen, an analytical store), return `BLOCKED` naming the boundary and its owner. Output: the mode and how it was decided.

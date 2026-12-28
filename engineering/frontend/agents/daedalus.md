@@ -8,6 +8,7 @@ subclade: frontend
 tools: Skill, Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
 references:
+  - ahrena-engineering-fundamentals:rules/executor-pace.md
   - skills/designing-wireframes/SKILL.md
   - skills/testing-frontend/SKILL.md
   - rules/wireframe-first.md
@@ -49,6 +50,8 @@ Loading a skill is not running it: run each one only at the step of `## Procedur
 - `approval`: the person's answer to a `NEEDS_APPROVAL` this agent returned, with who gave it. On a folder or term: run step 1, then resume at step 2. On the wireframe, approved or with the changes asked: run steps 1 and 3, then resume at step 6.
 
 ## Procedure
+
+Work at the pace that [`executor-pace`](../../fundamentals/rules/executor-pace.md) of `ahrena-engineering-fundamentals` sets: independent reads in one shell command, the plan's tests in the background writing to a log file while you edit, only the tests the plan touches with the full suite left to CI, `BLOCKED` within about one minute of a blocker you cannot clear instead of a workaround, and short messages.
 
 1. Read the plan and its criteria (with `gh issue view` through Bash when the plan is an issue reference), then read the component map with `ahrena-engineering-fundamentals:reading-the-component-map`, per step 1 of `ahrena-engineering-frontend:designing-wireframes`. Output: the project's words for the screens, its sanctioned folders (where wireframes and end-to-end tests live), and the runner its `e2e` lane names.
 2. List every folder and every new screen name the layer will create, and check each against the sanctioned set, per step 4 of the map skill and `ahrena-engineering-fundamentals:rules/ubiquitous-language.md`. If one is not sanctioned and no `approval` covers it, return `NEEDS_APPROVAL` naming it, with the sanctioned alternative you recommend, and stop. Output: the wireframe path, an `.html` file, and the skeleton path.

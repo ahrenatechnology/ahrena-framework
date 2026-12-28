@@ -8,6 +8,7 @@ subclade: backend
 tools: Skill, Read, Grep, Glob, Edit, Write, Bash
 model: opus
 references:
+  - ahrena-engineering-fundamentals:rules/executor-pace.md
   - skills/building-backend-inside-out/SKILL.md
   - skills/driving-with-tdd/SKILL.md
   - skills/specifying-with-bdd/SKILL.md
@@ -59,6 +60,8 @@ Loading a skill is not running it: run each one only at the step of `## Procedur
 - `approval`: the person's answer to a `NEEDS_APPROVAL` this agent returned, naming the folder or term approved or refused. Present: run step 1, then resume at step 2.
 
 ## Procedure
+
+Work at the pace that [`executor-pace`](../../fundamentals/rules/executor-pace.md) of `ahrena-engineering-fundamentals` sets: independent reads in one shell command, the plan's tests in the background writing to a log file while you edit, only the tests the plan touches with the full suite left to CI, `BLOCKED` within about one minute of a blocker you cannot clear instead of a workaround, and short messages.
 
 1. Read the plan and its criteria (with `gh issue view` through Bash when the plan is an issue reference), then run step 1 of `ahrena-engineering-backend:building-backend-inside-out`: read the component map with `ahrena-engineering-fundamentals:reading-the-component-map`, and `locate` and `deps` the paths the plan touches with `ahrena-engineering-fundamentals:querying-the-code-graph`. Output: the project's vocabulary, sanctioned folders, the backend stack and test lanes, and the paths the plan touches.
 2. Hold the plan to its boundary. If it needs a migration, a schema change, a repository adapter or the unit of work (anything behind a port), return `BLOCKED` naming persistence as a separate plan owned by `ahrena-engineering-database:chronos`; a use case that saves through a port stays in this plan. If it reaches the frontend, the data layer or another service, return `BLOCKED` naming the boundary and its owner. If it adds or changes no behaviour, return `BLOCKED`: it is not a layered build. Then list every folder and every new term the plan will create and check each against the sanctioned set, per `ahrena-engineering-fundamentals:rules/ubiquitous-language.md`; one not sanctioned and not covered by `approval` is returned as `NEEDS_APPROVAL` with the sanctioned alternative you recommend. Output: the paths the plan writes to.
