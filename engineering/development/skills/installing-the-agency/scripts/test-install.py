@@ -471,7 +471,7 @@ def stale(c: "Case", name: str) -> None:
 
 
 def test_check_warns_on_a_stale_directive() -> None:
-    # Covers #505/AC-1: a stale directive in either file warns and exits 0.
+    # Covers #505/AC-1 and #505/AC-4: a stale directive in either file warns and exits 0.
     with Case() as c:
         c.run()
         stale(c, "CLAUDE.md")
@@ -483,7 +483,7 @@ def test_check_warns_on_a_stale_directive() -> None:
 
 
 def test_bare_check_warns_on_a_stale_directive_at_project_scope() -> None:
-    # Covers #505/AC-1 and AC-3: a consumer's CI runs a bare --check; it judges project scope and warns.
+    # Covers #505/AC-1 and #505/AC-3: a consumer's CI runs a bare --check; it judges project scope and warns.
     with Case() as c:
         c.run()
         stale(c, "CLAUDE.md")
@@ -492,7 +492,7 @@ def test_bare_check_warns_on_a_stale_directive_at_project_scope() -> None:
 
 
 def test_check_still_fails_beside_a_stale_directive() -> None:
-    # Covers #505/AC-2: a missing plugin, an absent marketplace or an absent directive still fails.
+    # Covers #505/AC-2 and #505/AC-4: a missing plugin, an absent marketplace or an absent directive still fails.
     with Case() as c:
         c.run()
         stale(c, "CLAUDE.md")

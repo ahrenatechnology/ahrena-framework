@@ -149,8 +149,9 @@ This is not a step of the install, and it runs from a checkout of
 `ahrenatechnology/ahrena-framework`, not from the repository being installed
 into: the path below does not exist in a consumer repository.
 
-`--check` proves the directive in a repository is the template; it does not show
-what a model does with it. The framework runs that once, here, so a consumer's
+A `present and current` line from `--check` proves the directive in a repository
+is the template; exit 0 alone proves only that it is present, since a stale block
+is a warning. Neither shows what a model does with it. The framework runs that once, here, so a consumer's
 pull request does not have to: the set in `foundation/prompt-tests/agency-directive/`
 builds the directive from this script's own template, gives it to a model as the
 project's instruction file, and decides that build requests enter through Athena
