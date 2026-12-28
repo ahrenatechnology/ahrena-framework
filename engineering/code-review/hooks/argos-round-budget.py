@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """One review budget per change: at most MAX_ROUNDS requests for changes in a row per branch.
 
+A caller's brief may set a lower bound with a "max_rounds: N" line; the hook keeps
+the lower of the two, so a brief can tighten the budget and never widen it.
+
 A round is a review that requests changes: a blocking finding the author has to
 fix. An approving review, a delta review of the commits after an approval, a
 verdict carried to a head, or a reply that is not ready spends nothing. An
@@ -48,6 +51,8 @@ TARGET_HEAD = re.compile(r"^[ \t>*_`-]*target[*_`]*:.*?\bhead\s+`?([0-9a-f]{7,40
 LOOP_LINE = re.compile(r"^[ \t>*_`-]*loop[*_`]*:.*$", re.I | re.M)
 LOOP_HEAD = re.compile(r"\bround\s+\d+(?:\s+of\s+\d+)?\s+(full review|request(?:ed)?[ -]changes|"
                        r"comment|approved?)\s+at\s+`?([0-9a-f]{7,40})\b", re.I)
+BRIEF_BOUND = re.compile(r"^[ \t]*max_rounds:[ \t]*(\d+)\b", re.M)
+HEADER = re.compile(r"^\[argos-round-budget\].*?\n\n", re.S)
 VERDICT_KIND = re.compile(r"verdict[*_`]*:[*_` \t]*(approve|comment|request[ -]changes)", re.I)
 
 
@@ -135,14 +140,17 @@ def pre(event: dict[str, Any], root: Path = STATE,
         return {}
     # The key may come from a PR author's branch name; only a well-formed one reaches the caller.
     label = key if BRANCH.fullmatch(key) else "this change"
+    brief = HEADER.sub("", args.get("prompt", ""))
+    asked = BRIEF_BOUND.search(brief)
+    bound = min(MAX_ROUNDS, int(asked.group(1))) if asked and int(asked.group(1)) >= 1 else MAX_ROUNDS
     data = load(key, root)
-    if data["requests"] >= MAX_ROUNDS:
+    if data["requests"] >= bound:
         return {"hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",
             "permissionDecisionReason": (
                 f"Review loop exhausted for {label}: Argos requested changes {data['requests']} "
-                f"times in a row ({MAX_ROUNDS} is the bound). Do not review again and do not ask "
+                f"times in a row ({bound} is the bound). Do not review again and do not ask "
                 "for a reset. Escalate to a person with the open blocking findings and propose to "
                 "re-slice, re-route or drop the plan (orchestrating-development step 9)."),
         }}
@@ -152,12 +160,11 @@ def pre(event: dict[str, Any], root: Path = STATE,
                                           "description": args.get("description", "")})
     save(key, data, root)
     header = (f"[argos-round-budget] Review budget for {label}: a request for changes from this pass "
-              f"is round {nxt} of {MAX_ROUNDS}. Use round: {nxt} and max_rounds: {MAX_ROUNDS}; they "
+              f"is round {nxt} of {bound}. Use round: {nxt} and max_rounds: {bound}; they "
               "override any round or max_rounds below. Only a request for changes spends a round; an "
               "approval, a delta review after one, a carried verdict or not ready spends none.\n\n")
     updated = dict(args)
-    updated["prompt"] = header + re.sub(r"^\[argos-round-budget\].*?\n\n", "",
-                                        args.get("prompt", ""), flags=re.S)
+    updated["prompt"] = header + brief
     return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "updatedInput": updated}}
 
 
