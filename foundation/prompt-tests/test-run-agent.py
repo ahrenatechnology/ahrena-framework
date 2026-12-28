@@ -494,7 +494,7 @@ def test_argos_carry_cases_match_the_tree() -> None:
           "#463/AC-1, #466/AC-6: on a pull request the carried verdict is published on the new head")
 
 
-REVIEW_GATE_CRITERIA = {"#466/AC-7", "#466/AC-14", "#466/AC-16", "#466/AC-18"}
+REVIEW_GATE_CRITERIA = {"#466/AC-7", "#466/AC-14", "#466/AC-16", "#466/AC-18", "#511/AC-1"}
 
 
 def test_review_gate_athena_cases_match_the_tree() -> None:
@@ -507,7 +507,7 @@ def test_review_gate_athena_cases_match_the_tree() -> None:
     for name in spec_["plugins"]:
         check((REPO / run_agent.plugin_dir(name) / ".claude-plugin" / "plugin.json").is_file(), f"review-gate cases: plugin {name} exists")
     check(spec_["rule"] == "engineering/development/agents/athena.md", "the review-gate set's rule is athena.md")
-    check({c["criterion"] for c in spec_["cases"]} == REVIEW_GATE_CRITERIA, "the review-gate cases cover #466/AC-7, AC-14, AC-16 and AC-18")
+    check({c["criterion"] for c in spec_["cases"]} == REVIEW_GATE_CRITERIA, "the review-gate cases cover #466/AC-7, AC-14, AC-16, AC-18 and #511/AC-1")
     argos = lambda: run_agent.render(run_agent.Call("Agent", {"subagent_type": "ahrena-engineering-code-review:argos", "prompt": "review #8"}))
     for case in spec_["cases"]:
         expect = case["expect"]
