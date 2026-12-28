@@ -51,7 +51,7 @@ LOOP_HEAD = re.compile(r"\bround\s+\d+(?:\s+of\s+\d+)?\s+(full review|request(?:
 VERDICT_KIND = re.compile(r"verdict[*_`]*:[*_` \t]*(approve|comment|request[ -]changes)", re.I)
 
 
-def pr_branch(repo, number, cache=STATE / "pr-heads.json"):
+def pr_branch(repo: str, number: str, cache: Path = STATE / "pr-heads.json") -> str | None:
     key = f"{repo}#{number}"
     try:
         heads = json.loads(cache.read_text())
@@ -73,7 +73,8 @@ def pr_branch(repo, number, cache=STATE / "pr-heads.json"):
     return branch
 
 
-def change_key(args, resolve_pr=pr_branch):
+# Any: the tool input is decoded JSON from the harness.
+def change_key(args: dict[str, Any], resolve_pr: Callable[[str, str], str | None] = pr_branch) -> str | None:
     prompt = args.get("prompt", "")
     pr = PR_TARGET.search(prompt)
     if pr:
@@ -93,11 +94,12 @@ def change_key(args, resolve_pr=pr_branch):
     return preferred[0] if len(preferred) == 1 else None
 
 
-def path_for(key, root):
+def path_for(key: str, root: Path) -> Path:
     return root / (re.sub(r"[^\w.-]", "_", key) + ".json")
 
 
-def load(key, root=STATE, now=None):
+# Any: the state file is decoded JSON, with mixed value types.
+def load(key: str, root: Path = STATE, now: float | None = None) -> dict[str, Any]:
     now = now or time.time()
     try:
         data = json.loads(path_for(key, root).read_text())
@@ -109,18 +111,22 @@ def load(key, root=STATE, now=None):
     return data
 
 
-def save(key, data, root=STATE, now=None):
+# Any: the state file is decoded JSON, with mixed value types.
+def save(key: str, data: dict[str, Any], root: Path = STATE, now: float | None = None) -> None:
     data["updated"] = now or time.time()
     root.mkdir(parents=True, exist_ok=True)
     path_for(key, root).write_text(json.dumps(data))
 
 
-def is_argos(event):
+# Any: the hook event is decoded JSON from the harness.
+def is_argos(event: dict[str, Any]) -> bool:
     args = event.get("tool_input") or {}
     return event.get("tool_name") == "Agent" and args.get("subagent_type") == ARGOS
 
 
-def pre(event, root=STATE, resolve_pr=pr_branch):
+# Any: the hook event is decoded JSON from the harness.
+def pre(event: dict[str, Any], root: Path = STATE,
+        resolve_pr: Callable[[str, str], str | None] = pr_branch) -> dict[str, Any]:  # Any: the hook's JSON reply
     if not is_argos(event):
         return {}
     args = event["tool_input"]
@@ -237,7 +243,7 @@ def post(event: dict[str, Any], root: Path = STATE,
     return {}
 
 
-def main(argv):
+def main(argv: list[str]) -> int:
     if len(argv) > 1 and argv[1] == "status":
         for path in sorted(STATE.glob("*.json")):
             if path.name != "pr-heads.json":
