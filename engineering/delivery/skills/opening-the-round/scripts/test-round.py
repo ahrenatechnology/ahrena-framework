@@ -14,8 +14,10 @@ pinned against #225's acceptance criteria:
                closing comment with its six parts and the day's numbers
     #225/AC-5  left-over activities go on top with state and round count, and
                one entering its third round is raised, not carried
-    #225/AC-10 the Slack summary is 5 to 8 lines, posts only on a recorded
-               standing ok, and the week's last round adds the series
+    #225/AC-10 the Slack summary is 5 to 8 lines, and the week's last round
+               adds the series
+    #497/AC-2  the Slack summary posts only on the person's ok on its final
+               text; a recorded standing ok is reported, never applied
     #225/AC-11 completion rate, next capacity (mean of the last 5 rounds) and
                item age come from the closed Round issues, and the opening
                uses that capacity
@@ -279,7 +281,7 @@ def case_closing_refuses() -> list[str]:
 
 
 def case_slack_and_week() -> list[str]:
-    """#225/AC-10: 5 to 8 lines, posted only on a standing ok, and the week's series on its last round."""
+    """#225/AC-10, #497/AC-2: 5 to 8 lines, posted only on the person's ok on the final text, and the week's series on its last round."""
     found = []
     with tempfile.TemporaryDirectory() as tmp:
         code, output, out = close_round(Path(tmp), TO_CLOSE, "--channel", "#console")
@@ -288,7 +290,7 @@ def case_slack_and_week() -> list[str]:
         lines = (out / "slack.txt").read_text(encoding="utf-8").splitlines()
         if not 5 <= len(lines) <= 8:
             found.append(f"the Slack summary has {len(lines)} lines")
-        if "no standing ok for #console: ask the person before posting" not in output:
+        if "no standing ok for #console: ask the person to approve the final text before posting" not in output:
             found.append("without a standing ok the closing did not say to ask")
         if (out / "week.txt").exists():
             found.append("the week's series was written on a round that is not the week's last")
@@ -297,6 +299,8 @@ def case_slack_and_week() -> list[str]:
         code, output, out = close_round(Path(tmp), TO_CLOSE, "--channel", "#console", "--instructions", str(instructions), "--week-last")
         if "standing ok recorded for #console" not in output:
             found.append("a recorded standing ok was not read")
+        if "ask the person to approve the final text" not in output or ": post it" in output:
+            found.append("a recorded standing ok stood in for the person's ok on the final text")
         code, other, _ = close_round(Path(tmp), TO_CLOSE, "--channel", "#elsewhere", "--instructions", str(instructions))
         if "ask the person" not in other:
             found.append("a standing ok for one channel was applied to another")

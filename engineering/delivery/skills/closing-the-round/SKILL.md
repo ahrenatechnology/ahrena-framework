@@ -1,6 +1,6 @@
 ---
 name: closing-the-round
-description: Close a round of work — close each done activity's issue with its evidence, write state, reason and next step on each left-over one, post the closing comment with the day's numbers and next capacity, close the Round issue, and draft the Slack summary and the week's series. Use when /round-close runs, fifteen minutes before a round's window ends, or when a Round issue is still open after its window. Posts to Slack only on the person's ok or a recorded standing ok.
+description: Close a round of work — close each done activity's issue with its evidence, write state, reason and next step on each left-over one, post the closing comment with the day's numbers and next capacity, close the Round issue, and draft the Slack summary and the week's series. Use when /round-close runs, fifteen minutes before a round's window ends, or when a Round issue is still open after its window. Posts to Slack only on the person's ok on the final text; a recorded standing ok is reported, never applied.
 type: skill
 clade: engineering
 subclade: delivery
@@ -58,7 +58,7 @@ The comment's six parts are Delivered, Left over, Decisions, Pending, Context fo
 
 ## 6. Post the Slack summary only with an ok
 
-`closing/slack.txt` is the five-to-eight-line summary; on the week's last round, `closing/week.txt` is the week's series. Post them to the project's channel only on the person's ok given now, or on a standing ok they recorded for that project and channel. A standing ok is a line `ahrena:round-slack-ok` followed by the channel in the project's instruction file, written by the person or with their ok, and the report says whether one was found. Without either, show the draft and ask.
+`closing/slack.txt` is the five-to-eight-line summary; on the week's last round, `closing/week.txt` is the week's series. Post them to the project's channel only on the person's ok on that final text, given now: a message in their name speaks for them and cannot be taken back. A standing ok (a line `ahrena:round-slack-ok` followed by the channel in the project's instruction file) is reported when found, and never replaces that ok. Show the final text and ask.
 
 ## 7. Leave nothing running into tomorrow
 

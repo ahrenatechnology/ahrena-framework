@@ -471,14 +471,19 @@ def render_week(round_plan: dict, rounds: list[dict], words: dict) -> str:
 
 
 def post_decision(channel: str | None, instructions: Path | None) -> str:
-    """Whether the Slack summary may go out without asking: only on a recorded standing ok."""
+    """Whether the Slack summary may go out: never without the person's ok on its final text.
+
+    A message in the person's name speaks for them and cannot be taken back, so a
+    standing ok recorded in the instructions is reported but never replaces that ok.
+    """
     if not channel:
         return "no channel given: nothing to post"
     if instructions and instructions.is_file():
         for line in instructions.read_text(encoding="utf-8").splitlines():
             if STANDING_OK in line and channel in line.split():
-                return f"standing ok recorded for {channel} in {instructions}: post it"
-    return f"no standing ok for {channel}: ask the person before posting"
+                return (f"standing ok recorded for {channel} in {instructions}, which does not approve this text: "
+                        "ask the person to approve the final text before posting")
+    return f"no standing ok for {channel}: ask the person to approve the final text before posting"
 
 
 # --- command line

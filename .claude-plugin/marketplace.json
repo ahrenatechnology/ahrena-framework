@@ -1,7 +1,7 @@
 {
   "name": "ahrena",
   "description": "Operating artifacts for AI coding agents: unbreakable rules, reference docs, repeatable skills, specialist agents and entry-point commands. Organized by clade, distributed as plugins.",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "owner": {
     "name": "Ahrena Technology",
     "url": "https://github.com/ahrenatechnology"
@@ -10,7 +10,7 @@
     {
       "name": "ahrena-foundation",
       "description": "The self-hosting core: what an artifact is, where it lives, how it is named, and the skills that create the others. Every other plugin depends on this one.",
-      "version": "0.3.2",
+      "version": "0.3.3",
       "source": {
         "source": "git-subdir",
         "url": "https://github.com/ahrenatechnology/ahrena-framework.git",
@@ -53,7 +53,7 @@
     {
       "name": "ahrena-engineering-frontend",
       "description": "Frontend built outside-in: a validated wireframe before any code, up to four layers, only those the change touches, written on the plan's one branch, and a red-to-green test arc per layer, all conforming to the project's component map.",
-      "version": "0.3.2",
+      "version": "0.3.3",
       "source": {
         "source": "git-subdir",
         "url": "https://github.com/ahrenatechnology/ahrena-framework.git",
@@ -75,7 +75,7 @@
     {
       "name": "ahrena-engineering-backend",
       "description": "Backend built inside-out: up to four layers, only those the change touches, written on the plan's one branch — domain, use cases, OLTP, API — with unit TDD red-first at the domain and BDD acceptance tracing to its criteria at the API, all conforming to the project's component map.",
-      "version": "0.3.3",
+      "version": "0.3.4",
       "source": {
         "source": "git-subdir",
         "url": "https://github.com/ahrenatechnology/ahrena-framework.git",
@@ -100,7 +100,7 @@
     {
       "name": "ahrena-engineering-data",
       "description": "Data built source→product, contract-first: up to four layers, only those the change touches, written on the plan's one branch — schema, medallion, expectations, marts — the data contract authored first and the later layers evolving from it, every mart reconciled to its source, all conforming to the project's component map. Mnemosyne, the data-visualization specialist, writes the charts and dashboards that read a data product, each tested for its figures, its encoding and its accessibility.",
-      "version": "0.3.3",
+      "version": "0.3.4",
       "source": {
         "source": "git-subdir",
         "url": "https://github.com/ahrenatechnology/ahrena-framework.git",
@@ -124,7 +124,7 @@
     {
       "name": "ahrena-engineering-development",
       "description": "Development orchestrated issue→stacked-PRs: Athena, the tech-lead, triages each request by size — a trivial one written in place by Apollo, a small one as one pull request, a large one planned in layers — plans a change, routes each concern deterministic-first — a route table, then a person when the table is inconclusive — delegates to the build clades, runs the develop→Argos loop before each layer opens, and escalates when it is exhausted. In round mode it is a round's Tech Lead: one child session per approved issue, landing what Argos approved after the PM's acceptance. Also installs the agency in a repository, enabling the plugins the build path needs.",
-      "version": "0.2.7",
+      "version": "0.2.8",
       "source": {
         "source": "git-subdir",
         "url": "https://github.com/ahrenatechnology/ahrena-framework.git",
@@ -148,7 +148,7 @@
     {
       "name": "ahrena-engineering-delivery",
       "description": "The round method: Themis, the PM of a round, and Athena in round mode, its Tech Lead, run a work window of Athena sessions from an approved plan to a written closing. Each approved issue goes to one child session that runs Athena, which lives in ahrena-engineering-development; the round itself plans, dispatches, accepts, lands and closes.",
-      "version": "0.4.3",
+      "version": "0.4.4",
       "source": {
         "source": "git-subdir",
         "url": "https://github.com/ahrenatechnology/ahrena-framework.git",
@@ -282,7 +282,7 @@
     {
       "name": "ahrena-engineering-database",
       "description": "Transactional persistence as each database documents it: every table append-only or upsert with history kept near the entity, one unit of work per use case that always commits or rolls back, an index for every query and a query for every index, tenants isolated by Row-Level Security once decided; and Chronos, the executor that designs, writes and diagnoses persistence.",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "source": {
         "source": "git-subdir",
         "url": "https://github.com/ahrenatechnology/ahrena-framework.git",
@@ -308,7 +308,7 @@
     {
       "name": "ahrena-engineering-quality",
       "description": "The code-review toolkit: the per-discipline review skills, the path router, the findings and verdict docs, and Erodos, the fixer. Argos, the reviewer that runs them, ships in ahrena-engineering-code-review.",
-      "version": "0.2.4",
+      "version": "0.2.5",
       "source": {
         "source": "git-subdir",
         "url": "https://github.com/ahrenatechnology/ahrena-framework.git",
@@ -331,7 +331,7 @@
     {
       "name": "ahrena-engineering-security",
       "description": "Application security: six review disciplines (secrets, supply chain, untrusted input, access, sensitive data, and the use of language models and agents), the rule that nothing sensitive leaves the layer that owns it with a hook for its decidable shapes, and Janus, who applies them inside every Argos review.",
-      "version": "0.2.3",
+      "version": "0.2.4",
       "source": {
         "source": "git-subdir",
         "url": "https://github.com/ahrenatechnology/ahrena-framework.git",
@@ -445,7 +445,7 @@
     {
       "name": "ahrena-engineering-code-review",
       "description": "The code-review engine: the orchestrator that routes a change to the review lenses it calls for, merges their findings into one verdict, drives the fix-and-re-review loop, and hands an approval to the merge decision.",
-      "version": "0.2.2",
+      "version": "0.2.3",
       "source": {
         "source": "git-subdir",
         "url": "https://github.com/ahrenatechnology/ahrena-framework.git",
@@ -544,7 +544,7 @@
     {
       "name": "ahrena-engineering-devops",
       "description": "GitHub as a delivery platform across AWS, Google Cloud and Azure: least-privilege tokens, pinned actions, OIDC instead of stored cloud keys, no contributor text in a script, no privileged trigger running a fork, nothing sensitive in a pipeline log, deploys approved, serialised and reversible, a timeout on every job; skills to write, review and debug pipelines and plan deployments; and Helios, the DevOps specialist, who owns pipelines and deploys and loads the GitHub Actions, Terraform, AWS, Google Cloud and Azure skills by the work in front of it.",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "source": {
         "source": "git-subdir",
         "url": "https://github.com/ahrenatechnology/ahrena-framework.git",
