@@ -138,7 +138,7 @@ def test_check_reports_each_file() -> None:
         md.write_text(md.read_text(encoding="utf-8").replace("athena", "someone"), encoding="utf-8")
         r = c.run("--check")
         assert "claude: directive present" in r.stdout and "codex: directive STALE" in r.stdout, r.stdout
-        assert r.returncode == 1
+        assert r.returncode == 0, "a stale directive warns (#505/AC-1)"
 
 
 def test_codex_note_only_when_agents_md_is_written() -> None:
@@ -465,13 +465,60 @@ def test_check_reports_the_marketplace() -> None:
         assert r.returncode == 0 and "declared differently" in r.stdout, r.stdout
 
 
-def test_check_fails_on_a_stale_directive() -> None:
+def stale(c: "Case", name: str) -> None:
+    md = c.root / name
+    md.write_text(md.read_text(encoding="utf-8").replace("athena", "someone"), encoding="utf-8")
+
+
+def test_check_warns_on_a_stale_directive() -> None:
+    # Covers #505/AC-1 and #505/AC-4: a stale directive in either file warns and exits 0.
     with Case() as c:
         c.run()
-        md = c.root / "CLAUDE.md"
-        md.write_text(md.read_text(encoding="utf-8").replace("athena", "someone"), encoding="utf-8")
+        stale(c, "CLAUDE.md")
+        stale(c, "AGENTS.md")
+        r = c.run("--check")
+        assert r.returncode == 0, r.stdout + r.stderr
+        for name in ("CLAUDE.md", "AGENTS.md"):
+            assert f"directive STALE in {name}" in r.stdout and "warning" in r.stdout, r.stdout
+
+
+def test_bare_check_warns_on_a_stale_directive_at_project_scope() -> None:
+    # Covers #505/AC-1 and #505/AC-3: a consumer's CI runs a bare --check; it judges project scope and warns.
+    with Case() as c:
+        c.run()
+        stale(c, "CLAUDE.md")
+        r = c.user("--check")
+        assert "scope: project" in r.stdout and r.returncode == 0, r.stdout + r.stderr
+
+
+def test_check_still_fails_beside_a_stale_directive() -> None:
+    # Covers #505/AC-2 and #505/AC-4: a missing plugin, an absent marketplace or an absent directive still fails.
+    with Case() as c:
+        c.run()
+        stale(c, "CLAUDE.md")
+        data = settings(c.root)
+        data["enabledPlugins"].pop(CORE[0])
+        put(c.root / ".claude" / "settings.json", data)
         r = c.run("--check")
         assert r.returncode == 1 and "STALE" in r.stdout, r.stdout
+    with Case() as c:
+        c.run()
+        stale(c, "CLAUDE.md")
+        data = settings(c.root)
+        data.pop("extraKnownMarketplaces")
+        put(c.root / ".claude" / "settings.json", data)
+        assert c.run("--check").returncode == 1
+    with Case() as c:
+        c.run()
+        stale(c, "CLAUDE.md")
+        (c.root / "AGENTS.md").write_text("no directive here\n", encoding="utf-8")
+        r = c.run("--check")
+        assert r.returncode == 1 and "ABSENT" in r.stdout, r.stdout
+    with Case() as c:
+        c.run()
+        stale(c, "CLAUDE.md")
+        put(c.root / ".claude" / "settings.json", "{not json")
+        assert c.run("--check").returncode == 2
 
 
 def test_check_expects_the_language_plugin() -> None:
