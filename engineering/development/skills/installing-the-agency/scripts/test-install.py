@@ -42,6 +42,10 @@ def settings(root: Path) -> dict:
     return json.loads((root / ".claude" / "settings.json").read_text(encoding="utf-8"))
 
 
+def user_settings(c: "Case") -> dict:
+    return json.loads((c.config / "settings.json").read_text(encoding="utf-8"))
+
+
 def put(path: Path, data) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(data if isinstance(data, str) else json.dumps(data), encoding="utf-8")
@@ -63,6 +67,11 @@ class Case:
         self._tmp.cleanup()
 
     def run(self, *args: str) -> subprocess.CompletedProcess:
+        """A project-scope run, which every case below was written for (#501/AC-3)."""
+        return run(self.root, self.config, "--scope", "project", *args)
+
+    def user(self, *args: str) -> subprocess.CompletedProcess:
+        """A run with the default scope, the user's."""
         return run(self.root, self.config, *args)
 
 
@@ -154,7 +163,8 @@ def test_piped_from_stdin() -> None:
         env = {**os.environ, "CLAUDE_CONFIG_DIR": str(c.config), "AHRENA_AGENCY_URL": (HERE.parent / "references" / "agency.json").as_uri()}
         r = subprocess.run([sys.executable, "-", str(c.root)], input=SCRIPT.read_text(encoding="utf-8"), capture_output=True, text=True, env=env)
         assert r.returncode == 0, r.stderr
-        assert settings(c.root)["enabledPlugins"]["ahrena-foundation@ahrena"] is True
+        assert user_settings(c)["enabledPlugins"]["ahrena-foundation@ahrena"] is True
+        assert not (c.root / ".claude").exists(), "the one-liner writes the user's settings, not the repository's"
         assert (c.root / "CLAUDE.md").exists() and (c.root / "AGENTS.md").exists()
 
 
@@ -629,6 +639,164 @@ def test_recurring_failure_rule_reaches_both_instruction_files() -> None:
         assert c.run("--check").returncode == 0
     codex = HERE.parent / "references" / "AGENTS.codex.md"
     assert link in codex.read_text(encoding="utf-8"), "AGENTS.codex.md does not quote the new line"
+
+
+AUTO = {**SOURCE, "autoUpdate": True}
+
+
+def record(scope: str, project: str | None = None, version: str = "0.2.0") -> dict:
+    entry = {"scope": scope, "installPath": f"/cache/{version}", "version": version}
+    return {**entry, "projectPath": project} if project else entry
+
+
+def installed(c: "Case") -> Path:
+    return c.config / "plugins" / "installed_plugins.json"
+
+
+def test_default_scope_writes_the_user_settings_with_auto_update() -> None:
+    # Covers #501/AC-1: the default run declares the marketplace with autoUpdate in the user's settings.
+    with Case() as c:
+        put(c.config / "settings.json", {"theme": "dark"})
+        r = c.user()
+        data = user_settings(c)
+        assert r.returncode == 0, r.stdout + r.stderr
+        assert data["extraKnownMarketplaces"] == {"ahrena": AUTO}, data
+        assert all(data["enabledPlugins"][p] is True for p in CORE), data
+        assert data["theme"] == "dark" and list(data)[0] == "theme", "user: own keys kept first"
+        assert not (c.root / ".claude").exists(), "user: the repository's settings are not written"
+        assert "ahrena:agency:start" in (c.root / "CLAUDE.md").read_text(encoding="utf-8"), "user: directive still per repository"
+
+
+def test_user_scope_turns_on_auto_update_for_an_existing_entry() -> None:
+    # Covers #501/AC-1: an existing user entry with the same source gains autoUpdate, a different one is kept.
+    with Case() as c:
+        put(c.config / "settings.json", {"extraKnownMarketplaces": {"ahrena": SOURCE}})
+        r = c.user()
+        assert user_settings(c)["extraKnownMarketplaces"]["ahrena"] == AUTO, r.stdout
+        assert "turned on autoUpdate" in r.stdout, r.stdout
+
+    with Case() as c:
+        off = {**SOURCE, "autoUpdate": False}
+        put(c.config / "settings.json", {"extraKnownMarketplaces": {"ahrena": off}})
+        r = c.user()
+        assert user_settings(c)["extraKnownMarketplaces"]["ahrena"] == off, "user: an explicit false is the owner's"
+        assert "declared differently" in r.stdout, r.stdout
+
+
+def test_user_scope_second_run_changes_nothing() -> None:
+    # Covers #501/AC-2: a second user-scope run writes nothing.
+    with Case() as c:
+        c.user()
+        path = c.config / "settings.json"
+        before = (path.read_bytes(), path.stat().st_mtime_ns)
+        r = c.user()
+        assert r.returncode == 0 and before == (path.read_bytes(), path.stat().st_mtime_ns), r.stdout
+        assert "already current" in r.stdout, r.stdout
+
+
+def test_project_scope_keeps_the_earlier_write() -> None:
+    # Covers #501/AC-3: --scope project writes the repository's settings without autoUpdate.
+    with Case() as c:
+        r = c.run()
+        assert r.returncode == 0, r.stderr
+        assert settings(c.root)["extraKnownMarketplaces"] == {"ahrena": SOURCE}
+        assert not (c.config / "settings.json").exists(), "project: the user's settings are not written"
+
+
+def test_check_without_scope_judges_a_repository_install_at_project_scope() -> None:
+    # Covers #501/AC-3: a repository's CI runs --check with no scope and an empty user config.
+    with Case() as c:
+        c.run()
+        r = c.user("--check")
+        assert r.returncode == 0 and "scope: project" in r.stdout, r.stdout + r.stderr
+
+    with Case() as c:
+        c.user()
+        r = c.user("--check")
+        assert r.returncode == 0 and "scope: user" in r.stdout, r.stdout + r.stderr
+
+
+def test_clean_removes_only_the_stale_agency_records() -> None:
+    # Covers #501/AC-4: project and local records of ahrena plugins go, every other record stays.
+    with Case() as c:
+        data = {"version": 2, "plugins": {
+            ONE: [record("project", "/a"), record("user", version="0.3.0"), record("local", "/b")],
+            "ahrena-contributing@ahrena": [record("project", "/a")],
+            "other@elsewhere": [record("project", "/a")],
+        }}
+        put(installed(c), data)
+        r = c.user("--clean-project-installs")
+        after = json.loads(installed(c).read_text(encoding="utf-8"))
+        assert r.returncode == 0, r.stdout + r.stderr
+        assert after["plugins"] == {ONE: [record("user", version="0.3.0")], "other@elsewhere": [record("project", "/a")]}, after
+        assert after["version"] == 2, after
+        assert json.loads(installed(c).with_name("installed_plugins.json.bak").read_text(encoding="utf-8")) == data, "backup kept"
+        assert "removed 3 project-scope record(s)" in r.stdout, r.stdout
+        assert user_settings(c)["extraKnownMarketplaces"]["ahrena"] == AUTO, "the install itself still runs"
+
+
+def test_clean_removes_the_repository_install_and_keeps_its_choices() -> None:
+    # Covers #501/AC-4: the repository's ahrena marketplace and enabled plugins go; false and other keys stay.
+    with Case() as c:
+        put(c.root / ".claude" / "settings.json", {
+            "permissions": {"allow": ["Bash"]},
+            "extraKnownMarketplaces": {"ahrena": SOURCE, "mine": SOURCE},
+            "enabledPlugins": {ONE: True, "ahrena-engineering-go@ahrena": False, "x@mine": True},
+        })
+        put(c.root / ".claude" / "settings.local.json", {"enabledPlugins": {"ahrena-contributing@ahrena": True}})
+        r = c.user("--clean-project-installs")
+        assert r.returncode == 0, r.stdout + r.stderr
+        assert settings(c.root) == {
+            "permissions": {"allow": ["Bash"]},
+            "extraKnownMarketplaces": {"mine": SOURCE},
+            "enabledPlugins": {"ahrena-engineering-go@ahrena": False, "x@mine": True},
+        }, settings(c.root)
+        local = json.loads((c.root / ".claude" / "settings.local.json").read_text(encoding="utf-8"))
+        assert local == {"enabledPlugins": {}}, local
+
+
+def test_clean_refuses_check_and_project_scope() -> None:
+    with Case() as c:
+        for args in (("--clean-project-installs", "--check"), ("--clean-project-installs", "--scope", "project")):
+            r = c.user(*args)
+            assert r.returncode == 2 and "--clean-project-installs" in r.stderr, r.stderr
+
+
+def test_clean_on_a_malformed_records_file_touches_nothing() -> None:
+    with Case() as c:
+        put(installed(c), "{ not json")
+        r = c.user("--clean-project-installs")
+        assert r.returncode == 2 and installed(c).read_text(encoding="utf-8") == "{ not json", r.stderr
+        assert not (c.config / "settings.json").exists(), "nothing written"
+
+
+def test_check_reports_stale_project_installs() -> None:
+    # Covers #501/AC-5: --check at user scope fails on project-scope records and names the cleanup.
+    with Case() as c:
+        c.user()
+        assert c.user("--check").returncode == 0, c.user("--check").stdout
+        put(installed(c), {"version": 2, "plugins": {ONE: [record("project", "/a"), record("project", "/b")]}})
+        r = c.user("--check")
+        assert r.returncode == 1, r.stdout
+        assert "2 project-scope record(s)" in r.stdout and "for 2 repositories" in r.stdout, r.stdout
+        assert "--clean-project-installs" in r.stdout, r.stdout
+
+
+def test_check_fails_on_a_user_marketplace_without_auto_update() -> None:
+    # Covers #501/AC-5: a user-scope marketplace that does not update itself fails the check.
+    with Case() as c:
+        c.user()
+        data = user_settings(c)
+        data["extraKnownMarketplaces"]["ahrena"] = SOURCE
+        put(c.config / "settings.json", data)
+        r = c.user("--check")
+        assert r.returncode == 1 and "without autoUpdate" in r.stdout, r.stdout
+
+
+def test_bad_scope_is_reported() -> None:
+    with Case() as c:
+        r = c.user("--scope", "global")
+        assert r.returncode == 2 and "--scope is" in r.stderr, r.stderr
 
 
 def main() -> int:

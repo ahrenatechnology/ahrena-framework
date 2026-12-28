@@ -68,30 +68,32 @@ The installer enables the ones whose marker file sits at the repository root (`p
 
 `ahrena-engineering-llm-systems` brings no agent and has no marker file: it holds how an LLM system is built, starting with the shape it takes (`docs/choosing-the-shape.md`) and whether it uses a framework (`docs/frameworks.md`), for Claudionor in `ahrena-foundation` to load. The installer enables it with `ahrena-foundation`, because Claudionor's skills come from it.
 
-From the root of your repository, with no checkout and no plugin installed:
+Once per machine, from the root of a repository, with no checkout and no plugin installed:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ahrenatechnology/ahrena-framework/main/engineering/development/skills/installing-the-agency/scripts/install.py | python3 -
+curl -fsSL https://raw.githubusercontent.com/ahrenatechnology/ahrena-framework/main/engineering/development/skills/installing-the-agency/scripts/install.py | python3 - --clean-project-installs
 ```
 
-Pass options after the dash, as `python3 - --language python`. The command fetches `install.py` from the `main` branch. `--platform claude|codex` limits the run to one instruction file. If only `AGENTS.md` exists the run is Codex-only and skips `.claude/settings.json`, so pass `--platform claude` to write it. Once `ahrena-engineering-development` is present, `/install-agency` runs the same script, and `/install-agency --check` verifies the result without writing.
+Pass options after the dash, as `python3 - --language python`. The command fetches `install.py` from the `main` branch. It enables the plugins at user scope, in `$CLAUDE_CONFIG_DIR/settings.json` or `~/.claude/settings.json`, with the `ahrena` marketplace declared `autoUpdate: true`. The first Claude Code session registers the marketplace and the next one installs the plugins. From then on Claude Code refreshes the marketplace and updates the plugins in the background after a session starts, and loads the new version at the next session or with `/reload-plugins`. Nothing pins a version: every repository on the machine uses the current `main`. In each other repository, run it again without `--clean-project-installs` (or `/install-agency`) only to write the directive.
 
-`--platform claude|codex` limits the run to one instruction file. A repository that has only `AGENTS.md` is treated as Codex-only and skips `.claude/settings.json`; pass `--platform claude` to write it.
+`--clean-project-installs` removes what an earlier project-scope install left behind. Claude Code keeps one install record per repository for a plugin enabled in a repository's own settings, and that record holds the version installed then, loaded in place of the user's. The flag drops those records for the agency's plugins from `installed_plugins.json`, for every repository at once, keeping a backup beside it, and removes the `ahrena` marketplace and enabled plugins from this repository's `.claude/settings.json` and `.claude/settings.local.json`. A repository that still declares them in its own settings gets a project record again when a session opens there, so run the flag in that repository too, or remove the entries from its settings. Run it with no Claude Code session open.
+
+`--scope project` keeps the earlier behaviour: the plugins go in the repository's `.claude/settings.json`, with no auto-update. `--platform claude|codex` limits the run to one instruction file. A repository that has only `AGENTS.md` is treated as Codex-only and skips the settings; pass `--platform claude` to write them. Once `ahrena-engineering-development` is present, `/install-agency` runs the same script, and `/install-agency --check` verifies the result without writing, failing at user scope on a marketplace without `autoUpdate` and on stale project-scope records. With no `--scope`, `--check` judges a repository that declares the marketplace in its own `.claude/settings.json` at project scope, so a repository's CI keeps checking what the repository carries.
 
 It is idempotent: a second run changes nothing and says so. It writes:
 
-- `.claude/settings.json`: `extraKnownMarketplaces.ahrena` and `enabledPlugins["<plugin>@ahrena"]: true`, keeping every other key and never flipping a plugin you disabled.
+- The user's `settings.json` (`.claude/settings.json` with `--scope project`): `extraKnownMarketplaces.ahrena` and `enabledPlugins["<plugin>@ahrena"]: true`, keeping every other key and never flipping a plugin you disabled. An existing `ahrena` entry is kept; at user scope one with the same source and no `autoUpdate` gains `autoUpdate: true`.
 - A block between `<!-- ahrena:agency:start -->` and `<!-- ahrena:agency:end -->` in `CLAUDE.md` and `AGENTS.md`, for every file present, or both when neither exists.
 
-It does not use `claude plugin marketplace add`, which rewrote an existing `ahrena` entry's ref. The manual path is still available:
+It does not use `claude plugin marketplace add`, which rewrote an existing `ahrena` entry's ref. The manual path is still available, and the marketplace's auto-update is then turned on in `/plugin` under Marketplaces:
 
 ```sh
-claude plugin marketplace add ahrenatechnology/ahrena-framework --scope project
-claude plugin install ahrena-engineering-development@ahrena --scope project
+claude plugin marketplace add ahrenatechnology/ahrena-framework
+claude plugin install ahrena-engineering-development@ahrena
 # the same for each plugin in the table
 ```
 
-The directive names `clio`, the data builder, which lives in `ahrena-engineering-data` with `mnemosyne`, the data-visualization specialist, and is not one of the ten. To add it, run `claude plugin install ahrena-engineering-data@ahrena --scope project`, or add `"ahrena-engineering-data@ahrena": true` to `enabledPlugins`.
+The directive names `clio`, the data builder, which lives in `ahrena-engineering-data` with `mnemosyne`, the data-visualization specialist, and is not one of the ten. To add it, run `claude plugin install ahrena-engineering-data@ahrena`, or add `"ahrena-engineering-data@ahrena": true` to `enabledPlugins`.
 
 ## License
 

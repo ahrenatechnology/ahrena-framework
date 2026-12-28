@@ -5,9 +5,13 @@ Two things make build work enter through the `athena` agent, and this script
 does both, idempotently:
 
 1. It merges the declared agency set (`references/agency.json`) into the
-   project's `.claude/settings.json`: the `ahrena` marketplace under
-   `extraKnownMarketplaces` and `<plugin>@ahrena: true` under `enabledPlugins`,
-   for the core plugins plus the language plugins the repository uses.
+   user's `settings.json` (`$CLAUDE_CONFIG_DIR` or `~/.claude`), or with
+   `--scope project` into the project's `.claude/settings.json`: the `ahrena`
+   marketplace under `extraKnownMarketplaces` and `<plugin>@ahrena: true` under
+   `enabledPlugins`, for the core plugins plus the language plugins the
+   repository uses. At user scope the marketplace carries `autoUpdate: true`,
+   so Claude Code refreshes it and updates the plugins in the background after
+   a session starts, and every repository gets the same current version.
 2. It writes the entry directive between clear markers into the platform's
    always-loaded instruction file, `CLAUDE.md` for Claude Code and `AGENTS.md`
    for Codex, replacing only what sits between them.
@@ -17,8 +21,18 @@ marketplace add`. That command rewrites a marketplace entry the user already
 has: it turned a user's own `ahrena` marketplace from `@main` into no ref. This
 script only adds what is missing, preserves every other key and its order,
 never flips an entry the user set to false, and never overwrites an `ahrena`
-marketplace entry that exists, reporting it when it differs. The file is
-rewritten only when its content changed.
+marketplace entry that exists, reporting it when it differs; the one key it
+adds to an existing user-scope entry with the same source is a missing
+`autoUpdate`. The file is rewritten only when its content changed.
+
+`--clean-project-installs` removes what an earlier project-scope install left:
+the project and local records of `*@ahrena` plugins in
+`<config>/plugins/installed_plugins.json`, for every repository at once, and
+the `ahrena` marketplace and the enabled `*@ahrena` entries in this
+repository's `.claude/settings.json` and `.claude/settings.local.json`. A
+project record pins the version a repository installed and is loaded in place
+of the user's, so it would hide every update. The records file is backed up
+beside itself and replaced atomically.
 
 It mirrors the code-graph doctor's discipline: standard library only, so a
 consumer runs it with nothing installed; ensure-or-report, never clobber; and a
@@ -26,7 +40,8 @@ report is a valid outcome. It is NOT run by the gate, because it changes a
 consumer's own files, which no corpus check should do.
 
 Usage:
-    python3 install.py [--check] [--platform claude|codex]
+    python3 install.py [--check] [--scope user|project] [--clean-project-installs]
+                       [--platform claude|codex]
                        [--language python|typescript|go|rust|terraform|aws|gcp|azure|devops[,...]] [root]
 
 With no flags it writes. `--check` writes nothing: it reports the directive
@@ -34,7 +49,10 @@ state per file and each plugin as enabled, missing or disabled, counting the
 project's `.claude/settings.json`, its `.claude/settings.local.json` and the
 user's `settings.json` under `$CLAUDE_CONFIG_DIR` or `~/.claude`. It exits 0
 when everything is in place and 1 when anything is missing, or disabled and
-enabled nowhere else. Malformed settings JSON is an error, exit 2, and the
+enabled nowhere else. With no `--scope`, `--check` judges the project's own
+install when its `.claude/settings.json` declares the marketplace, as a
+repository's CI does, and the user's otherwise. At user scope it also fails on
+a marketplace without `autoUpdate` and on stale project-scope records. Malformed settings JSON is an error, exit 2, and the
 file is never touched. `root` defaults to the current directory, the consuming
 repository's root. `--language` is repeatable or a comma list and replaces the
 detection from the marker files. With no `--platform` the directive goes into
@@ -49,6 +67,7 @@ import argparse
 import json
 import os
 import sys
+import tempfile
 import urllib.request
 from pathlib import Path
 
@@ -62,6 +81,9 @@ AGENCY_URL = (
 )
 
 TARGET = {"claude": "CLAUDE.md", "codex": "AGENTS.md"}
+SCOPES = ("user", "project")
+# Records of these scopes belong to one repository and are loaded before the user's.
+STALE_SCOPES = ("project", "local")
 
 DIRECTIVE = """## Build work enters through the agency
 
@@ -230,25 +252,55 @@ def read_settings(path: Path) -> dict | None:
     return data
 
 
-def merge_settings(data: dict, agency: dict, plugins: list[str]) -> tuple[dict, list[str]]:
+def config_dir() -> Path:
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+
+
+def target_settings(root: Path, scope: str) -> Path:
+    """The settings file this scope writes: the user's, or the project's."""
+    return config_dir() / "settings.json" if scope == "user" else root / ".claude" / "settings.json"
+
+
+def shown_path(root: Path, path: Path) -> str:
+    """A path as the report names it: relative inside the repository, absolute outside."""
+    try:
+        return str(path.relative_to(root))
+    except ValueError:
+        return str(path)
+
+
+def marketplace_entry(agency: dict, scope: str) -> dict:
+    entry = {"source": agency["marketplace"]["source"]}
+    if scope == "user":
+        entry["autoUpdate"] = True
+    return entry
+
+
+def merge_settings(data: dict, agency: dict, plugins: list[str], scope: str = "project") -> tuple[dict, list[str]]:
     """`data` with the marketplace and plugins added, and the report lines.
 
     Additive only. Existing keys keep their value and their position; new keys
     land at the end of their object. An entry set to false is reported, never
-    flipped. An existing `ahrena` marketplace is never overwritten.
+    flipped. An existing `ahrena` marketplace is never overwritten; at user
+    scope one with the same source and no `autoUpdate` gains `autoUpdate: true`.
     """
     merged = json.loads(json.dumps(data))
     notes: list[str] = []
     name = agency["marketplace"]["name"]
-    entry = {"source": agency["marketplace"]["source"]}
+    entry = marketplace_entry(agency, scope)
 
     markets = merged.setdefault("extraKnownMarketplaces", {})
     if not isinstance(markets, dict):
         raise SettingsError("extraKnownMarketplaces is not an object; left untouched")
+    current = markets.get(name)
     if name not in markets:
         markets[name] = entry
         notes.append(f"added marketplace {name}")
-    elif markets[name] != entry:
+    elif (scope == "user" and isinstance(current, dict) and "autoUpdate" not in current
+          and current.get("source") == entry["source"]):
+        current["autoUpdate"] = True
+        notes.append(f"turned on autoUpdate for marketplace {name}")
+    elif current != entry:
         notes.append(f"marketplace {name} is already declared differently; left untouched")
 
     enabled = merged.setdefault("enabledPlugins", {})
@@ -269,11 +321,11 @@ def render_settings(data: dict) -> str:
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 
-def write_settings(root: Path, agency: dict, plugins: list[str]) -> None:
-    path = root / ".claude" / "settings.json"
-    shown = f".claude/{path.name}"
+def write_settings(root: Path, agency: dict, plugins: list[str], scope: str) -> None:
+    path = target_settings(root, scope)
+    shown = shown_path(root, path)
     data = read_settings(path)
-    merged, notes = merge_settings(data if data is not None else {}, agency, plugins)
+    merged, notes = merge_settings(data if data is not None else {}, agency, plugins, scope)
     changed = data is None or merged != data
     if changed:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -288,11 +340,10 @@ def write_settings(root: Path, agency: dict, plugins: list[str]) -> None:
 
 def settings_files(root: Path) -> list[Path]:
     """The three files whose `enabledPlugins` Claude Code layers, project first."""
-    config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
     return [
         root / ".claude" / "settings.json",
         root / ".claude" / "settings.local.json",
-        config / "settings.json",
+        config_dir() / "settings.json",
     ]
 
 
@@ -318,27 +369,142 @@ def plugin_states(root: Path, plugins: list[str]) -> dict[str, tuple[str, list[s
     return states
 
 
-def marketplace_state(root: Path, agency: dict) -> str:
-    """The marketplace in the project's settings: declared, absent or differs."""
-    data = read_settings(root / ".claude" / "settings.json") or {}
+def marketplace_state(root: Path, agency: dict, scope: str = "project") -> str:
+    """The marketplace in the scope's settings: declared, absent, manual or differs.
+
+    manual is a user-scope entry with the declared source and no `autoUpdate`,
+    which updates only when someone asks it to.
+    """
+    data = read_settings(target_settings(root, scope)) or {}
     markets = data.get("extraKnownMarketplaces")
     name = agency["marketplace"]["name"]
     if not isinstance(markets, dict) or name not in markets:
         return "absent"
-    return "declared" if markets[name] == {"source": agency["marketplace"]["source"]} else "differs"
+    entry = marketplace_entry(agency, scope)
+    if markets[name] == entry:
+        return "declared"
+    current = markets[name]
+    if (scope == "user" and isinstance(current, dict) and "autoUpdate" not in current
+            and current.get("source") == entry["source"]):
+        return "manual"
+    return "differs"
 
 
-def check_marketplace(root: Path, agency: dict) -> bool:
-    """Report the marketplace declaration; only an absent one fails the check."""
-    state = marketplace_state(root, agency)
+def check_marketplace(root: Path, agency: dict, scope: str = "project") -> bool:
+    """Report the marketplace declaration; an absent or manual one fails the check."""
+    state = marketplace_state(root, agency, scope)
     name = agency["marketplace"]["name"]
+    shown = shown_path(root, target_settings(root, scope))
     wording = {
-        "declared": f"marketplace: {name} declared in .claude/settings.json",
-        "absent": f"marketplace: {name} absent from .claude/settings.json; run install.py to declare it",
-        "differs": f"marketplace: {name} declared differently in .claude/settings.json; left as is",
+        "declared": f"marketplace: {name} declared in {shown}",
+        "absent": f"marketplace: {name} absent from {shown}; run install.py to declare it",
+        "manual": f"marketplace: {name} declared in {shown} without autoUpdate; run install.py to turn it on",
+        "differs": f"marketplace: {name} declared differently in {shown}; left as is",
     }
     print(wording[state])
-    return state != "absent"
+    return state in ("declared", "differs")
+
+
+def installed_file() -> Path:
+    return config_dir() / "plugins" / "installed_plugins.json"
+
+
+def read_installed(path: Path) -> dict | None:
+    """Claude Code's install records, None when the file is absent; SettingsError when malformed."""
+    data = read_settings(path)
+    if data is not None and not isinstance(data.get("plugins", {}), dict):
+        raise SettingsError(f"{path}: plugins is not an object; left untouched")
+    return data
+
+
+def stale_records(data: dict | None, marketplace: str) -> list[tuple[str, dict]]:
+    """The project and local records of this marketplace's plugins, as (plugin, record)."""
+    if not data:
+        return []
+    return [
+        (plugin, record)
+        for plugin, records in data.get("plugins", {}).items()
+        if plugin.endswith(f"@{marketplace}") and isinstance(records, list)
+        for record in records
+        if isinstance(record, dict) and record.get("scope") in STALE_SCOPES
+    ]
+
+
+def check_installs(agency: dict) -> bool:
+    """Report stale project-scope records; any one fails the check."""
+    path = installed_file()
+    stale = stale_records(read_installed(path), agency["marketplace"]["name"])
+    if not stale:
+        print(f"installs: no project-scope {agency['marketplace']['name']} records in {path}")
+        return True
+    repos = len({record.get("projectPath") for _, record in stale})
+    print(f"installs: {len(stale)} project-scope record(s) of {agency['marketplace']['name']} plugins "
+          f"for {repos} repositories in {path}; they hide updates; run install.py --clean-project-installs")
+    return False
+
+
+def write_atomically(path: Path, text: str) -> None:
+    """Replace `path` with `text` in one rename, so a reader never sees half a file."""
+    handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+            stream.write(text)
+        os.replace(temporary, path)
+    except BaseException:
+        Path(temporary).unlink(missing_ok=True)
+        raise
+
+
+def clean_installed(agency: dict) -> None:
+    """Drop the stale records from Claude Code's install records, keeping a backup."""
+    path = installed_file()
+    data = read_installed(path)
+    name = agency["marketplace"]["name"]
+    stale = stale_records(data, name)
+    if not stale:
+        print(f"installs: no project-scope {name} records in {path}; nothing written")
+        return
+    plugins = {}
+    for plugin, records in data["plugins"].items():
+        kept = records
+        if plugin.endswith(f"@{name}") and isinstance(records, list):
+            kept = [r for r in records if not (isinstance(r, dict) and r.get("scope") in STALE_SCOPES)]
+        if kept:
+            plugins[plugin] = kept
+    original = path.read_text(encoding="utf-8")
+    backup = path.with_name(path.name + ".bak")
+    write_atomically(backup, original)
+    write_atomically(path, render_settings({**data, "plugins": plugins}))
+    print(f"installs: removed {len(stale)} project-scope record(s) of {name} plugins from {path}; backup at {backup}")
+
+
+def strip_project_settings(root: Path, agency: dict) -> None:
+    """Remove the marketplace and the enabled plugins of the agency from this repository's settings.
+
+    A plugin set to false stays: it is a choice for this repository, not an install.
+    """
+    name = agency["marketplace"]["name"]
+    for path in settings_files(root)[:2]:
+        data = read_settings(path)
+        if data is None:
+            continue
+        cleaned = json.loads(json.dumps(data))
+        removed = []
+        markets = cleaned.get("extraKnownMarketplaces")
+        if isinstance(markets, dict) and name in markets:
+            del markets[name]
+            removed.append(f"marketplace {name}")
+        enabled = cleaned.get("enabledPlugins")
+        if isinstance(enabled, dict):
+            for plugin in [p for p, v in enabled.items() if p.endswith(f"@{name}") and v is True]:
+                del enabled[plugin]
+                removed.append(plugin)
+        shown = shown_path(root, path)
+        if removed:
+            path.write_text(render_settings(cleaned), encoding="utf-8")
+            print(f"settings: removed {len(removed)} {name} entr{'y' if len(removed) == 1 else 'ies'} from {shown}")
+        else:
+            print(f"settings: no {name} install in {shown}; nothing written")
 
 
 def check_plugins(root: Path, plugins: list[str]) -> bool:
@@ -368,6 +534,10 @@ def build_parser() -> argparse.ArgumentParser:
         description="Install the agency: enable its plugins and write the entry directive.",
     )
     parser.add_argument("--check", action="store_true", help="report, write nothing")
+    parser.add_argument("--scope",
+                        help="user (default for writes): the user's settings, with autoUpdate; project: the repository's .claude/settings.json")
+    parser.add_argument("--clean-project-installs", action="store_true",
+                        help="remove project-scope records of the agency's plugins and this repository's project install")
     parser.add_argument("--platform", help="claude or codex; default is every instruction file present, else both")
     parser.add_argument(
         "--language",
@@ -385,9 +555,9 @@ def resolve_languages(args: argparse.Namespace, root: Path, agency: dict) -> tup
     return detect_languages(root, agency), None
 
 
-def preread_settings(root: Path, check: bool) -> None:
-    """Parse the settings files first, so a malformed one stops the whole run."""
-    for path in settings_files(root) if check else settings_files(root)[:1]:
+def preread(paths: list[Path]) -> None:
+    """Parse the settings files the run reads first, so a malformed one stops the whole run."""
+    for path in paths:
         read_settings(path)
 
 
@@ -397,12 +567,27 @@ def note_codex(platform: str, pending: bool) -> None:
         print(CODEX_NOTE)
 
 
-def check_agency(root: Path, platforms: list[str], plugins: list[str], agency: dict) -> bool:
+def checked_scope(root: Path, agency: dict, given: str | None) -> str:
+    """The scope `--check` judges: the one given, else project when the repository declares the marketplace."""
+    if given is not None:
+        return given
+    declared = (read_settings(target_settings(root, "project")) or {}).get("extraKnownMarketplaces")
+    return "project" if isinstance(declared, dict) and agency["marketplace"]["name"] in declared else "user"
+
+
+def check_agency(root: Path, plugins: list[str], agency: dict, args: argparse.Namespace) -> bool:
+    platforms = args.platforms
     ok = True
     if "claude" in platforms:
-        preread_settings(root, check=True)
-        ok = check_marketplace(root, agency)
+        preread(settings_files(root))
+        scope = checked_scope(root, agency, args.scope)
+        print(f"scope: {scope}")
+        if scope == "user":
+            read_installed(installed_file())
+        ok = check_marketplace(root, agency, scope)
         ok = check_plugins(root, plugins) and ok
+        if scope == "user":
+            ok = check_installs(agency) and ok
     for platform in platforms:
         current = check_directive(root / TARGET[platform], platform)
         note_codex(platform, pending=not current)
@@ -410,14 +595,31 @@ def check_agency(root: Path, platforms: list[str], plugins: list[str], agency: d
     return ok
 
 
-def write_agency(root: Path, platforms: list[str], plugins: list[str], agency: dict) -> bool:
+def write_agency(root: Path, plugins: list[str], agency: dict, args: argparse.Namespace) -> bool:
+    platforms = args.platforms
+    scope = args.scope or "user"
     if "claude" in platforms:
-        preread_settings(root, check=False)
-        write_settings(root, agency, plugins)
+        clean = args.clean_project_installs
+        preread([target_settings(root, scope)])
+        if clean:
+            preread(settings_files(root)[:2])
+            read_installed(installed_file())
+            strip_project_settings(root, agency)
+            clean_installed(agency)
+        write_settings(root, agency, plugins, scope)
     for platform in platforms:
         written = write_directive(root / TARGET[platform], platform)
         note_codex(platform, pending=written)
     return True
+
+
+def scope_error(args: argparse.Namespace) -> str | None:
+    """What is wrong with `--scope` and `--clean-project-installs` together, or None."""
+    if args.scope is not None and args.scope not in SCOPES:
+        return f"--scope is 'user' or 'project', not '{args.scope}'"
+    if args.clean_project_installs and (args.check or args.scope == "project"):
+        return "--clean-project-installs writes, at user scope; it does not combine with --check or --scope project"
+    return None
 
 
 def main(argv: list[str]) -> int:
@@ -425,6 +627,10 @@ def main(argv: list[str]) -> int:
     root = Path(args.root).resolve() if args.root else Path.cwd()
     if not root.is_dir():
         print(f"{root}: not a directory", file=sys.stderr)
+        return 2
+    error = scope_error(args)
+    if error is not None:
+        print(error, file=sys.stderr)
         return 2
     platforms, error = detect_platforms(root, args.platform)
     if error is not None:
@@ -442,7 +648,8 @@ def main(argv: list[str]) -> int:
     try:
         print(f"languages: {', '.join(languages) if languages else 'none detected'}")
         run = check_agency if args.check else write_agency
-        ok = run(root, platforms, wanted_plugins(agency, languages), agency)
+        args.platforms = platforms
+        ok = run(root, wanted_plugins(agency, languages), agency, args)
     except SettingsError as exc:
         print(exc, file=sys.stderr)
         return 2
