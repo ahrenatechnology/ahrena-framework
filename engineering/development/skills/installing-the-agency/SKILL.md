@@ -90,7 +90,10 @@ Run the same script without `--check`. It does two things, and a third on reques
   `<config>/plugins/installed_plugins.json`, for every repository at once, with a
   backup beside the file, and the `ahrena` marketplace and enabled plugins in
   this repository's `.claude/settings.json` and `.claude/settings.local.json`. A
-  plugin set to false stays. Run it when step 2 reports stale records.
+  plugin set to false stays. Run it when step 2 reports stale records, from a
+  terminal with no Claude Code session open, not through `/install-agency`: a
+  session keeps writing `installed_plugins.json`, and whether an open one writes
+  back the records it loaded has not been checked.
 
 ```sh
 # Claude Code
@@ -126,10 +129,13 @@ is the illustrative script to adapt when a project wants the loop run that way.
 
 ## 5. Hand back what was ensured or what is missing
 
-Return which instruction files were written and which were already current
-(every file present, or both when neither existed), which plugins were enabled
-and which already were, any plugin the owner disabled, a marketplace entry that
-differs from the declared one, and — when `AGENTS.md` was written — the
+Return the scope written or judged and the settings file it names, which
+instruction files were written and which were already current (every file
+present, or both when neither existed), which plugins were enabled and which
+already were, any plugin the owner disabled, a marketplace entry that differs
+from the declared one or lacks `autoUpdate`, the stale project-scope records
+`--check` reported, and, after `--clean-project-installs`, how many records it
+removed and the backup's path. When `AGENTS.md` was written, also return the
 `max_depth` guidance. A disabled plugin or a config the owner must set is carried
 back as a report, not worked around, exactly as the graph doctor carries its
 `to enable` lines. The script's own tests are
