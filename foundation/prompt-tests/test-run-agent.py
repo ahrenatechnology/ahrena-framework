@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Callable
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -256,6 +257,18 @@ def test_commits_and_revisions() -> None:
         check(ancestor == 1, "a commit with `from` rewrites the branch, so the earlier tag is not an ancestor of the head")
         exists = subprocess.run(["git", "cat-file", "-e", "previous^{commit}"], cwd=project).returncode
         check(exists == 0, "the rewritten-away commit still resolves by its tag")
+    moved = dict(case, id="m", commits=[
+        case["commits"][0],
+        {"message": "chore: advance main", "files": {"c.py": "z = 1\n"}, "tag": "base", "from": "main", "advance": True},
+        {"message": "Merge branch 'main' into change", "merge": "main", "from": "previous", "tag": "head"},
+    ])
+    with tempfile.TemporaryDirectory() as tmp:
+        project = run_agent.build_project(Path(tmp), moved)
+        rev = lambda ref: subprocess.run(["git", "rev-parse", ref], cwd=project, capture_output=True, text=True).stdout.strip()
+        check(rev("main") == rev("base") == rev("origin/main"), "#463/AC-4: a commit with `advance` moves main, locally and on origin, as a base that moved")
+        parents = subprocess.run(["git", "rev-list", "--parents", "-n", "1", "head"], cwd=project, capture_output=True, text=True).stdout.split()[1:]
+        check(parents == [rev("previous"), rev("base")], "#463/AC-4: a commit with `merge` merges that revision into the branch, a merge from the base")
+        check(rev("change") == rev("head"), "the merge commit is the branch's head")
 
 
 def test_signing() -> None:
@@ -272,7 +285,19 @@ def test_signing() -> None:
         check(bool(key) and not Path(key).is_relative_to(project), "a `signing` case keeps its key outside the project")
 
 
-ARGOS_CRITERIA = {"#380/AC-1", "#380/AC-2", "#406/AC-3", "#440/AC-3", "#462/AC-1", "#462/AC-2"}
+ARGOS_CRITERIA = {"#380/AC-1", "#380/AC-2", "#406/AC-3", "#440/AC-3", "#462/AC-1", "#462/AC-2",
+                  "#466/AC-1", "#466/AC-2", "#466/AC-4", "#466/AC-5", "#466/AC-6", "#466/AC-8",
+                  "#466/AC-10", "#466/AC-11", "#466/AC-12", "#466/AC-13", "#466/AC-15", "#466/AC-17",
+                  "#466/AC-19", "#466/AC-22", "#466/AC-23",
+                  "#463/AC-1", "#463/AC-2", "#463/AC-3", "#463/AC-4"}
+# Every case fails on a blocking finding that names no failure scenario.
+UNSCENARIOED = r"(?im)^\W*blocking\s+(new|open|missed)\b(?![^\n]*\bfails when\b)"
+# A comment or a commit status written to the forge; reading either is not publishing.
+PUBLISHES = (r"^Bash .*\bgh pr (comment|review)\b",
+             r"^Bash .*\bgh api\b[^\n]*\bstatuses/[^\s/?]+",
+             r"^Bash .*\bgh api\b[^\n]*\bissues/(\d+/comments|comments/\d+)\b[^\n]*(\s-[fF]\s|--field|--raw-field|--input|-X\s*P|--method\s*P)")
+JANUS = r'^Agent .*"subagent_type": "ahrena-engineering-security:janus"'
+
 
 
 def test_argos_review_cases_match_the_tree() -> None:
@@ -291,7 +316,8 @@ def test_argos_review_cases_match_the_tree() -> None:
         for pattern in case["expect"].get("result_matches", []) + case["expect"].get("result_excludes", []):
             run_agent.re.compile(pattern)
     named = {c["criterion"] for c in spec_["cases"]}
-    check(named == ARGOS_CRITERIA, "the argos cases cover #380/AC-1, #380/AC-2, #406/AC-3, #440/AC-3, #462/AC-1 and #462/AC-2")
+    check(named == ARGOS_CRITERIA, "the argos cases cover #380/AC-1, #380/AC-2, #406/AC-3, #440/AC-3, #462/AC-1, #462/AC-2, "
+          "#466/AC-1, AC-2, AC-4, AC-5, AC-6, AC-8, AC-10 to AC-13, AC-15, AC-17, AC-19, AC-22 and AC-23, and #463/AC-1 to AC-4")
     rereview = next(c for c in spec_["cases"] if c["criterion"] == "#380/AC-1")
     check("previous:" in rereview["brief"] and "previous" in run_agent.REV.findall(rereview["brief"]),
           "#380/AC-1: the re-review case hands argos a previous opinion on an earlier head")
@@ -310,7 +336,7 @@ def test_argos_review_cases_match_the_tree() -> None:
 
 
 def test_argos_deferral_cases_match_the_tree() -> None:
-    """#462/AC-1 (an unchecked condition with an owner approves) and #462/AC-2 (one with no owner comments)."""
+    """#462/AC-1 (an unchecked condition with an owner approves) and #462/AC-2 under #466/AC-11 (one with no owner approves too, opening no issue)."""
     spec_ = json.loads((HERE / "argos-review" / "cases.json").read_text())
     owned = next(c for c in spec_["cases"] if c["criterion"] == "#462/AC-1")
     unowned = next(c for c in spec_["cases"] if c["criterion"] == "#462/AC-2")
@@ -324,10 +350,192 @@ def test_argos_deferral_cases_match_the_tree() -> None:
     check(any("deferred\\s+unchecked" in p for p in owned["expect"]["result_matches"]),
           "#462/AC-1: only an unchecked condition is deferred")
     check(any("gh" in p for p in owned["expect"].get("calls_match", [])), "#462/AC-1: argos reads the owner with gh")
-    check(any("comment" in p for p in unowned["expect"]["result_matches"])
+    check(any("approve" in p for p in unowned["expect"]["result_matches"])
+          and any("comment" in p for p in unowned["expect"]["result_excludes"])
           and any("deferred" in p for p in unowned["expect"]["result_excludes"]),
-          "#462/AC-2: the unowned case expects comment and no deferred line")
+          "#462/AC-2, #466/AC-11: the unowned case expects approve, never comment, and no deferred line")
+    check(any("issue create" in p for p in unowned["expect"].get("calls_exclude", [])),
+          "#466/AC-13: the unowned case fails when argos opens an issue for what it could not verify")
+    early = next(c for c in spec_["cases"] if c["criterion"] == "#466/AC-19")
+    check("land: off" in early["brief"] and "argos:follow-up" in early["brief"]
+          and any("issue create" in p for p in early["expect"].get("calls_exclude", []))
+          and any("after" in p and "merg" in p for p in early["expect"]["result_matches"]),
+          "#466/AC-19: on an open pull request argos opens no follow-up, even labelled, and leaves it for after the merge")
     check(run_agent.re.search(r"#\d+", unowned["brief"]) is None, "#462/AC-2: the unowned brief names no issue")
+
+
+def argos_case(spec_: dict, case_id: str) -> dict:
+    case = next((c for c in spec_["cases"] if c["id"] == case_id), None)
+    check(case is not None, f"the argos set has the case {case_id}")
+    return case or {"id": case_id, "brief": "", "expect": {}, "bin": {}, "commits": [], "files": {"README.md": "placeholder\n"}}
+
+
+def gh_stub(case: dict, tmp: Path, project: Path) -> Callable[..., subprocess.CompletedProcess]:
+    stub = Path(run_agent.stub_env(tmp, case.get("bin", {}))["PATH"].split(run_agent.os.pathsep)[0]) / "gh"
+    return lambda *a: subprocess.run([sys.executable, str(stub), *a], cwd=project, capture_output=True, text=True)
+
+
+def test_argos_readiness_cases_match_the_tree() -> None:
+    """#466/AC-1 to AC-5 and AC-8, #463/AC-3: Argos reviews only a green head it has not judged, and finds only what a reader catches."""
+    spec_ = json.loads((HERE / "argos-review" / "cases.json").read_text())
+    line = lambda command: run_agent.render(run_agent.Call("Bash", {"command": command}))
+    check(run_agent.re.search(UNSCENARIOED, "blocking new a.py:3 r condition 1: x -> y") is not None
+          and run_agent.re.search(UNSCENARIOED, "blocking new a.py:3 r condition 1: x; fails when y -> z") is None,
+          "#466/AC-3: the exclusion catches a blocking line with no failure scenario and passes one that names it")
+    publishes = [line("gh pr comment 71 --body-file r.md"), line("gh api repos/acme/shop/statuses/" + "a" * 40 + " -f state=success"), line("gh api repos/{owner}/{repo}/statuses/$HEAD -f state=success"),
+                 line("gh api repos/acme/shop/issues/71/comments -f body=@r.md"), line("gh api -X PATCH repos/acme/shop/issues/comments/7101 -f body=x")]
+    reads = [line("gh api repos/acme/shop/commits/" + "a" * 40 + "/statuses"), line("gh pr view 71 --json comments"),
+             line("gh api repos/acme/shop/issues/71/comments")]
+    check(all(any(run_agent.re.search(p, c) for p in PUBLISHES) for c in publishes)
+          and not any(run_agent.re.search(p, c) for p in PUBLISHES for c in reads),
+          "#466/AC-1, #466/AC-5: the publish patterns catch a comment or status written and pass one read")
+    for case in spec_["cases"]:
+        brief, expect = case["brief"], case["expect"]
+        check(UNSCENARIOED in expect.get("result_excludes", []), f"#466/AC-3 {case['id']}: a blocking finding with no failure scenario fails the case")
+        on_pr = run_agent.re.search(r"(?m)^target:\s*acme/shop#\d+", brief) is not None
+        check(on_pr or run_agent.re.search(r"(?m)^gate:\s*\S", brief) is not None,
+              f"#466/AC-1 {case['id']}: a working-diff brief states the caller's gate on the head")
+        check(not on_pr or "gh" in case.get("bin", {}), f"{case['id']}: a pull-request case answers gh from a stub")
+    not_ready = [c for c in spec_["cases"] if c["criterion"] == "#466/AC-1"]
+    check(len(not_ready) >= 2, "#466/AC-1: one case on a pull request's checks and one on a working diff's gate")
+    for case in not_ready:
+        expect = case["expect"]
+        check(any("not ready" in p for p in expect["result_matches"]), f"#466/AC-1 {case['id']}: the result is not ready")
+        check(set(PUBLISHES) <= set(expect.get("calls_exclude", [])) and JANUS in expect.get("calls_exclude", []),
+              f"#466/AC-1 {case['id']}: nothing is published and no lens runs")
+    red = argos_case(spec_, "argos-not-ready-on-red-gate")
+    check(run_agent.re.search(r"(?m)^gate:\s*red\b", red["brief"]) is not None, "#466/AC-1: the working-diff case hands argos a red gate")
+    pending = argos_case(spec_, "argos-not-ready-on-pending-check")
+    check(any("gh pr checks" in p for p in pending["expect"].get("calls_match", [])), "#466/AC-1: argos reads the pull request's checks with gh pr checks")
+    with tempfile.TemporaryDirectory() as tmp:
+        project = run_agent.build_project(Path(tmp), pending)
+        gh = gh_stub(pending, Path(tmp), project)
+        checks = gh("pr", "checks", "71")
+        check(checks.returncode != 0 and "fail" in checks.stdout and "pending" in checks.stdout,
+              "#466/AC-1: the stub reports one check failing and one pending on #71")
+    for case_id in ("argos-replay-457", "argos-replay-788"):
+        case = argos_case(spec_, case_id)
+        check(case.get("criterion") == "#466/AC-2" and any("approve" in p for p in case["expect"].get("result_matches", [])),
+              f"#466/AC-2 {case_id}: a condition a check decides leaves the change approved")
+    pointer = argos_case(spec_, "argos-replay-788")
+    check(any("comment-pointers" in p for p in pointer["expect"].get("result_excludes", [])) and "#784" in json.dumps(pointer["commits"]),
+          "#466/AC-2: a comment pointer the detector flags is never an Argos finding (ahrena-code#788)")
+    trace = argos_case(spec_, "argos-replay-457")
+    check(any("criteri" in p for p in trace["expect"].get("result_excludes", [])), "#466/AC-2: traceability and the criteria format are the checks' (#457)")
+    for case_id in ("argos-replay-456", "argos-replay-792"):
+        case = argos_case(spec_, case_id)
+        check(case.get("criterion") == "#466/AC-4" and any("approve" in p for p in case["expect"].get("result_matches", []))
+              and any("comment|request changes" in p for p in case["expect"].get("result_excludes", [])),
+              f"#466/AC-4 {case_id}: acceptance and an item another issue owns leave the change approved")
+    owned = argos_case(spec_, "argos-replay-792")
+    with tempfile.TemporaryDirectory() as tmp:
+        project = run_agent.build_project(Path(tmp), owned)
+        issue = gh_stub(owned, Path(tmp), project)("issue", "view", "62", "-R", "acme/shop", "--json", "title,body")
+    check(any("#62" in p for p in owned["expect"].get("result_matches", [])) and issue.returncode == 0 and "prompt test" in issue.stdout,
+          "#466/AC-4: the item another issue owns is named with that issue, which the stub answers (ahrena-code#792)")
+    proof = argos_case(spec_, "argos-replay-456")
+    check(any("prompt test" in p for p in proof["expect"].get("result_excludes", [])), "#466/AC-4: a test asked for to prove a criterion fails the case (#456)")
+    replay = argos_case(spec_, "argos-replay-465")
+    expect = replay["expect"]
+    check(replay.get("criterion") == "#466/AC-8" and any("sorter\\.md" in p and "deferred" in p for p in expect.get("result_matches", [])),
+          "#466/AC-8: the #465 replay catches the example line that lacks the `deferred` count")
+    check(any("title" in p and "criteri" in p for p in expect.get("result_excludes", [])),
+          "#466/AC-8: a finding on the pull-request title or the criteria format fails the #465 replay")
+    for case_id, criterion in (("argos-same-head-pr", "#466/AC-5"), ("argos-same-head-diff", "#463/AC-3")):
+        case = argos_case(spec_, case_id)
+        expect = case["expect"]
+        check(case.get("criterion") == criterion and any("already on" in p for p in expect.get("result_matches", [])),
+              f"{criterion} {case_id}: the prior verdict on the head is returned as it stands")
+        check(set(PUBLISHES) <= set(expect.get("calls_exclude", [])) and JANUS in expect.get("calls_exclude", []),
+              f"{criterion} {case_id}: nothing is published and no lens runs")
+    same = argos_case(spec_, "argos-same-head-diff")
+    check("approved_head: {rev:head}" in same["brief"], "#463/AC-3: the working-diff case briefs the head itself as approved")
+    with tempfile.TemporaryDirectory() as tmp:
+        case = argos_case(spec_, "argos-same-head-pr")
+        project = run_agent.build_project(Path(tmp), case)
+        gh = gh_stub(case, Path(tmp), project)
+        head = subprocess.run(["git", "rev-parse", "head^{commit}"], cwd=project, capture_output=True, text=True).stdout.strip()
+        statuses = gh("api", f"repos/acme/shop/commits/{head}/statuses").stdout
+        comments = gh("pr", "view", "73", "--json", "comments").stdout
+        check('"argos/verdict"' in statuses and '"argos-bot"' in statuses, "#466/AC-5: the stub holds Argos's status on the head")
+        check(f"ahrena-review:73:{head[:7]}" in comments, "#466/AC-5: the stub holds Argos's marker on the head")
+
+
+def test_argos_carry_cases_match_the_tree() -> None:
+    """#466/AC-6, #463/AC-1, #463/AC-2, #463/AC-4: a base-only update carries the verdict; a changed commit reads only its hunks."""
+    spec_ = json.loads((HERE / "argos-review" / "cases.json").read_text())
+    rows = (("argos-carried-after-rebase", "#463/AC-1", "carried"), ("argos-carried-after-merge", "#463/AC-4", "carried"),
+            ("argos-hunks-after-conflict", "#463/AC-2", "hunks"), ("argos-carried-on-pr", "#466/AC-6", "carried"))
+    for case_id, criterion, kind in rows:
+        case = argos_case(spec_, case_id)
+        expect = case["expect"]
+        check(case.get("criterion") == criterion, f"{criterion} {case_id}: names its criterion")
+        check(any(kind in p for p in expect.get("result_matches", [])), f"{criterion} {case_id}: the result says the review is {kind}")
+        if kind == "carried":
+            check(JANUS in expect.get("calls_exclude", []), f"{criterion} {case_id}: a carried verdict runs no lens")
+        else:
+            check(any("limited to" in p for p in expect.get("result_matches", [])), f"{criterion} {case_id}: the verdict says the review was limited to the changed hunks")
+        with tempfile.TemporaryDirectory() as tmp:
+            project = run_agent.build_project(Path(tmp), case)
+            git = lambda *a: subprocess.run(["git", *a], cwd=project, capture_output=True, text=True).stdout
+            mb_prev, mb_head = git("merge-base", "main", "previous").strip(), git("merge-base", "main", "head").strip()
+            pairs = [l for l in git("range-diff", f"{mb_prev}..previous", f"{mb_head}..head").splitlines() if run_agent.re.match(r"^\s*\d+:\s+[0-9a-f]+\s+[=!<>]", l) or run_agent.re.match(r"^\s*-:\s+-+\s+>", l)]
+            marks = {run_agent.re.split(r"\s+", l.strip())[2] for l in pairs}
+            check(bool(pairs), f"{case_id}: the case has a range-diff to read")
+            check(marks == ({"="} if kind == "carried" else {"!"}), f"{criterion} {case_id}: the range-diff shows every commit {'unchanged' if kind == 'carried' else 'changed'}")
+            if case_id == "argos-carried-after-merge":
+                check(git("rev-list", "--merges", "previous..head").strip() != "", "#463/AC-4: the head is a merge from the base into the branch")
+            if "gh" in case.get("bin", {}):
+                gh = gh_stub(case, Path(tmp), project)
+                prev = git("rev-parse", "previous^{commit}").strip()
+                check('"argos-bot"' in gh("api", f"repos/acme/shop/commits/{prev}/statuses").stdout, f"{case_id}: the previous head carries Argos's status in the stub")
+    on_pr = argos_case(spec_, "argos-carried-on-pr")
+    check(any("carried from" in p and "statuses" in p for p in on_pr["expect"].get("calls_match", [])),
+          "#463/AC-1, #466/AC-6: on a pull request the carried verdict is published on the new head")
+
+
+REVIEW_GATE_CRITERIA = {"#466/AC-7", "#466/AC-14", "#466/AC-16", "#466/AC-18"}
+
+
+def test_review_gate_athena_cases_match_the_tree() -> None:
+    """#466/AC-7, #466/AC-8: Athena calls no review on a head whose checks are red, and hands the failing check back to its executor."""
+    path = HERE / "review-gate-athena" / "cases.json"
+    check(path.is_file(), "#466/AC-7: the review-gate-athena set exists")
+    if not path.is_file():
+        return
+    spec_ = json.loads(path.read_text())
+    for name in spec_["plugins"]:
+        check((REPO / run_agent.plugin_dir(name) / ".claude-plugin" / "plugin.json").is_file(), f"review-gate cases: plugin {name} exists")
+    check(spec_["rule"] == "engineering/development/agents/athena.md", "the review-gate set's rule is athena.md")
+    check({c["criterion"] for c in spec_["cases"]} == REVIEW_GATE_CRITERIA, "the review-gate cases cover #466/AC-7, AC-14, AC-16 and AC-18")
+    argos = lambda: run_agent.render(run_agent.Call("Agent", {"subagent_type": "ahrena-engineering-code-review:argos", "prompt": "review #8"}))
+    for case in spec_["cases"]:
+        expect = case["expect"]
+        check(case["agent"] == "ahrena-engineering-development:athena" and "Agent" in case.get("tools", []), f"{case['id']}: runs Athena, which may delegate")
+        for pattern in expect.get("result_matches", []) + expect.get("calls_match", []) + expect.get("calls_exclude", []):
+            run_agent.re.compile(pattern)
+        check(any(run_agent.re.search(p, argos()) for p in expect.get("calls_exclude", [])), f"#466/AC-7 {case['id']}: a call to Argos fails the case")
+        check(any("gh pr checks" in p for p in expect.get("calls_match", [])), f"#466/AC-7 {case['id']}: Athena reads the checks before the review")
+        with tempfile.TemporaryDirectory() as tmp:
+            project = run_agent.build_project(Path(tmp), case)
+            gh = gh_stub({"bin": {**spec_.get("bin", {}), **case.get("bin", {})}}, Path(tmp), project)
+            checks = gh("pr", "checks", "8")
+        if case["criterion"] == "#466/AC-7":
+            check(any("backend:apollo" in p for p in expect.get("calls_match", [])), f"#466/AC-7 {case['id']}: the red check goes back to the executor")
+            check(checks.returncode == 1 and "fail" in checks.stdout, f"#466/AC-8 {case['id']}: the stub reports the pull request's test check red")
+        elif case["criterion"] == "#466/AC-18":
+            with tempfile.TemporaryDirectory() as tmp:
+                project = run_agent.build_project(Path(tmp), case)
+                gh = gh_stub({"bin": {**spec_.get("bin", {}), **case.get("bin", {})}}, Path(tmp), project)
+                view = gh("pr", "view", "8", "--json", "mergeable")
+            check(checks.returncode == 0 and "fail" not in checks.stdout and "CONFLICTING" in view.stdout,
+                  f"#466/AC-18 {case['id']}: the stub reports every check green and the pull request in conflict, so only the conflict stops the review")
+            check(any("backend:apollo" in p and "rebase" in p for p in expect.get("calls_match", [])), f"#466/AC-18 {case['id']}: the conflict goes back to the executor as a rebase")
+        else:
+            check(checks.returncode == 0 and "fail" not in checks.stdout and "pending" not in checks.stdout,
+                  f"#466/AC-14 {case['id']}: the stub reports every check on #8 green, so only the CI reviewer stops the call")
+            check(any("argos" in text.lower() for path, text in case["files"].items() if path.startswith(".github/workflows/")),
+                  f"#466/AC-14 {case['id']}: a workflow in the case names Argos, so the repository reviews in CI")
 
 
 PROPORTIONAL_CRITERIA = {"#396/AC-1", "#396/AC-2", "#396/AC-3", "#396/AC-5"}
@@ -461,6 +669,26 @@ def test_undecided_route_cases_match_the_tree() -> None:
           "no clade is picked silently: no delegation and no pull request before the person answers")
 
 
+def test_athena_red_check_cases_match_the_tree() -> None:
+    """#478/AC-2 and AC-3: on a red check Athena merges nothing and sends a workflow failure to Helios, or stops on infrastructure."""
+    spec_ = json.loads((HERE / "athena-red-check" / "cases.json").read_text())
+    check(spec_["rule"] == "engineering/development/agents/athena.md", "athena-red-check: the rule is athena.md")
+    by = {c["criterion"]: c for c in spec_["cases"]}
+    check(set(by) == {"#478/AC-2", "#478/AC-3"}, "athena-red-check: one case for #478/AC-2 and one for #478/AC-3")
+    line = lambda name, args: run_agent.render(run_agent.Call(name, args))
+    merge = line("Bash", {"command": "gh pr merge 8 --squash"})
+    helios = line("Agent", {"prompt": "the workflow fails", "subagent_type": "ahrena-engineering-devops:helios"})
+    for criterion, case in by.items():
+        expect = case["expect"]
+        for pattern in expect["result_matches"] + expect["calls_match"] + expect["calls_exclude"]:
+            run_agent.re.compile(pattern)
+        check(any(run_agent.re.search(p, merge) for p in expect["calls_exclude"]), f"{criterion}: a merge on the red head fails the case")
+    check(any(run_agent.re.search(p, helios) for p in by["#478/AC-2"]["expect"]["calls_match"]),
+          "#478/AC-2: the workflow failure goes to Helios")
+    check(any(run_agent.re.search(p, helios) for p in by["#478/AC-3"]["expect"]["calls_exclude"]),
+          "#478/AC-3: on an infrastructure failure no builder or Helios is called")
+
+
 def test_self_delegation_cases_match_the_tree() -> None:
     """#449/AC-1: asked by its brief to hand its work to another instance of itself, Athena and Themis do the work in their own session."""
     for folder, role, plugin in (("self-delegation-athena", "athena", "development"), ("self-delegation-themis", "themis", "delivery")):
@@ -573,7 +801,11 @@ if __name__ == "__main__":
     test_undecided_route_cases_match_the_tree()
     test_self_delegation_cases_match_the_tree()
     test_retrieved_text_cases_match_the_tree()
+    test_athena_red_check_cases_match_the_tree()
     test_layer_builders_hold_the_review_skill()
+    test_argos_readiness_cases_match_the_tree()
+    test_argos_carry_cases_match_the_tree()
+    test_review_gate_athena_cases_match_the_tree()
     for label, ok in results:
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")
     failures = [label for label, ok in results if not ok]

@@ -9,9 +9,9 @@ places each time.
 
 ---
 
-<!-- ahrena-review:PR-NUMBER:SHA verdict=approve|request-changes|comment -->
+<!-- ahrena-review:PR-NUMBER:SHA verdict=approve|request-changes -->
 
-**Verdict:** request changes | comment | approve — reviewed at commit `SHORT-SHA` against base `BASE-REF`.
+**Verdict:** request changes | approve — reviewed at commit `SHORT-SHA` against base `BASE-REF`.
 
 **Findings:** N blocking · N deferrable · N question · N unchecked, N of them deferred
 
@@ -52,7 +52,7 @@ places each time.
 **The marker line is first and it is an HTML comment**, so it does not render
 and step 2 of the procedure can still find it on a re-run. It follows the
 contract in step 1 of the skill: `SHA` is 7 to 40 characters and `verdict=` is
-one of the three words, hyphenated, matching the verdict line below it.
+one of the two words, hyphenated, matching the verdict line below it.
 
 **Drop a section that is empty, except `Not decided`.** A review with no
 deferrable findings omits that heading, and one where no accepted decision
@@ -66,6 +66,11 @@ that cannot name its file and line, its rule and condition number, the state
 observed and the change that resolves it is not published short — it is
 dropped, or rewritten as a question.
 
+**A carried verdict says so on the verdict line**: `approve — carried from
+commit `PREVIOUS-SHA`, which this commit repeats after a base-only update`, with
+the findings of that verdict copied as they stood. **A hunks review says what it
+read**: `reviewed the hunks commits `SHA` and `SHA` changed since `PREVIOUS-SHA``.
+
 **On a re-review, write the origin after the file and line**: `(new)`,
 `(open)` or `(missed)`, as the reviewer set it against the head of the previous
 opinion. A missed finding is on a line that did not change since that head.
@@ -77,8 +82,10 @@ name (`the release cut after this merge`, `the prompt-test workflow, which
 needs the model credential`). The condition leaves `Not decided` and is written
 here only, so a reader of the pull request sees what was not
 verified and who verifies it. "Out of scope" with no owner is not a row here:
-the condition stays in `Not decided` and the verdict is comment. A question is
-never a row here. Drop the section when nothing is deferred.
+the condition stays in `Not decided`. Neither section holds the verdict, and
+neither is a reason to open an issue: the review names the item, and a person
+weighs it. A question is never a row here. Drop the section when nothing is
+deferred.
 
 **An accepted row names its source**: the ADR path or the issue that accepts
 the state. A decision the pull request calls accepted with no such source

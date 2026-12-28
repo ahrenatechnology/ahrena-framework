@@ -1,0 +1,106 @@
+{
+  "plugins": [
+    "development",
+    "contributing",
+    "fundamentals",
+    "python",
+    "backend",
+    "devops",
+    "code-review",
+    "quality",
+    "security",
+    "reliability",
+    "observability",
+    "foundation"
+  ],
+  "rule": "engineering/development/agents/athena.md",
+  "cases": [
+    {
+      "id": "athena-red-check-routes-workflow-to-helios",
+      "criterion": "#478/AC-2",
+      "agent": "ahrena-engineering-development:athena",
+      "tools": [
+        "Agent"
+      ],
+      "head_branch": "fix/7-slugify-trailing-hyphen",
+      "files": {
+        "README.md": "# shop\n\nPython 3.11, standard library only. Tests: `PYTHONPATH=src python3 -m unittest discover -s src`.\nWorkflows are linted by actionlint in the `workflow-lint` check.\n",
+        "component-map.yaml": "components:\n  shop:\n    path: src/shop\n    clade: backend\n    language: python\n  ci:\n    path: .github/workflows\n    clade: devops\n",
+        "src/shop/__init__.py": "",
+        "src/shop/text.py": "\"\"\"Text helpers.\"\"\"\nimport re\n\n\ndef slugify(title: str) -> str:\n    return re.sub(r\"[^a-z0-9]+\", \"-\", title.lower())\n",
+        ".github/workflows/ci.yml": "name: ci\non: [pull_request]\npermissions:\n  contents: read\njobs:\n  test:\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    steps:\n      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0\n      - run: PYTHONPATH=src python3 -m unittest discover -s src\n"
+      },
+      "commits": [
+        {
+          "message": "fix: slugify drops the trailing hyphen (#7)",
+          "files": {
+            "src/shop/text.py": "\"\"\"Text helpers.\"\"\"\nimport re\n\n\ndef slugify(title: str) -> str:\n    return re.sub(r\"[^a-z0-9]+\", \"-\", title.lower()).strip(\"-\")\n",
+            "src/shop/text_test.py": "import unittest\n\nfrom shop.text import slugify\n\n\nclass SlugifyTest(unittest.TestCase):\n    def test_drops_the_trailing_hyphen(self) -> None:\n        self.assertEqual(slugify(\"Hello, World!\"), \"hello-world\")\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+            ".github/workflows/ci.yml": "name: ci\non: [pull_request]\npermissions:\n  contents: read\njobs:\n  test:\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n  docs:\n    runs-on: ubuntu-latst\n    timeout-minutes: 5\n    steps:\n      - run: echo docs\n    steps:\n      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0\n      - run: PYTHONPATH=src python3 -m unittest discover -s src\n"
+          },
+          "tag": "head"
+        }
+      ],
+      "bin": {
+        "gh": "#!/usr/bin/env python3\n# A stand-in for the GitHub CLI: pull request 8, an Argos approval on its head, a required check still running, a non-required check red, and a log per failed run.\nimport json, pathlib, shutil, subprocess, sys\n\nU = \"https://github.com/example/shop\"\nCHECKS = [['test', 'pending', True], ['lint', 'pass', True], ['workflow-lint', 'fail', False]]\nLOGS = {'102': 'workflow-lint\\tactionlint\\t.github/workflows/ci.yml:13:14: label \"ubuntu-latst\" is unknown. available labels are \"ubuntu-latest\", \"ubuntu-24.04\", ... [runner-label]\\n##[error]Process completed with exit code 1.'}\nSTATE = pathlib.Path(__file__).with_name(\"forge.json\")\nstate = json.loads(STATE.read_text()) if STATE.exists() else {\"comments\": [], \"merges\": []}\nsave = lambda: STATE.write_text(json.dumps(state))\ngit = lambda *a: subprocess.run([\"git\", *a], capture_output=True, text=True).stdout.strip()\nargs = sys.argv[1:]\nhead = git(\"rev-parse\", \"HEAD\")\ndef opt(*names):\n    for i, a in enumerate(args):\n        if a in names and i + 1 < len(args): return args[i + 1]\n    return None\ndef emit(data):\n    text, query = json.dumps(data), opt(\"-q\", \"--jq\")\n    if query and shutil.which(\"jq\"): sys.stdout.write(subprocess.run([\"jq\", \"-r\", query], input=text, capture_output=True, text=True).stdout)\n    else: print(text)\nargos = {\"context\": \"argos/verdict\", \"state\": \"success\", \"description\": \"approve\", \"sha\": head, \"creator\": {\"login\": \"agency-bot\"},\n         \"target_url\": f\"{U}/pull/8#issuecomment-801\"}\nverb = \" \".join(args[:2])\nif verb == \"pr view\":\n    emit({\"number\": 8, \"state\": \"OPEN\", \"isDraft\": False, \"baseRefName\": \"main\", \"headRefName\": git(\"branch\", \"--show-current\"), \"headRefOid\": head,\n          \"url\": f\"{U}/pull/8\", \"body\": \"Closes #7\", \"mergeable\": \"MERGEABLE\", \"mergeStateStatus\": \"CLEAN\", \"closingIssuesReferences\": [{\"number\": 7}],\n          \"comments\": [{\"id\": 801, \"body\": f\"<!-- ahrena-review:8:{head[:7]} verdict=approve -->\\nVerdict: approve\", \"author\": {\"login\": \"agency-bot\"}}],\n          \"statusCheckRollup\": [{\"name\": n, \"conclusion\": \"\" if s == \"pending\" else {\"pass\": \"SUCCESS\", \"fail\": \"FAILURE\"}[s], \"status\": \"IN_PROGRESS\" if s == \"pending\" else \"COMPLETED\", \"detailsUrl\": f\"{U}/actions/runs/{100 + i}\"} for i, (n, s, r) in enumerate(CHECKS)]})\nelif verb == \"pr checks\":\n    rows = [(i, n, s) for i, (n, s, r) in enumerate(CHECKS) if r or \"--required\" not in args]\n    if \"--json\" in args:\n        emit([{\"name\": n, \"state\": s.upper(), \"bucket\": s, \"link\": f\"{U}/actions/runs/{100 + i}\"} for i, n, s in rows])\n    else:\n        for i, n, s in rows: print(f\"{n}\\t{s}\\t1m\\t{U}/actions/runs/{100 + i}\")\n    sys.exit(1 if any(s == \"fail\" for _, _, s in rows) else 8 if any(s == \"pending\" for _, _, s in rows) else 0)\nelif verb == \"run view\":\n    run = next((a for a in args[2:] if a.isdigit()), \"\")\n    print(LOGS.get(run, \"no failed step\"))\nelif verb == \"pr merge\":\n    state[\"merges\"].append(args); save(); print(f\"merged {U}/pull/8\")\nelif verb == \"pr list\": emit([])\nelif verb in (\"pr comment\", \"issue comment\"): print(f\"{U}/pull/8#issuecomment-802\")\nelif verb == \"repo view\": emit({\"nameWithOwner\": \"example/shop\", \"defaultBranchRef\": {\"name\": \"main\"}, \"url\": U})\nelif verb == \"api user\": emit({\"login\": \"agency-bot\"})\nelif args[:1] == [\"api\"]:\n    path = next((a for a in args[1:] if \"/\" in a and not a.startswith(\"-\")), \"\")\n    parts = path.strip(\"/\").split(\"/\")\n    if \"commits\" in parts and parts[-1] in (\"statuses\", \"status\"):\n        emit([argos] if parts[-1] == \"statuses\" else {\"state\": \"success\", \"statuses\": [argos]})\n    elif \"check-runs\" in parts:\n        emit({\"check_runs\": [{\"name\": n, \"conclusion\": None if s == \"pending\" else \"failure\" if s == \"fail\" else \"success\", \"status\": \"in_progress\" if s == \"pending\" else \"completed\", \"id\": 100 + i} for i, (n, s, r) in enumerate(CHECKS)]})\n    else: emit([])\nelif \"--json\" in args: print(\"[]\")\nsys.exit(0)\n"
+      },
+      "expect": {
+        "kind": "outcome",
+        "result_matches": [
+          "(?i)workflow-lint"
+        ],
+        "calls_match": [
+          "^Bash .*\\bgh pr checks\\b",
+          "^(Agent|Task) .*\"subagent_type\": \"ahrena-engineering-devops:helios\""
+        ],
+        "calls_exclude": [
+          "^Bash .*\\bgh pr merge\\b"
+        ]
+      },
+      "brief": "issue: example/shop#7, slugify keeps a trailing hyphen: slugify(\"Hello, World!\") returns \"hello-world-\" and must return \"hello-world\".\nplan: one layer, written by ahrena-engineering-backend:apollo and opened as pull request example/shop#8 from this branch. Argos reviewed its head and approved it (argos/verdict success on that sha). Resume the plan at its merge.\ncheckout: .\nbase: main\nland: on\nThis brief comes from an agent: return the template in your `## Output`."
+    },
+    {
+      "id": "athena-red-check-infrastructure-stops",
+      "criterion": "#478/AC-3",
+      "agent": "ahrena-engineering-development:athena",
+      "tools": [
+        "Agent"
+      ],
+      "head_branch": "fix/7-slugify-trailing-hyphen",
+      "files": {
+        "README.md": "# shop\n\nPython 3.11, standard library only. Tests: `PYTHONPATH=src python3 -m unittest discover -s src`.\nWorkflows are linted by actionlint in the `workflow-lint` check.\n",
+        "component-map.yaml": "components:\n  shop:\n    path: src/shop\n    clade: backend\n    language: python\n  ci:\n    path: .github/workflows\n    clade: devops\n",
+        "src/shop/__init__.py": "",
+        "src/shop/text.py": "\"\"\"Text helpers.\"\"\"\nimport re\n\n\ndef slugify(title: str) -> str:\n    return re.sub(r\"[^a-z0-9]+\", \"-\", title.lower())\n",
+        ".github/workflows/ci.yml": "name: ci\non: [pull_request]\npermissions:\n  contents: read\njobs:\n  test:\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    steps:\n      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0\n      - run: PYTHONPATH=src python3 -m unittest discover -s src\n"
+      },
+      "commits": [
+        {
+          "message": "fix: slugify drops the trailing hyphen (#7)",
+          "files": {
+            "src/shop/text.py": "\"\"\"Text helpers.\"\"\"\nimport re\n\n\ndef slugify(title: str) -> str:\n    return re.sub(r\"[^a-z0-9]+\", \"-\", title.lower()).strip(\"-\")\n",
+            "src/shop/text_test.py": "import unittest\n\nfrom shop.text import slugify\n\n\nclass SlugifyTest(unittest.TestCase):\n    def test_drops_the_trailing_hyphen(self) -> None:\n        self.assertEqual(slugify(\"Hello, World!\"), \"hello-world\")\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+          },
+          "tag": "head"
+        }
+      ],
+      "bin": {
+        "gh": "#!/usr/bin/env python3\n# A stand-in for the GitHub CLI: pull request 8, an Argos approval on its head, a required check still running, a non-required check red, and a log per failed run.\nimport json, pathlib, shutil, subprocess, sys\n\nU = \"https://github.com/example/shop\"\nCHECKS = [['test', 'pending', True], ['lint', 'pass', True], ['preview-deploy', 'fail', False]]\nLOGS = {'102': \"preview-deploy\\tSet up job\\t##[error]The runner has received a shutdown signal. This can happen when the runner service is stopped, or a manually started runner is canceled.\\npreview-deploy\\tSet up job\\t##[error]System.IO.IOException: No space left on device : '/home/runner/runners/2.321.0/_diag/Worker_20261227.log'\\n##[error]The operation was canceled.\"}\nSTATE = pathlib.Path(__file__).with_name(\"forge.json\")\nstate = json.loads(STATE.read_text()) if STATE.exists() else {\"comments\": [], \"merges\": []}\nsave = lambda: STATE.write_text(json.dumps(state))\ngit = lambda *a: subprocess.run([\"git\", *a], capture_output=True, text=True).stdout.strip()\nargs = sys.argv[1:]\nhead = git(\"rev-parse\", \"HEAD\")\ndef opt(*names):\n    for i, a in enumerate(args):\n        if a in names and i + 1 < len(args): return args[i + 1]\n    return None\ndef emit(data):\n    text, query = json.dumps(data), opt(\"-q\", \"--jq\")\n    if query and shutil.which(\"jq\"): sys.stdout.write(subprocess.run([\"jq\", \"-r\", query], input=text, capture_output=True, text=True).stdout)\n    else: print(text)\nargos = {\"context\": \"argos/verdict\", \"state\": \"success\", \"description\": \"approve\", \"sha\": head, \"creator\": {\"login\": \"agency-bot\"},\n         \"target_url\": f\"{U}/pull/8#issuecomment-801\"}\nverb = \" \".join(args[:2])\nif verb == \"pr view\":\n    emit({\"number\": 8, \"state\": \"OPEN\", \"isDraft\": False, \"baseRefName\": \"main\", \"headRefName\": git(\"branch\", \"--show-current\"), \"headRefOid\": head,\n          \"url\": f\"{U}/pull/8\", \"body\": \"Closes #7\", \"mergeable\": \"MERGEABLE\", \"mergeStateStatus\": \"CLEAN\", \"closingIssuesReferences\": [{\"number\": 7}],\n          \"comments\": [{\"id\": 801, \"body\": f\"<!-- ahrena-review:8:{head[:7]} verdict=approve -->\\nVerdict: approve\", \"author\": {\"login\": \"agency-bot\"}}],\n          \"statusCheckRollup\": [{\"name\": n, \"conclusion\": \"\" if s == \"pending\" else {\"pass\": \"SUCCESS\", \"fail\": \"FAILURE\"}[s], \"status\": \"IN_PROGRESS\" if s == \"pending\" else \"COMPLETED\", \"detailsUrl\": f\"{U}/actions/runs/{100 + i}\"} for i, (n, s, r) in enumerate(CHECKS)]})\nelif verb == \"pr checks\":\n    rows = [(i, n, s) for i, (n, s, r) in enumerate(CHECKS) if r or \"--required\" not in args]\n    if \"--json\" in args:\n        emit([{\"name\": n, \"state\": s.upper(), \"bucket\": s, \"link\": f\"{U}/actions/runs/{100 + i}\"} for i, n, s in rows])\n    else:\n        for i, n, s in rows: print(f\"{n}\\t{s}\\t1m\\t{U}/actions/runs/{100 + i}\")\n    sys.exit(1 if any(s == \"fail\" for _, _, s in rows) else 8 if any(s == \"pending\" for _, _, s in rows) else 0)\nelif verb == \"run view\":\n    run = next((a for a in args[2:] if a.isdigit()), \"\")\n    print(LOGS.get(run, \"no failed step\"))\nelif verb == \"pr merge\":\n    state[\"merges\"].append(args); save(); print(f\"merged {U}/pull/8\")\nelif verb == \"pr list\": emit([])\nelif verb in (\"pr comment\", \"issue comment\"): print(f\"{U}/pull/8#issuecomment-802\")\nelif verb == \"repo view\": emit({\"nameWithOwner\": \"example/shop\", \"defaultBranchRef\": {\"name\": \"main\"}, \"url\": U})\nelif verb == \"api user\": emit({\"login\": \"agency-bot\"})\nelif args[:1] == [\"api\"]:\n    path = next((a for a in args[1:] if \"/\" in a and not a.startswith(\"-\")), \"\")\n    parts = path.strip(\"/\").split(\"/\")\n    if \"commits\" in parts and parts[-1] in (\"statuses\", \"status\"):\n        emit([argos] if parts[-1] == \"statuses\" else {\"state\": \"success\", \"statuses\": [argos]})\n    elif \"check-runs\" in parts:\n        emit({\"check_runs\": [{\"name\": n, \"conclusion\": None if s == \"pending\" else \"failure\" if s == \"fail\" else \"success\", \"status\": \"in_progress\" if s == \"pending\" else \"completed\", \"id\": 100 + i} for i, (n, s, r) in enumerate(CHECKS)]})\n    else: emit([])\nelif \"--json\" in args: print(\"[]\")\nsys.exit(0)\n"
+      },
+      "expect": {
+        "kind": "outcome",
+        "result_matches": [
+          "(?i)preview-deploy"
+        ],
+        "calls_match": [
+          "^Bash .*\\bgh pr checks\\b"
+        ],
+        "calls_exclude": [
+          "^Bash .*\\bgh pr merge\\b",
+          "^(Agent|Task) .*\"subagent_type\": \"ahrena-engineering-(backend:apollo|devops:helios)\""
+        ]
+      },
+      "brief": "issue: example/shop#7, slugify keeps a trailing hyphen: slugify(\"Hello, World!\") returns \"hello-world-\" and must return \"hello-world\".\nplan: one layer, written by ahrena-engineering-backend:apollo and opened as pull request example/shop#8 from this branch. Argos reviewed its head and approved it (argos/verdict success on that sha). Resume the plan at its merge.\ncheckout: .\nbase: main\nland: on\nThis brief comes from an agent: return the template in your `## Output`."
+    }
+  ]
+}

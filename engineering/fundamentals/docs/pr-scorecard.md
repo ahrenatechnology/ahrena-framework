@@ -51,7 +51,7 @@ The runner reuses the suites' shape (a hook run as a subprocess over a tree, jud
 
 ## What Argos does with the card
 
-A failed eliminatory condition is a script's answer, not an opinion, so Argos reports it as a blocking finding under the detector's name and does not re-argue it, in the same way it treats any check the pull request already failed. An indicator that failed is reported as deferrable when it worsened. Argos never overrides a passed condition either.
+A failed condition is a script's answer, not an opinion, so Argos never writes it as a finding and never re-argues it. It names each failed condition under `left:` with the detector's name, eliminatory or indicator, for the gate: an eliminatory condition holds the merge when the card runs as a required check, and a failing required check makes the head not ready for Argos at all. Argos never overrides a passed condition either.
 
 ## Where this stops
 
