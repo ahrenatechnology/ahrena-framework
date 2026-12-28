@@ -29,7 +29,11 @@ prose with no reference at all is clean.
 
 A comment carrying a debt marker, TODO, TBD, FIXME, XXX or HACK, is not this
 condition's finding in any language, because the marker's own issue is the one
-number a comment carries. A comment is also exempt when it is not explanatory
+number a comment carries. In a file contributing/rules/traceability.md counts
+as a test, the token `#N/AC-n` that rule requires is not an issue reference
+either: it names the criterion the test covers, which history does not record.
+A bare `#N` beside it still is, and outside a test file the token is one. A
+comment is also exempt when it is not explanatory
 prose at all: a shebang, a PEP 263 coding declaration, a license header, a
 directive to another tool matched by prefix, the documentation block directly
 above a TypeScript or JavaScript `export`, or a separator with no alphabetic
@@ -210,6 +214,12 @@ ISSUE_REFERENCE = re.compile(r"(?<![\w/&#-])#[1-9][0-9]*(?![\w-])")
 
 QUOTED = re.compile(r"(`+)(?:(?!\1)[\s\S])*?\1")
 
+TRACEABILITY_TOKEN = re.compile(r"(?<![\w/])#[1-9][0-9]*/AC-[1-9][0-9]*(?![0-9])")
+
+TEST_DIRS = frozenset({"test", "tests", "spec", "specs", "__tests__"})
+
+TEST_NAME = re.compile(r"^(?:test[_-].+|.+[_-]test|.+\.(?:test|spec))\.[A-Za-z0-9]+$")
+
 CODING = re.compile(r"coding[:=]\s*[-\w.]+")
 
 ALPHABETIC = re.compile(r"[A-Za-z]")
@@ -261,10 +271,31 @@ def _separator(body: str) -> bool:
     return ALPHABETIC.search(body) is None and ISSUE_REFERENCE.search(body) is None
 
 
+def is_test(rel: str) -> bool:
+    """Whether contributing/rules/traceability.md counts this path as a test file.
+
+    The same directory names and file-name shapes check-traceability.py reads,
+    so a file that rule asks to carry a criterion token is the file this one
+    lets carry it.
+    """
+    parts = rel.replace("\\", "/").split("/")
+    return any(part in TEST_DIRS for part in parts[:-1]) or TEST_NAME.match(parts[-1]) is not None
+
+
 def _references(text: str) -> bool:
     """Whether a comment's own text carries an unquoted issue reference and no task marker."""
     unquoted = QUOTED.sub("", text)
     return TASK_MARKER.search(unquoted) is None and ISSUE_REFERENCE.search(unquoted) is not None
+
+
+def _test_references(text: str) -> bool:
+    """The same question for a comment in a test file.
+
+    The traceability token `#N/AC-n` is removed first: it names the criterion
+    the test covers, which git history does not record, the way a debt marker's
+    own `(#N)` names its issue. A bare `#N` beside it still counts.
+    """
+    return _references(TRACEABILITY_TOKEN.sub("", QUOTED.sub("", text)))
 
 
 def _delegated(comment: str) -> bool:
@@ -276,6 +307,7 @@ def _delegated(comment: str) -> bool:
 
 def _offending(src: Source) -> Iterator[tokenize.TokenInfo]:
     """Each in-scope Python comment this condition flags: an issue reference, no exemption."""
+    references = _test_references if is_test(src.rel) else _references
     for token in _comments(src.text):
         line = token.start[0]
         if not src.in_scope(line):
@@ -283,7 +315,7 @@ def _offending(src: Source) -> Iterator[tokenize.TokenInfo]:
         comment = token.string
         if _exempt(comment) or _delegated(comment):
             continue
-        if _references(comment[1:]):
+        if references(comment[1:]):
             yield token
 
 
@@ -786,12 +818,13 @@ def _exempt_other(comment: Comment, directives: re.Pattern) -> bool:
 def _other_offending(src: Source, reader: Reader, comments: list[Comment]) -> list[Comment]:
     """Each in-scope non-Python comment this condition flags: an issue reference, no exemption."""
     out: list[Comment] = []
+    references = _test_references if is_test(src.rel) else _references
     for comment in comments:
         if not src.touches(comment.line, comment.last):
             continue
         if _exempt_other(comment, reader.directives):
             continue
-        if _references(comment.body):
+        if references(comment.body):
             out.append(comment)
     return out
 
