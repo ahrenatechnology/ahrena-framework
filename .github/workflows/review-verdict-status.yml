@@ -1,0 +1,55 @@
+name: review-verdict-status
+
+# The review runs in sessions, so a status set from the session would carry the
+# login of whoever ran it. This mirrors the review comment into the
+# argos/verdict commit status with an installation token of the argos-by-ahrena
+# GitHub App, so the status is created by argos-by-ahrena[bot], the login the
+# repository declares in ARGOS_LOGIN. The comment stays the verdict; the script
+# reads only its first-line marker and decides whether a status is set
+# (engineering/quality/skills/publishing-review-verdicts/references/verdict-status.py).
+#
+# issue_comment runs the default branch's copy of this file with the
+# repository's secrets, so nothing from the pull request is checked out or run,
+# and the comment body is read from the event file, never interpolated.
+on:
+  issue_comment: # zizmor: ignore[dangerous-triggers] no pull-request code is checked out or run
+    types: [created, edited]
+
+permissions: {}
+
+# One run at a time per pull request, never cancelled mid-call; a newer
+# pending run replaces an older pending one, so the last comment's status wins.
+concurrency:
+  group: review-verdict-status-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  status:
+    if: github.event.issue.pull_request && startsWith(github.event.comment.body, '<!-- ahrena-review:')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+          sparse-checkout: engineering/quality/skills/publishing-review-verdicts/references
+
+      # Scoped to this repository and to what the script calls: the commenter's
+      # permission (metadata), the pull request's commits, and the status.
+      - name: Mint the argos-by-ahrena token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ secrets.ARGOS_APP_ID }}
+          private-key: ${{ secrets.ARGOS_APP_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-metadata: read
+          permission-pull-requests: read
+          permission-statuses: write
+
+      - name: Set argos/verdict from the review comment
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: python3 engineering/quality/skills/publishing-review-verdicts/references/verdict-status.py

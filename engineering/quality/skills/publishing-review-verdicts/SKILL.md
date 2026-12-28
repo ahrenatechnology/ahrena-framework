@@ -80,7 +80,9 @@ Publish the verdict from step 3 with the body from step 4, as an edit or as a ne
 
 The verdict is the comment; this procedure never submits a forge review.
 
-Then set the commit status on the head from step 1, with the comment's `html_url` as the target. The comment goes first because the status needs its URL:
+**Where a workflow sets it.** When a file under `.github/workflows` runs `references/verdict-status.py` (`grep -rls verdict-status.py .github/workflows`), do not set the status yourself: that workflow reads the comment's marker and sets `argos/verdict` with the token of the repository's GitHub App, so its creator is the App and not the account that ran the review. Read it back once, after `sleep 30`, with `gh api repos/{owner}/{repo}/commits/{sha}/statuses`, and report the newest `argos/verdict` status, its state and its `creator.login`, or that none was set yet. The script sets no status for a marker on another pull request, a sha that is not one commit of the pull request, the retired `comment` verdict or a commenter without write access; `python3 references/test-verdict-status.py` holds those cases and what the workflow must keep.
+
+Otherwise, set the commit status yourself on the head from step 1, with the comment's `html_url` as the target. The comment goes first because the status needs its URL:
 
 ```bash
 gh api repos/{owner}/{repo}/statuses/{sha} \
