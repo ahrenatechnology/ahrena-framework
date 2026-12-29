@@ -232,6 +232,9 @@ jobs:
       - name: Test the done-evidence hook
         run: python3 engineering/development/hooks/test-check-done-evidence.py
 
+      - name: Test the plan-budget hook
+        run: python3 engineering/development/hooks/test-check-plan-budget.py
+
       - name: Test the Argos round-budget hook
         run: python3 -B engineering/code-review/hooks/test-argos-round-budget.py
 
