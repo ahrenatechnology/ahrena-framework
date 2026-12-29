@@ -19,6 +19,12 @@ The cases decide:
   write at minute 31 is refused and at minute 29 is allowed.
 - #531/AC-2: the refusal asks for the stop report: what is done, what remains,
   and why the plan overran.
+- #531/AC-3: each of the seven executor definitions states, under
+  `## When blocked`, the 30-minute ceiling, the hook that enforces it and the
+  three parts of the stop report.
+- #531/AC-4: Athena's step 7 names the two exits from a builder stopped at the
+  ceiling, re-slicing at step 3 or the cause to the person, and forbids
+  relaunching the same plan past the ceiling.
 
 Usage:
     python3 engineering/development/hooks/test-check-plan-budget.py
@@ -32,11 +38,25 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
 HOOK = Path(__file__).resolve().parent / "check-plan-budget.py"
+REPO = Path(__file__).resolve().parents[3]
+EXECUTORS = (
+    "engineering/backend/agents/apollo.md", "engineering/frontend/agents/iris.md",
+    "engineering/frontend/agents/daedalus.md", "engineering/database/agents/chronos.md",
+    "engineering/data/agents/clio.md", "engineering/data/agents/mnemosyne.md",
+    "engineering/devops/agents/helios.md",
+)
+ATHENA = "engineering/development/agents/athena.md"
+CEILING = ("A plan has 30 minutes", "hooks/check-plan-budget.py", "names what is done",
+           "`needs:` what remains", "why the plan overran")
+EXITS = ("30-minute ceiling", "re-slice what remains into smaller plans at step 3",
+         "each again under the 30-minute ceiling", "bring it to the person in one line",
+         "Never relaunch the same plan", "to continue past the ceiling")
 APOLLO = "ahrena-engineering-backend:apollo"
 ARGOS = "ahrena-engineering-code-review:argos"
 START = 1_000_000.0
@@ -195,6 +215,37 @@ def budgets(hook: ModuleType) -> list[Case]:
     ]
 
 
+def section(path: str, heading: str) -> str:
+    """The text under a `## ` heading of a definition, up to the next one."""
+    lines = (REPO / path).read_text(encoding="utf-8").splitlines()
+    if heading not in lines:
+        return ""
+    body = lines[lines.index(heading) + 1:]
+    end = next((i for i, line in enumerate(body) if line.startswith("## ")), len(body))
+    return "\n".join(body[:end])
+
+
+def step(path: str, number: int) -> str:
+    """The paragraph of a numbered procedure step."""
+    lines = (REPO / path).read_text(encoding="utf-8").splitlines()
+    return next((line for line in lines if line.startswith(f"{number}. ")), "")
+
+
+def definitions() -> list[Case]:
+    """#531/AC-3 and #531/AC-4: the ceiling is stated where each agent reads it."""
+    def names(text: Callable[[], str], phrases: tuple[str, ...]) -> Callable[[Path], bool]:
+        return lambda _: all(phrase in text() for phrase in phrases)
+
+    cases: list[Case] = [
+        (f"#531/AC-3 {path} states the 30-minute ceiling and the stop report",
+         names(partial(section, path, "## When blocked"), CEILING))
+        for path in EXECUTORS
+    ]
+    cases.append(("#531/AC-4 Athena's step 7 names the two exits and forbids continuing past the ceiling",
+                  names(partial(step, ATHENA, 7), EXITS)))
+    return cases
+
+
 def failures_pass(hook: ModuleType) -> list[Case]:
     """A hook that cannot decide lets the call through."""
     def corrupt(root: Path) -> bool:
@@ -217,7 +268,8 @@ def failures_pass(hook: ModuleType) -> list[Case]:
 
 def main() -> int:
     hook = load_hook()
-    cases = refusals(hook) + passes(hook) + untouched(hook) + budgets(hook) + failures_pass(hook)
+    cases = refusals(hook) + passes(hook) + untouched(hook) + budgets(hook) + definitions()
+    cases += failures_pass(hook)
     failed = []
     for label, check in cases:
         with tempfile.TemporaryDirectory() as raw:
