@@ -1,0 +1,55 @@
+name: notify-ahrena-code
+
+# Tells ahrena-code that a framework commit landed on main, so it does not
+# wait for its daily schedule. It sends one repository_dispatch of type
+# `framework-updated` whose client_payload carries the pushed sha.
+#
+# The token is a GitHub App installation token minted for this job alone:
+# scoped to the ahrena-code repository, limited to contents: write (what
+# POST /repos/{owner}/{repo}/dispatches requires of an App), and revoked when
+# the job ends. Nothing is checked out, so the repository's GITHUB_TOKEN
+# needs no scope at all.
+#
+# Needs, as org (or repository) values:
+#   - variable AHRENA_EUNOMYA_APP_ID           = the App's id
+#   - secret   AHRENA_EUNOMYA_APP_PRIVATE_KEY  = the App's private key
+# and the App granted Contents: read & write on ahrena-code.
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+# One dispatch at a time. A run already sending is never cancelled; a newer
+# push queued behind it replaces any older one still waiting, which is enough
+# because the receiver only needs the newest sha.
+concurrency:
+  group: notify-ahrena-code
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    name: notify ahrena-code
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e  # v3.5.0
+        id: app
+        with:
+          app-id: ${{ vars.AHRENA_EUNOMYA_APP_ID }}
+          private-key: ${{ secrets.AHRENA_EUNOMYA_APP_PRIVATE_KEY }}
+          owner: ahrenatechnology
+          repositories: ahrena-code
+          permission-contents: write
+
+      # The token and the sha reach gh through the environment; neither is
+      # interpolated into the script, and gh prints neither.
+      - name: Send framework-updated to ahrena-code
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          gh api --method POST repos/ahrenatechnology/ahrena-code/dispatches \
+            -f event_type=framework-updated \
+            -f "client_payload[sha]=$SHA" \
+            --silent
