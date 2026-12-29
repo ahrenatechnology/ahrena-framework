@@ -5,7 +5,7 @@ Decides the three conditions the rule states:
 
     1. every issue the pull request closes lists its criteria, numbered without gaps
     2. every live criterion of those issues is named by a test in the tree
-    3. every criterion a changed test names exists and is live
+    3. every criterion a line the branch adds to a test names exists and is live
 
 The criteria are read from each issue's body, which is their only home
 (ADR-007), and the tests from the checkout. A test names a criterion with the
@@ -21,9 +21,9 @@ with full history, which is what the workflow has.
 
 In a fork, PARENT_TRUNK names the parent's trunk as fetched into the checkout.
 A sync brings the parent's tests in, and their tokens name the parent's issues,
-so condition 3 then reads only the tests the pull request's own commits change:
+so condition 3 then reads only the lines the pull request's own commits add:
 those the parent's trunk does not reach, with a merge commit counting only for
-the files it resolved (ADR-010).
+the lines it wrote itself (ADR-010).
 """
 
 from __future__ import annotations
@@ -162,20 +162,40 @@ def git(args: list[str]) -> str:
     return result.stdout
 
 
-def changed_paths(pr: PullRequest) -> list[str]:
-    """The files the pull request changes, less what arrives from the parent's trunk in a fork."""
-    parent = os.environ.get("PARENT_TRUNK", "")
-    if not parent:
-        return git(["diff", "--name-only", f"{pr.base_sha}...{pr.head_sha}"]).splitlines()
-    # dense-combined lists a file under a merge only when the merge left it
-    # unlike every parent, which is a file the merge itself resolved.
-    own = git(["log", "--format=", "--name-only", "--diff-merges=dense-combined", f"{pr.base_sha}..{pr.head_sha}", f"^{parent}"])
-    return sorted({path for path in own.splitlines() if path})
-
-
 def is_test(path: str) -> bool:
     parts = PurePosixPath(path).parts
     return any(part in TEST_DIRS for part in parts[:-1]) or TEST_NAME.match(parts[-1]) is not None
+
+
+# Renames off, so a moved test reads as added, whatever the user's config says.
+PATCH = ["-U0", "--no-color", "--no-ext-diff", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/"]
+
+
+def patch(base: str, head: str, parent: str) -> str:
+    """The branch's patch, or in a fork the patch of its own commits only."""
+    if not parent:
+        return git(["diff", *PATCH, f"{base}...{head}"])
+    # A merge's dense-combined hunk shows a line as added against every
+    # parent only when the merge itself wrote it.
+    return git(["log", "-p", "--format=", *PATCH, "--diff-merges=dense-combined", f"{base}..{head}", f"^{parent}"])
+
+
+def added_tokens(base: str, head: str, parent: str = "") -> dict[str, set[tuple[int, int]]]:
+    """For each test file, the criteria named on the lines the branch adds."""
+    found: dict[str, set[tuple[int, int]]] = {}
+    path, header, columns = None, False, 1
+    for line in patch(base, head, parent).splitlines():
+        if line.startswith("diff "):
+            path, header = None, True
+        elif header and line.startswith("+++ "):
+            target = line[4:].rstrip("\t")
+            path = target[2:] if target.startswith("b/") and is_test(target[2:]) else None
+        elif line.startswith("@@"):
+            header, columns = False, len(line) - len(line.lstrip("@")) - 1
+        elif path is not None and not header and line.startswith("+" * columns):
+            tokens = {(int(m.group("issue")), int(m.group("n"))) for m in TOKEN.finditer(line[columns:])}
+            found.setdefault(path, set()).update(tokens)
+    return found
 
 
 def tokens_in(paths: list[str]) -> dict[str, set[tuple[int, int]]]:
@@ -263,12 +283,12 @@ def dangling(pr: PullRequest, changed: dict[str, set[tuple[int, int]]], issues: 
 def judge(pr: PullRequest, forge: Forge) -> tuple[list[Finding], list[Unchecked]]:
     issues = Issues(forge)
     everything = tokens_in(git(["ls-files"]).splitlines())
-    changed = changed_paths(pr)
+    added = added_tokens(pr.base_sha, pr.head_sha, os.environ.get("PARENT_TRUNK", ""))
     try:
         closed = {n: issues.criteria(n) for n in closed_issues(pr, forge)}
         named = set().union(*everything.values()) if everything else set()
         findings = [*shape_failures(pr, closed), *untraced(pr, closed, named)]
-        findings.extend(dangling(pr, {p: t for p, t in everything.items() if p in changed}, issues))
+        findings.extend(dangling(pr, {p: t & everything[p] for p, t in added.items() if p in everything}, issues))
     except Unreachable as error:
         return [], [Unchecked(RULE, n, str(error)) for n in (1, 2, 3)]
     return findings, []

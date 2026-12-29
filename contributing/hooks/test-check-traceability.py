@@ -168,6 +168,28 @@ CASES = [
         ok=True,
         base={"tests/test_old.py": "# covers " + ac(7, 1) + "\n"},
     ),
+    case(
+        "a dangling name already on the base of a changed test is not this branch's (#544/AC-1)",
+        {**COVERED, "tests/test_old.py": "# covers " + ac(7, 1) + "\ndef test_new():\n    pass\n"},
+        forge({1: CRITERIA, 7: None}),
+        ["0 failure(s)"],
+        ok=True,
+        base={"tests/test_old.py": "# covers " + ac(7, 1) + "\n"},
+    ),
+    case(
+        "a line the branch adds to an old test is still judged, with its path (#544/AC-2)",
+        {**COVERED, "tests/test_old.py": "def test_old():\n    pass\n# covers " + ac(1, 9) + "\n"},
+        forge({1: CRITERIA}),
+        ["[traceability] condition 3", "tests/test_old.py", "names " + ac(1, 9) + ", which #1 does not list"],
+        base={"tests/test_old.py": "def test_old():\n    pass\n"},
+    ),
+    case(
+        "a name the branch rewords is judged as added (#544/AC-3)",
+        {**COVERED, "tests/test_old.py": "def test_renamed():  # covers " + ac(7, 1) + "\n"},
+        forge({1: CRITERIA, 7: None}),
+        ["[traceability] condition 3", "tests/test_old.py", "names " + ac(7, 1)],
+        base={"tests/test_old.py": "def test_old():  # covers " + ac(7, 1) + "\n"},
+    ),
     # --- a fork's sync with its parent (#115/AC-2)
     case(
         "a test the parent's trunk brings in is not the sync's to answer for",
@@ -183,6 +205,15 @@ CASES = [
         forge({1: CRITERIA}),
         ["[traceability] condition 3", "tests/test_extra.py", "names " + ac(1, 9)],
         parent={"tests/test_upstream.py": "# the parent's own test\n"},
+    ),
+    case(
+        "a sync judges only the names its own commits add (#544/AC-4)",
+        {**COVERED, "tests/test_old.py": "# covers " + ac(7, 1) + "\ndef test_new():\n    pass\n"},
+        forge({1: CRITERIA, 7: None}),
+        ["0 failure(s)"],
+        ok=True,
+        base={"tests/test_old.py": "# covers " + ac(7, 1) + "\n"},
+        parent={"tests/test_upstream.py": "# covers " + ac(7, 2) + "\n"},
     ),
     case(
         "without the parent's trunk the same sync is judged as before (#115/AC-5)",

@@ -317,8 +317,8 @@ def trace(verdict: Verdict, target: Target, number: int) -> list[object]:
     if target.base is None:
         skip(verdict, "traceability condition 3", f"no base on {target.remote} to diff against")
         return findings
-    changed = set((git(target.top, "diff", "--name-only", f"{target.base}...{target.ref}") or "").splitlines())
-    findings.extend(tracer.dangling(subject, {p: t for p, t in found.items() if p in changed}, issues))
+    added = tracer.added_tokens(target.base, target.ref)
+    findings.extend(tracer.dangling(subject, {p: t & found[p] for p, t in added.items() if p in found}, issues))
     return findings
 
 

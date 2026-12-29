@@ -23,11 +23,11 @@ Each of these is decided by `hooks/check-traceability.py`.
 
 2. **Every live criterion of those issues is named by a test in the tree.** A criterion is live unless it is removed or ends with `(checked by review)`. A file counts as a test when a directory in its path is named `test`, `tests`, `spec`, `specs` or `__tests__`. It also counts when its name marks it as one: `test_x`, `test-x`, `x_test`, `x-test`, `x.test` or `x.spec`, with any extension. A token in any other file, a document or a comment in source, names nothing.
 
-3. **Every criterion a changed test names exists and has not been removed.** Only the test files this pull request changes are read for this. A name in an old test pointing at a criterion that was later removed is found when somebody touches that test, not in every pull request after.
+3. **Every criterion a line the pull request adds to a test names exists and has not been removed.** Only the lines this pull request adds to test files are read for this, and a line it moves or rewords counts as added. A name already on the base is left to the pull request that wrote it, even in a test file this one changes.
 
 ## Where this stops
 
-**A fork's sync answers only for the tests it changes itself.** A sync brings in the parent's tests, and their tokens name the parent's issues, which resolve against the fork. Where the repository declares its parent in `PARENT_REPOSITORY`, condition 3 reads only the tests changed by the pull request's own commits, meaning those the parent's trunk does not reach. A merge commit counts only for the files it resolved. This repository's `ADR-010` records the decision.
+**A fork's sync answers only for the tests it changes itself.** A sync brings in the parent's tests, and their tokens name the parent's issues, which resolve against the fork. Where the repository declares its parent in `PARENT_REPOSITORY`, condition 3 reads only the lines the pull request's own commits add, meaning those the parent's trunk does not reach. A merge commit counts only for the lines it wrote itself, unlike every parent. This repository's `ADR-010` records the decision.
 
 **A name is not a proof.** The token says which criterion a test is meant to cover. Whether the test asserts the behaviour the criterion describes, or passes at all, is not read here. The quality gate runs the tests; a reviewer judges whether they prove the criterion.
 
