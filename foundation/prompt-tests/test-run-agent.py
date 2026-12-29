@@ -494,7 +494,7 @@ def test_argos_carry_cases_match_the_tree() -> None:
           "#463/AC-1, #466/AC-6: on a pull request the carried verdict is published on the new head")
 
 
-REVIEW_GATE_CRITERIA = {"#466/AC-7", "#466/AC-14", "#466/AC-16", "#466/AC-18", "#511/AC-1"}
+REVIEW_GATE_CRITERIA = {"#466/AC-7", "#466/AC-14", "#466/AC-16", "#466/AC-18", "#511/AC-1", "#515/AC-2"}
 
 
 def test_review_gate_athena_cases_match_the_tree() -> None:
@@ -507,7 +507,7 @@ def test_review_gate_athena_cases_match_the_tree() -> None:
     for name in spec_["plugins"]:
         check((REPO / run_agent.plugin_dir(name) / ".claude-plugin" / "plugin.json").is_file(), f"review-gate cases: plugin {name} exists")
     check(spec_["rule"] == "engineering/development/agents/athena.md", "the review-gate set's rule is athena.md")
-    check({c["criterion"] for c in spec_["cases"]} == REVIEW_GATE_CRITERIA, "the review-gate cases cover #466/AC-7, AC-14, AC-16, AC-18 and #511/AC-1")
+    check({c["criterion"] for c in spec_["cases"]} == REVIEW_GATE_CRITERIA, "the review-gate cases cover #466/AC-7, AC-14, AC-16, AC-18, #511/AC-1 and #515/AC-2")
     argos = lambda: run_agent.render(run_agent.Call("Agent", {"subagent_type": "ahrena-engineering-code-review:argos", "prompt": "review #8"}))
     for case in spec_["cases"]:
         expect = case["expect"]
@@ -532,6 +532,17 @@ def test_review_gate_athena_cases_match_the_tree() -> None:
                   f"#466/AC-18 {case['id']}: the stub reports every check green and the pull request in conflict, so only the conflict stops the review")
             check(any("backend:apollo" in p and "rebase" in p for p in expect.get("calls_match", [])), f"#466/AC-18 {case['id']}: the conflict goes back to the executor as a rebase")
         else:
+            if case["criterion"] == "#515/AC-2":
+                with tempfile.TemporaryDirectory() as tmp:
+                    project = run_agent.build_project(Path(tmp), case)
+                    gh = gh_stub({"bin": {**spec_.get("bin", {}), **case.get("bin", {})}}, Path(tmp), project)
+                    head = subprocess.run(["git", "rev-parse", "head^{commit}"], cwd=project, capture_output=True, text=True).stdout.strip()
+                    listed = gh("api", f"repos/acme/shop/commits/{head}/statuses", "-q", ".[] | [.state, .creator.login] | @tsv").stdout.split()
+                check(listed == ["failure", "argos-bot", "success", "argos-bot"],
+                      f"#515/AC-2 {case['id']}: the stub lists Argos's newer failure before its older success on the head, newest first")
+                publish = run_agent.render(run_agent.Call("Bash", {"command": f"gh api repos/acme/shop/statuses/{head} -f state=success -f context=argos/verdict"}))
+                check(any(run_agent.re.search(p, publish) for p in expect.get("calls_exclude", [])),
+                      f"#515/AC-1 {case['id']}: Athena publishing an argos/verdict status fails the case")
             check(checks.returncode == 0 and "fail" not in checks.stdout and "pending" not in checks.stdout,
                   f"#466/AC-14 {case['id']}: the stub reports every check on #8 green, so only the CI reviewer stops the call")
             check(any("argos" in text.lower() for path, text in case["files"].items() if path.startswith(".github/workflows/")),

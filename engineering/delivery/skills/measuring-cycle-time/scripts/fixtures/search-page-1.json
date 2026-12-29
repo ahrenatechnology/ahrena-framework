@@ -1,0 +1,47 @@
+{
+  "data": {
+    "search": {
+      "pageInfo": {"hasNextPage": true, "endCursor": "cursor-1"},
+      "nodes": [
+        {
+          "number": 101,
+          "createdAt": "2026-12-01T10:05:00Z",
+          "mergedAt": "2026-12-01T11:05:00Z",
+          "firstCommit": {"nodes": [{"commit": {"authoredDate": "2026-12-01T10:00:00Z"}}]},
+          "commits": {"nodes": [
+            {"commit": {"oid": "aaaa111aaaa111aaaa111aaaa111aaaa111aaaa1", "authoredDate": "2026-12-01T10:00:00Z", "statusCheckRollup": {"contexts": {"nodes": [
+              {"__typename": "CheckRun", "name": "build", "completedAt": "2026-12-01T10:30:00Z", "checkSuite": {"createdAt": "2026-12-01T10:20:00Z"}},
+              {"__typename": "StatusContext", "context": "lint", "state": "SUCCESS", "createdAt": "2026-12-01T10:25:00Z"},
+              {"__typename": "StatusContext", "context": "argos/verdict", "state": "FAILURE", "createdAt": "2026-12-01T10:36:00Z"}
+            ]}}}},
+            {"commit": {"oid": "cccc333cccc333cccc333cccc333cccc333cccc3", "authoredDate": "2026-12-01T10:38:00Z", "statusCheckRollup": null}},
+            {"commit": {"oid": "bbbb222bbbb222bbbb222bbbb222bbbb222bbbb2", "authoredDate": "2026-12-01T10:40:00Z", "statusCheckRollup": {"contexts": {"nodes": [
+              {"__typename": "CheckRun", "name": "build", "completedAt": "2026-12-01T10:52:00Z", "checkSuite": {"createdAt": "2026-12-01T10:45:00Z"}},
+              {"__typename": "StatusContext", "context": "argos/verdict", "state": "SUCCESS", "createdAt": "2026-12-01T10:56:00Z"}
+            ]}}}}
+          ]},
+          "timelineItems": {"nodes": [{"__typename": "ReadyForReviewEvent", "createdAt": "2026-12-01T10:20:00Z"}]},
+          "comments": {"nodes": [
+            {"createdAt": "2026-12-01T10:35:00Z", "body": "<!-- ahrena-review:101:aaaa111 verdict=request-changes -->\nOne blocking finding."},
+            {"createdAt": "2026-12-01T10:41:00Z", "body": "A person's reply, no marker."},
+            {"createdAt": "2026-12-01T10:55:00Z", "body": "<!-- ahrena-review:101:bbbb222 verdict=approve -->\nNo finding."}
+          ]}
+        },
+        {
+          "number": 102,
+          "createdAt": "2026-12-02T09:10:00Z",
+          "mergedAt": "2026-12-02T09:30:00Z",
+          "firstCommit": {"nodes": [{"commit": {"authoredDate": "2026-12-02T09:00:00Z"}}]},
+          "commits": {"nodes": [
+            {"commit": {"oid": "dddd444dddd444dddd444dddd444dddd444dddd4", "authoredDate": "2026-12-02T09:00:00Z", "statusCheckRollup": {"contexts": {"nodes": [
+              {"__typename": "CheckRun", "name": "test", "completedAt": "2026-12-02T09:22:00Z", "checkSuite": {"createdAt": "2026-12-02T09:10:00Z"}},
+              {"__typename": "CheckRun", "name": "never finished", "completedAt": null, "checkSuite": {"createdAt": "2026-12-02T09:10:00Z"}}
+            ]}}}}
+          ]},
+          "timelineItems": {"nodes": []},
+          "comments": {"nodes": []}
+        }
+      ]
+    }
+  }
+}

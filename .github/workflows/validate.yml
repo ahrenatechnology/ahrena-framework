@@ -178,6 +178,9 @@ jobs:
       - name: Test the PR quality rules
         run: python3 engineering/fundamentals/hooks/test-quality-rules.py
 
+      - name: Test that the executors follow executor-pace
+        run: python3 -B engineering/fundamentals/hooks/test-executor-pace.py
+
       - name: Test the Terraform hook
         run: python3 engineering/terraform/hooks/test-check-terraform.py
 
@@ -210,6 +213,9 @@ jobs:
 
       - name: Test the traceability hook
         run: python3 contributing/hooks/test-check-traceability.py
+
+      - name: Test the builders' pre-push gate
+        run: python3 contributing/hooks/test-pre-push.py
 
       - name: Test the plan hook
         run: python3 contributing/hooks/test-check-plan.py
@@ -267,6 +273,9 @@ jobs:
 
       - name: Test the work-context script
         run: python3 engineering/delivery/skills/renewing-a-coordinator/scripts/test-work-context.py
+
+      - name: Test the cycle-time script
+        run: python3 engineering/delivery/skills/measuring-cycle-time/scripts/test-cycle-time.py
 
       - name: Validate the artifact corpus
         run: python3 foundation/hooks/validate-artifacts.py

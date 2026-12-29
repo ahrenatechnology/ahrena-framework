@@ -88,6 +88,24 @@ class Budget(unittest.TestCase):
         self.assertIn("Escalate to a person with the open blocking findings", reason)
         self.assertIn("do not ask for a reset", reason)
 
+    # Covers #527/AC-1.
+    def test_a_brief_bound_of_two_escalates_at_the_second_request(self) -> None:
+        pr = "target: barte-ai-services/chronicle#1286\nmax_rounds: 2"
+        out = self.review(pr, "a1a1a1a", "request changes")
+        self.assertIn("round 1 of 2", out["hookSpecificOutput"]["updatedInput"]["prompt"])
+        out = self.review(pr, "b2b2b2b", "request changes")
+        self.assertIn("max_rounds: 2;", out["hookSpecificOutput"]["updatedInput"]["prompt"])
+        denied = self.pre(call(pr))
+        self.assertTrue(self.denied(denied))
+        self.assertIn("(2 is the bound)", denied["hookSpecificOutput"]["permissionDecisionReason"])
+
+    # Covers #527/AC-3.
+    def test_a_brief_cannot_widen_the_bound(self) -> None:
+        pr = "target: barte-ai-services/chronicle#1286\nmax_rounds: 5"
+        for head in ("a1a1a1a", "b2b2b2b", "c3c3c3c"):
+            self.review(pr, head, "request changes")
+        self.assertTrue(self.denied(self.pre(call(pr))))
+
     # Covers #500/AC-2.
     def test_an_approval_ends_the_run(self) -> None:
         pr = "target: barte-ai-services/chronicle#1286"

@@ -1,0 +1,20 @@
+query($search: String!, $cursor: String) {
+  search(query: $search, type: ISSUE, first: 20, after: $cursor) {
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      ... on PullRequest {
+        number createdAt mergedAt
+        firstCommit: commits(first: 1) { nodes { commit { authoredDate } } }
+        commits(last: 30) { nodes { commit { oid authoredDate
+          statusCheckRollup { contexts(first: 100) { nodes { __typename
+            ... on CheckRun { name conclusion completedAt checkSuite { createdAt } }
+            ... on StatusContext { context state createdAt } } } } } } }
+        timelineItems(first: 20, itemTypes: [READY_FOR_REVIEW_EVENT, CONVERT_TO_DRAFT_EVENT]) {
+          nodes { __typename
+            ... on ReadyForReviewEvent { createdAt }
+            ... on ConvertToDraftEvent { createdAt } } }
+        comments(first: 100) { nodes { createdAt body } }
+      }
+    }
+  }
+}
