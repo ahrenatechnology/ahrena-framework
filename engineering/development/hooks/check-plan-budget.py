@@ -3,17 +3,19 @@
 
 A PreToolUse hook on every tool. It keeps one clock per builder invocation,
 started at the builder's first tool call, and once the budget has passed it
-refuses the builder's next write, telling it to stop and return
-`NEEDS_APPROVAL` with a proposed split of the plan, or `BLOCKED` with why it
-needs more, so the coordinator decides. What is done can still be kept:
-`git add`, `git commit`, `git push` and read-only commands go through.
+refuses the builder's next write, telling it to commit and push what is done,
+then stop and return `NEEDS_APPROVAL` with a split of what remains into plans
+of under 30 minutes each, or `BLOCKED` when only the person can clear the
+cause, naming in either what is done, what remains and why it overran. What
+is done can still be kept: `git add`, `git commit`, `git push` and read-only
+commands go through.
 
 1. A builder is a subagent whose `agent_type` ends in one of BUILDERS. Claude
    Code passes `agent_type` and `agent_id` in a subagent's hook input; a call
    with no `agent_id` is the main session, and is never timed.
 2. A write is Edit, Write, MultiEdit, NotebookEdit, or a Bash command with any
    part that is not read-only, a `git add`, a `git commit` or a `git push`.
-3. The budget is AHRENA_PLAN_BUDGET_MINUTES, else 15 minutes.
+3. The budget is AHRENA_PLAN_BUDGET_MINUTES, else 30 minutes.
 
 State, per machine: one file per `agent_id` in $AHRENA_PLAN_BUDGET_DIR, else
 <config>/state/plan-budget/, <config> being $CLAUDE_CONFIG_DIR or ~/.claude.
@@ -39,7 +41,7 @@ from pathlib import Path
 from typing import Any
 
 BUILDERS = ("apollo", "iris", "daedalus", "chronos", "clio", "mnemosyne", "helios")
-DEFAULT_MINUTES = 15.0
+DEFAULT_MINUTES = 30.0
 STALE_SECONDS = 2 * 24 * 3600
 WRITE_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 READ_COMMANDS = {
@@ -181,9 +183,11 @@ def refusal(minutes: float, budget: float) -> dict[str, Any]:  # Any: the hook's
         "permissionDecision": "deny",
         "permissionDecisionReason": (
             f"[plan-budget] This plan has run {minutes:.0f} minutes, past its {budget:.0f}-minute "
-            "budget, so no more writes. Commit and push what is done, then stop and return "
-            "NEEDS_APPROVAL with a proposed split of the plan into smaller plans, or BLOCKED with "
-            "the reason it needs more time, so the coordinator decides."),
+            "budget, so no more writes. Commit and push what is done, then stop. Return "
+            "NEEDS_APPROVAL with a split of what remains into plans of under 30 minutes each, or "
+            "BLOCKED when only the person can clear the cause. In either, name what is done, what "
+            "remains, and why it overran: plan bigger than it looked, slow test, or missing input. "
+            "The coordinator decides; do not continue this plan."),
     }}
 
 

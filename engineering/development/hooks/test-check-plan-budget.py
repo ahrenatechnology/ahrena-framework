@@ -7,15 +7,24 @@ call it must let through: a write before the budget, a commit and a push after
 it, a read after it, another agent's write, and the main session's.
 
 The cases decide:
-- #520/AC-1: a builder's write after 15 minutes of development on its plan is
-  refused, with a message that tells it to return a split of the plan or the
+- #520/AC-1: a builder's write after its plan's budget has passed is refused,
+  with a message that tells it to return a split of the plan or the
   reason it needs more.
 - #520/AC-2: a builder's write before the budget, and its commit and push
   after it, go through.
 - #520/AC-3: a tool call by an agent that is not a builder, or by the main
   session, is never refused by the budget.
-- #520/AC-4: the budget is read from an environment variable when set, and is
-  15 minutes otherwise.
+- #520/AC-4: the budget is read from an environment variable when set.
+- #531/AC-1: with no AHRENA_PLAN_BUDGET_MINUTES, the budget is 30 minutes: a
+  write at minute 31 is refused and at minute 29 is allowed.
+- #531/AC-2: the refusal asks for the stop report: what is done, what remains,
+  and why the plan overran.
+- #531/AC-3: each of the seven executor definitions states, under
+  `## When blocked`, the 30-minute ceiling, the hook that enforces it and the
+  three parts of the stop report.
+- #531/AC-4: Athena's step 7 names the two exits from a builder stopped at the
+  ceiling, re-slicing at step 3 or the cause to the person, and forbids
+  relaunching the same plan past the ceiling.
 
 Usage:
     python3 engineering/development/hooks/test-check-plan-budget.py
@@ -29,15 +38,31 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
 HOOK = Path(__file__).resolve().parent / "check-plan-budget.py"
+REPO = Path(__file__).resolve().parents[3]
+EXECUTORS = (
+    "engineering/backend/agents/apollo.md", "engineering/frontend/agents/iris.md",
+    "engineering/frontend/agents/daedalus.md", "engineering/database/agents/chronos.md",
+    "engineering/data/agents/clio.md", "engineering/data/agents/mnemosyne.md",
+    "engineering/devops/agents/helios.md",
+)
+ATHENA = "engineering/development/agents/athena.md"
+CEILING = ("A plan has 30 minutes", "hooks/check-plan-budget.py", "names what is done",
+           "`needs:` what remains", "why the plan overran")
+EXITS = ("30-minute ceiling", "re-slice what remains into smaller plans at step 3",
+         "each again under the 30-minute ceiling", "bring it to the person in one line",
+         "Never relaunch the same plan", "to continue past the ceiling")
 APOLLO = "ahrena-engineering-backend:apollo"
 ARGOS = "ahrena-engineering-code-review:argos"
 START = 1_000_000.0
 MINUTE = 60.0
+PAST = 31
+BEFORE = 29
 # Any: a hook event and the hook's reply are decoded JSON for the harness.
 Event = dict[str, Any]
 
@@ -104,16 +129,27 @@ def refusals(hook: ModuleType) -> list[Case]:
     ]
     cases: list[Case] = [
         (f"#520/AC-1 {tool} {args} after the budget",
-         lambda root, t=tool, a=args: denied(Clock(hook, root).started().at(16, event(t, a))))
+         lambda root, t=tool, a=args: denied(Clock(hook, root).started().at(PAST, event(t, a))))
         for tool, args in writes
     ]
 
     def says_what_to_return(root: Path) -> bool:
-        decision = Clock(hook, root).started().at(16, write())
+        decision = Clock(hook, root).started().at(PAST, write())
         reason = str(decision.get("hookSpecificOutput", {}).get("permissionDecisionReason", ""))
         return all(word in reason for word in ("NEEDS_APPROVAL", "split", "BLOCKED", "[plan-budget]"))
 
     cases.append(("#520/AC-1 the refusal names NEEDS_APPROVAL with a split, or BLOCKED", says_what_to_return))
+
+    def asks_for_the_stop_report(root: Path) -> bool:
+        """#531/AC-2: the refusal names what is done, what remains and why it overran."""
+        decision = Clock(hook, root).started().at(PAST, write())
+        reason = str(decision.get("hookSpecificOutput", {}).get("permissionDecisionReason", ""))
+        parts = ("what is done", "what remains", "why it overran", "plan bigger than it looked",
+                 "slow test", "missing input", "under 30 minutes", "only the person")
+        return all(part in reason for part in parts)
+
+    cases.append(("#531/AC-2 the refusal asks for what is done, what remains and why it overran",
+                  asks_for_the_stop_report))
     return cases
 
 
@@ -128,18 +164,18 @@ def passes(hook: ModuleType) -> list[Case]:
     ]
     cases: list[Case] = [
         (f"#520/AC-2 Bash {command!r} after the budget",
-         lambda root, c=command: not denied(Clock(hook, root).started().at(16, bash(c))))
+         lambda root, c=command: not denied(Clock(hook, root).started().at(PAST, bash(c))))
         for command in after
     ]
     cases += [
         ("#520/AC-2 a write before the budget",
-         lambda root: not denied(Clock(hook, root).started().at(14, write()))),
+         lambda root: not denied(Clock(hook, root).started().at(BEFORE, write()))),
         ("#520/AC-2 a read after the budget",
-         lambda root: not denied(Clock(hook, root).started().at(16, event("Read", {"file_path": "/a"})))),
+         lambda root: not denied(Clock(hook, root).started().at(PAST, event("Read", {"file_path": "/a"})))),
         ("#520/AC-2 the clock starts at the builder's first call, not before",
-         lambda root: not denied(Clock(hook, root).at(16, write()))),
+         lambda root: not denied(Clock(hook, root).at(PAST, write()))),
         ("#520/AC-2 each invocation keeps its own clock",
-         lambda root: not denied(Clock(hook, root).started().at(16, write(agent_id="agent-2")))),
+         lambda root: not denied(Clock(hook, root).started().at(PAST, write(agent_id="agent-2")))),
     ]
     return cases
 
@@ -162,7 +198,7 @@ def untouched(hook: ModuleType) -> list[Case]:
 
 
 def budgets(hook: ModuleType) -> list[Case]:
-    """#520/AC-4: the budget comes from AHRENA_PLAN_BUDGET_MINUTES, and is 15 otherwise."""
+    """#520/AC-4 and #531/AC-1: the budget comes from AHRENA_PLAN_BUDGET_MINUTES, and is 30 otherwise."""
     def at(minutes: float, env: dict[str, str] | None) -> Callable[[Path], bool]:
         return lambda root: denied(Clock(hook, root, env).started().at(minutes, write()))
 
@@ -170,10 +206,44 @@ def budgets(hook: ModuleType) -> list[Case]:
     return [
         ("#520/AC-4 a budget of 5 refuses at 6 minutes", at(6, five)),
         ("#520/AC-4 a budget of 5 allows at 4 minutes", lambda root: not at(4, five)(root)),
-        ("#520/AC-4 the default allows at 14 minutes", lambda root: not at(14, None)(root)),
-        ("#520/AC-4 the default refuses at 16 minutes", at(16, None)),
-        ("#520/AC-4 an unreadable value falls back to 15", lambda root: not at(14, {"AHRENA_PLAN_BUDGET_MINUTES": "x"})(root)),
+        ("#531/AC-1 the default allows at 29 minutes", lambda root: not at(29, None)(root)),
+        ("#531/AC-1 the default refuses at 31 minutes", at(31, None)),
+        ("#531/AC-1 the default allows at 16 minutes, past the old 15", lambda root: not at(16, None)(root)),
+        ("#531/AC-1 an unreadable value falls back to 30",
+         lambda root: not at(29, {"AHRENA_PLAN_BUDGET_MINUTES": "x"})(root)),
+        ("#531/AC-1 an unreadable value refuses at 31", at(31, {"AHRENA_PLAN_BUDGET_MINUTES": "x"})),
     ]
+
+
+def section(path: str, heading: str) -> str:
+    """The text under a `## ` heading of a definition, up to the next one."""
+    lines = (REPO / path).read_text(encoding="utf-8").splitlines()
+    if heading not in lines:
+        return ""
+    body = lines[lines.index(heading) + 1:]
+    end = next((i for i, line in enumerate(body) if line.startswith("## ")), len(body))
+    return "\n".join(body[:end])
+
+
+def step(path: str, number: int) -> str:
+    """The paragraph of a numbered procedure step."""
+    lines = (REPO / path).read_text(encoding="utf-8").splitlines()
+    return next((line for line in lines if line.startswith(f"{number}. ")), "")
+
+
+def definitions() -> list[Case]:
+    """#531/AC-3 and #531/AC-4: the ceiling is stated where each agent reads it."""
+    def names(text: Callable[[], str], phrases: tuple[str, ...]) -> Callable[[Path], bool]:
+        return lambda _: all(phrase in text() for phrase in phrases)
+
+    cases: list[Case] = [
+        (f"#531/AC-3 {path} states the 30-minute ceiling and the stop report",
+         names(partial(section, path, "## When blocked"), CEILING))
+        for path in EXECUTORS
+    ]
+    cases.append(("#531/AC-4 Athena's step 7 names the two exits and forbids continuing past the ceiling",
+                  names(partial(step, ATHENA, 7), EXITS)))
+    return cases
 
 
 def failures_pass(hook: ModuleType) -> list[Case]:
@@ -182,7 +252,7 @@ def failures_pass(hook: ModuleType) -> list[Case]:
         Clock(hook, root).started()
         for state in root.iterdir():
             state.write_text("not json")
-        return not denied(Clock(hook, root).at(16, write()))
+        return not denied(Clock(hook, root).at(PAST, write()))
 
     def malformed(_: Path) -> bool:
         done = subprocess.run([sys.executable, str(HOOK)], input="not json", capture_output=True, text=True)
@@ -191,14 +261,15 @@ def failures_pass(hook: ModuleType) -> list[Case]:
     def unwritable(root: Path) -> bool:
         blocker = root / "file"
         blocker.write_text("")
-        return not denied(Clock(hook, blocker / "state").at(16, write()))
+        return not denied(Clock(hook, blocker / "state").at(PAST, write()))
 
     return [("unreadable state", corrupt), ("malformed input", malformed), ("unwritable state", unwritable)]
 
 
 def main() -> int:
     hook = load_hook()
-    cases = refusals(hook) + passes(hook) + untouched(hook) + budgets(hook) + failures_pass(hook)
+    cases = refusals(hook) + passes(hook) + untouched(hook) + budgets(hook) + definitions()
+    cases += failures_pass(hook)
     failed = []
     for label, check in cases:
         with tempfile.TemporaryDirectory() as raw:

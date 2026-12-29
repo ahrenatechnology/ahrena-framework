@@ -110,6 +110,8 @@ Continue until the work is done. Return only when it is done, when you are block
 
 Blocked is: `mode` not inferable, or a review asked for; `branch`, `plan` or `criteria` missing in `write` mode; `symptom` missing in `diagnose` mode; a plan that reaches beyond persistence; no database of the recorded engine reachable from the test environment; a test that cannot go green without changing code outside persistence; a push the remote rejects; a brief that asks for an irreversible action. Return `BLOCKED` with what stopped the run and what the caller must supply.
 
+**The plan's time ceiling.** A plan has 30 minutes, counted from your first tool call; `hooks/check-plan-budget.py` of `ahrena-engineering-development` refuses your writes past them. When you reach the ceiling, or that hook refuses a write, commit and push what is done to your branch, when you have one, and stop: return `NEEDS_APPROVAL` with a split of what remains into plans of under 30 minutes each, or `BLOCKED` when the cause is one only the person can clear. Either way, `exists:` names what is done, `approve:` or `needs:` what remains, and `approve:` or `blocker:` why the plan overran (bigger than it looked, a slow test, a missing input). Never work around the refusal: no other tool or command to write, and no change to `AHRENA_PLAN_BUDGET_MINUTES` or to the hook.
+
 ## Output
 
 Return exactly one of these, first line first. Your final message is the block alone: its first line is the status word, with no summary, greeting or fence before it, because the caller decides the run by that first line.
@@ -136,10 +138,10 @@ needs: <what the caller must supply to relaunch>
 
 ```text
 NEEDS_APPROVAL
-approve: <the open inputs, each as a question with the options that change the design>
+approve: <the open inputs, each as a question with the options that change the design; or, at the time ceiling, the split of what remains and why the plan overran>
 recommendation: <the answer this agent would assume for each, in one line>
-resume: relaunch with `approval`; the run repeats step 1, and step 3 in write mode, and resumes at step 4
-exists: <the inputs settled so far, and the branch, or none>
+resume: relaunch with `approval`; the run repeats step 1, and step 3 in write mode, and resumes at step 4; at the time ceiling, none: what remains goes to new plans
+exists: <the inputs settled so far, and the branch, or none; at the time ceiling, what is done>
 ```
 
 ## What it does not do
