@@ -1,0 +1,43 @@
+name: workflow-isolation
+
+# Reusable: any repository calls it to check that the code reviewer is named
+# only in its own workflow files. The script runs from this repository at the
+# commit the caller pins, so a change here reaches a caller only when it
+# moves the pin.
+#
+#   jobs:
+#     workflow-isolation:
+#       uses: ahrenatechnology/ahrena-framework/.github/workflows/workflow-isolation.yml@<sha>
+#       with:
+#         framework-ref: <sha>
+on:
+  workflow_call:
+    inputs:
+      framework-ref:
+        description: "full commit SHA of ahrenatechnology/ahrena-framework whose check script runs"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  workflow-isolation:
+    name: workflow-isolation
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+        with:
+          persist-credentials: false
+
+      # Public repository, so the checkout needs no token beyond the default.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+        with:
+          repository: ahrenatechnology/ahrena-framework
+          ref: ${{ inputs.framework-ref }}
+          path: .ahrena-framework
+          persist-credentials: false
+
+      - name: Check the workflows keep the reviewer in its own
+        run: python3 -B .ahrena-framework/engineering/devops/hooks/check-workflow-isolation.py .

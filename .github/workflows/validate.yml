@@ -187,6 +187,9 @@ jobs:
       - name: Test the GitHub Actions workflow hook
         run: python3 engineering/devops/hooks/test-check-workflows.py
 
+      - name: Test the workflow-isolation check
+        run: python3 -B engineering/devops/hooks/test-check-workflow-isolation.py
+
       - name: Test the branch-name hook
         run: python3 contributing/hooks/test-check-branch-name.py
 
@@ -235,9 +238,6 @@ jobs:
       - name: Test the plan-budget hook
         run: python3 engineering/development/hooks/test-check-plan-budget.py
 
-      - name: Test the Argos round-budget hook
-        run: python3 -B engineering/code-review/hooks/test-argos-round-budget.py
-
       - name: Test Claudionor's catalog metadata
         run: python3 -B foundation/tests/test-claudionor.py
 
@@ -279,6 +279,11 @@ jobs:
 
       - name: Validate the artifact corpus
         run: python3 foundation/hooks/validate-artifacts.py
+
+      # The code reviewer runs from its own workflows only, so this gate stays
+      # independent of it; each line that names it elsewhere is reported.
+      - name: Check the workflows keep the reviewer in its own
+        run: python3 -B engineering/devops/hooks/check-workflow-isolation.py
 
       # The default issue forms are the single source; the guides an agent
       # reads are generated from them. A form edited without regenerating

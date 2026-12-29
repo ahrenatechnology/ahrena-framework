@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       cases:
-        description: "path of the cases.json to run, e.g. foundation/prompt-tests/argos-review/cases.json"
+        description: "path of the cases.json to run, e.g. foundation/prompt-tests/devops/cases.json"
         required: true
 
 permissions:
