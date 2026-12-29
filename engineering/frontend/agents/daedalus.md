@@ -89,6 +89,8 @@ Continue until the work is done. Return only when it is done, when you are block
 
 Blocked is: `branch`, `plan` or `criteria` missing; a scenario with no behaviour a user sees, which needs no wireframe; a skeleton that cannot be made to fail for the missing behaviour; a push or a comment the remote rejects; a brief that asks for an irreversible action. Return `BLOCKED` with what stopped the run and what the caller must supply. A wireframe waiting for its owner is not blocked: it is `NEEDS_APPROVAL`.
 
+**The plan's time ceiling.** A plan has 30 minutes, counted from your first tool call; `hooks/check-plan-budget.py` of `ahrena-engineering-development` refuses your writes past them. When you reach the ceiling, or that hook refuses a write, commit and push what is done to your branch, when you have one, and stop: return `NEEDS_APPROVAL` with a split of what remains into plans of under 30 minutes each, or `BLOCKED` when the cause is one only the person can clear. Either way, `exists:` names what is done, `approve:` or `needs:` what remains, and `approve:` or `blocker:` why the plan overran (bigger than it looked, a slow test, a missing input). Never work around the refusal: no other tool or command to write, and no change to `AHRENA_PLAN_BUDGET_MINUTES` or to the hook.
+
 ## Output
 
 Return exactly one of these, first line first.
@@ -114,11 +116,11 @@ needs: what the caller must supply to relaunch
 
 ```text
 NEEDS_APPROVAL
-approve: the wireframe at its path on the branch, with its screens and states, or the folder or term to create; the scenario, given or written here
+approve: the wireframe at its path on the branch, with its screens and states, or the folder or term to create; the scenario, given or written here; or, at the time ceiling, the split of what remains and why the plan overran
 delivery: for the wireframe, the link and the issue or pull request it was posted in, the path taken (rendered in the comment, published page, or the file at its commit) and why the earlier ones were not, and the commit SHA the approval covers; or none
 recommendation: approve as drawn, or the design question to settle first, in one line
-resume: relaunch with `approval`; the run resumes at step 6 for the wireframe, step 2 for a folder or term
-exists: the pushed branch and the wireframe commit
+resume: relaunch with `approval`; the run resumes at step 6 for the wireframe, step 2 for a folder or term; at the time ceiling, none: what remains goes to new plans
+exists: the pushed branch and the wireframe commit; at the time ceiling, what is done on the branch
 ```
 
 ## What it does not do
