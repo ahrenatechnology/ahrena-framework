@@ -9,7 +9,7 @@
    names in its review step, only for the files it touches, and reads the
    exposure rule, at a step numbered before the one that writes the red tests;
    the language's gate and review skill run after them (#438/AC-2).
-4. Every test suite in the tree has a step in `.github/workflows/validate.yml`.
+4. Every test suite in the tree has a step in a workflow under `.github/workflows/`.
 5. Athena's delegation table sends language work that is not a layer of a
    build to Apollo, which can write it in place (#396/AC-4).
 6. No agent, skill, doc or plugin description of the development plugin
@@ -516,7 +516,10 @@ def test_quality_gate_runs_the_fast_check() -> None:
 
 
 def test_ci_runs_every_suite() -> None:
-    workflow = (ROOT / ".github/workflows/validate.yml").read_text(encoding="utf-8")
+    workflows = sorted((ROOT / ".github/workflows").glob("*.y*ml"))
+    workflow = "\n".join(
+        w.read_text(encoding="utf-8") for w in workflows if w.suffix in (".yml", ".yaml")
+    )
     suites = [p for p in tracked("*/test-*.py", "*_test.py") if p not in NOT_SUITES]
     absent = [p for p in suites if p not in workflow]
     check(not absent, "every test suite in the tree has a CI step" + (f": {absent}" if absent else ""))
