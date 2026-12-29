@@ -4,7 +4,7 @@ type: doc
 clade: engineering
 subclade: security
 title: How Janus decides
-summary: The arguments behind the security guardian's procedure - why it is the sole owner of the security lens and runs inside Argos's review, why it is a lens and not the whole review, why it reads the project's conventions first, bounds the damage rather than the door, gives every finding four fields, says what it did not check, and references the six disciplines rather than their conditions.
+summary: The arguments behind the security guardian's procedure - why it is the sole owner of the security lens and runs inside Argos's review, why it is a lens and not the whole review, why it reads the project's conventions first, bounds the damage rather than the door, gives every finding four fields, says what it did not check, and references the seven disciplines rather than their conditions, and why the author of a configured value matters.
 references:
   - ahrena-engineering-quality:docs/review-findings.md
 ---
@@ -21,7 +21,7 @@ It is addressed as `janus` and its subject is `security-guardian`. The naming ru
 
 ## It is a lens, not the whole review
 
-It applies the six security disciplines and nothing else. The engineering rules over source, the language specifics, the contract break and the prompt-as-instruction review belong to Argos, in the one verdict Argos publishes on the pull request. Janus moves the security disciplines earlier in the flow; it does not take over the parts of the review that are not about security. A guardian that published its own verdict would be a second Argos, and the flow has one. A clear threshold is therefore not an approval of the change.
+It applies the seven security disciplines and nothing else. The engineering rules over source, the language specifics, the contract break and the prompt-as-instruction review belong to Argos, in the one verdict Argos publishes on the pull request. Janus moves the security disciplines earlier in the flow; it does not take over the parts of the review that are not about security. A guardian that published its own verdict would be a second Argos, and the flow has one. A clear threshold is therefore not an approval of the change.
 
 ## It applies the exposure rule on every call
 
@@ -43,6 +43,12 @@ What a repository treats as sensitive, how it reads its own secrets, where the o
 
 On model use it assumes the model follows the attacker's text at some point and that no delimiter prevents that reliably. A change that only hardens the prompt has not resolved a finding about what the model can then cause. The same instinct runs through the set: the sink matters more than the source.
 
+## It asks who wrote a configured value
+
+`INP-4` exempts an address looked up in the server's own configuration, because the people who write the configuration are usually the people who write the code. Where a component is built by one team and configured by another, that reason is gone: an installation, an operator, a published pack or a remote feed can point the server at an internal host, or at a file outside its folder, without touching a line of code. So the exemption holds only for configuration the component's own team alone can write, and `reviewing-config-trust` reads the rest. Its first step is to name the author, because the same line is correct under one author and a finding under another, and the diff alone does not say which.
+
+The discipline is new, so it is in an observation period: no `CFG-n` finding blocks, and one that would block carries `would-block`. A warning nobody counted would tell us nothing, so Argos keeps the mark in the verdict it publishes. The period ends by a maintainer's decision, recorded in an issue: it reads the `would-block` findings published so far, how many a person judged real and how many false, and sets there the rate it accepts. No threshold is set here, because there is no count yet to set it from. Ending the period removes the observation paragraph from step 5 of the skill, its sentence in step 6 of `agents/janus.md`, and the `would-block` mark from Janus's output and from Argos.
+
 ## Every finding has four fields
 
 File and line, the discipline's condition identifier, the party who gains and what, and a correction that is a concrete instruction. An impression missing one of those cannot be acted on by the executor or applied by Erodos, so it is a question or it is dropped. A real credential already committed is also flagged for rotation, because removing the line leaves it in history.
@@ -53,7 +59,7 @@ A dependency advisory the repository runs no audit for is recorded `unchecked` r
 
 ## It references the disciplines, not their conditions
 
-The agent references the six skills and none of their `references/conditions.md` files, because the agent selects the discipline and the discipline reads its own conditions. Duplicating every condition in the agent would put the real dependency in two places that drift. Where a request disagrees with a condition, the condition wins.
+The agent references the seven skills and none of their `references/conditions.md` files, because the agent selects the discipline and the discipline reads its own conditions. Duplicating every condition in the agent would put the real dependency in two places that drift. Where a request disagrees with a condition, the condition wins.
 
 ## What it leaves to others
 

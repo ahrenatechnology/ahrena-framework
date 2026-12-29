@@ -45,7 +45,7 @@ The agency is thirteen plugins from the `ahrena` marketplace, plus one per langu
 | `ahrena-engineering-code-review` | Argos, who conducts the review: routes the lenses, publishes one verdict, loops through Erodos, lands |
 | `ahrena-engineering-quality` | Erodos and the review skills: route, review, publish the verdict, apply fixes, land |
 | `ahrena-engineering-fundamentals` | The language-agnostic engineering rules and the code graph |
-| `ahrena-engineering-security` | Janus, the six security review disciplines, and the rule that nothing sensitive leaves the layer that owns it |
+| `ahrena-engineering-security` | Janus, the seven security review disciplines, and the rule that nothing sensitive leaves the layer that owns it |
 | `ahrena-contributing` | Issue, plan, branch, commit and pull request rules |
 | `ahrena-foundation` | What an artifact is, and the skills that create and review them |
 | `ahrena-engineering-llm-systems` | No agent: how an LLM system is designed, built, reviewed and debugged, which Claudionor in `ahrena-foundation` loads |

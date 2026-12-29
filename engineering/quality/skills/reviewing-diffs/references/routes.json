@@ -423,6 +423,22 @@
       ]
     },
     {
+      "id": "config-trust",
+      "skill": "ahrena-engineering-security:skills/reviewing-config-trust/SKILL.md",
+      "why": "an added line reads a value from configuration or the environment, which someone other than the component's team may write",
+      "opens": [
+        "ahrena-engineering-security:skills/reviewing-config-trust/references/conditions.md"
+      ],
+      "paths": [
+        "\\.(py|ts|tsx|mts|cts|js|jsx|mjs|cjs|go|rs|java|kt|kts|cs|rb|php|sh|bash)$"
+      ],
+      "lines": [
+        "(?i)\\b\\w*(config|configuration|settings|manifest)([?!]?\\.|\\[|\\(|->|::)",
+        "\\b(os\\.environ|getenv|process\\.env|import\\.meta\\.env|os\\.(Getenv|LookupEnv)|env::var|GetEnvironmentVariable)\\b|\\bENV\\[|\\$_ENV\\b",
+        "\\b(BaseSettings|pydantic_settings)\\b"
+      ]
+    },
+    {
       "id": "instruction-files",
       "skill": "skills/reviewing-prompts/SKILL.md",
       "why": "a file whose text a model reads as instructions",

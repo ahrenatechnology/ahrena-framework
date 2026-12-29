@@ -352,6 +352,35 @@ CASES = [
         ],
         ["src/orders/pricing.py:"],
     ),
+    (
+        "#542/AC-1 the shipped table sends a configured value used as an address or a path to reviewing-config-trust",
+        {},
+        {
+            "svc/feed.py": "def pull(config):\n    return httpx.get(config.feed_url)\n",
+            "svc/logo.py": 'def logo(settings):\n    return open(os.path.join(BASE, settings["logo_path"]))\n',
+            "web/feed.ts": "export const pull = () => fetch(process.env.FEED_URL!);\n",
+        },
+        None,
+        0,
+        [
+            "route  config-trust  ->  ahrena-engineering-security:skills/reviewing-config-trust/SKILL.md\n"
+            "  opens  ahrena-engineering-security:skills/reviewing-config-trust/references/conditions.md\n"
+            "  on     svc/feed.py:2, svc/logo.py:2, web/feed.ts:1\n",
+        ],
+        [],
+    ),
+    (
+        "#542/AC-2 a plain source change keeps away from config-trust, in a file that already read configuration too",
+        {"svc/feed.py": "def pull(config):\n    return httpx.get(config.feed_url)\n"},
+        {
+            "svc/feed.py": "def pull(config):\n    return httpx.get(config.feed_url)\n\n\ndef size(items):\n    return len(items)\n",
+            "lib/money.py": "def add(a, b):\n    return a + b\n",
+        },
+        None,
+        0,
+        ["route  source", "route  python"],
+        ["config-trust"],
+    ),
 ]
 
 
