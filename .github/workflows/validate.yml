@@ -190,6 +190,9 @@ jobs:
       - name: Test the workflow-isolation check
         run: python3 -B engineering/devops/hooks/test-check-workflow-isolation.py
 
+      - name: Test the ahrena-code notification workflow
+        run: python3 -B engineering/devops/tests/test-notify-ahrena-code.py
+
       - name: Test the branch-name hook
         run: python3 contributing/hooks/test-check-branch-name.py
 
