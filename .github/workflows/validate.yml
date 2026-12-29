@@ -268,6 +268,9 @@ jobs:
       - name: Test the work-context script
         run: python3 engineering/delivery/skills/renewing-a-coordinator/scripts/test-work-context.py
 
+      - name: Test the cycle-time script
+        run: python3 engineering/delivery/skills/measuring-cycle-time/scripts/test-cycle-time.py
+
       - name: Validate the artifact corpus
         run: python3 foundation/hooks/validate-artifacts.py
 

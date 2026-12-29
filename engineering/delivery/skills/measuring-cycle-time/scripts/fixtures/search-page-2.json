@@ -1,0 +1,26 @@
+{
+  "data": {
+    "search": {
+      "pageInfo": {"hasNextPage": false, "endCursor": "cursor-2"},
+      "nodes": [
+        {
+          "number": 103,
+          "createdAt": "2026-12-03T08:00:00Z",
+          "mergedAt": "2026-12-03T08:42:00Z",
+          "firstCommit": {"nodes": [{"commit": {"authoredDate": "2026-12-03T07:30:00Z"}}]},
+          "commits": {"nodes": [
+            {"commit": {"oid": "eeee555eeee555eeee555eeee555eeee555eeee5", "authoredDate": "2026-12-03T08:00:00Z", "statusCheckRollup": {"contexts": {"nodes": [
+              {"__typename": "CheckRun", "name": "test", "completedAt": "2026-12-03T08:34:00Z", "checkSuite": {"createdAt": "2026-12-03T08:30:00Z"}},
+              {"__typename": "CheckRun", "name": "argos / argos", "conclusion": "SUCCESS", "completedAt": "2026-12-03T08:36:00Z", "checkSuite": {"createdAt": "2026-12-03T08:30:00Z"}}
+            ]}}}}
+          ]},
+          "timelineItems": {"nodes": [
+            {"__typename": "ConvertToDraftEvent", "createdAt": "2026-12-03T08:10:00Z"},
+            {"__typename": "ReadyForReviewEvent", "createdAt": "2026-12-03T08:20:00Z"}
+          ]},
+          "comments": {"nodes": []}
+        }
+      ]
+    }
+  }
+}
