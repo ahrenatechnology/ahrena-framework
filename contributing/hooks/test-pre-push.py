@@ -191,6 +191,15 @@ def test_traceability() -> None:
           "a changed test naming a criterion the issue does not list is refused", done)
 
 
+def test_traceability_reads_added_lines() -> None:
+    """#544/AC-1: a name already on the base of a test the branch changes is not the branch's."""
+    old = f"# {ac(7, 9)}\n"
+    root = repo(base={"tests/test_old.py": old})
+    commit(root, "test: add a case to an old test", {**COVERED, "tests/test_old.py": old + "def test_new():\n    pass\n"})
+    done = hook(root, "git push", forge({7: TRACED}))
+    check(done.returncode == 0, "an old test's pre-existing name does not refuse the push", done)
+
+
 def test_comment_checks() -> None:
     """The fundamentals comment check runs over the range where the repository carries it."""
     carried = {f"engineering/fundamentals/hooks/{name}": (FUNDAMENTALS / name).read_text()
@@ -260,6 +269,7 @@ if __name__ == "__main__":
     test_commit_messages()
     test_branch_name()
     test_traceability()
+    test_traceability_reads_added_lines()
     test_comment_checks()
     test_passes()
     test_undecidable()
