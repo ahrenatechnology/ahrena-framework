@@ -1,7 +1,7 @@
 {
   "name": "ahrena-engineering-aws",
   "displayName": "Ahrena Engineering AWS",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "AWS as the vendor documents it: least-privilege identity, encryption at rest and in transit, no account or IAM detail in an application's output, an owner tag and a budget on every resource; and skills to design, review and diagnose on AWS, which Helios loads when the work reaches AWS.",
   "author": {
     "name": "Ahrena Technology"

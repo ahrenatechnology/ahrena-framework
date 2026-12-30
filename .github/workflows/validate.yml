@@ -226,6 +226,9 @@ jobs:
       - name: Test the plan hook
         run: python3 contributing/hooks/test-check-plan.py
 
+      - name: Test the plugin version check
+        run: python3 contributing/hooks/test-check-plugin-version.py
+
       - name: Test the agency installer
         run: python3 engineering/development/skills/installing-the-agency/scripts/test-install.py
 
@@ -379,6 +382,19 @@ jobs:
         env:
           BRANCH: ${{ github.head_ref }}
         run: python3 contributing/hooks/check-branch-name.py "$BRANCH"
+
+      # Claude Code updates an installed plugin only when its version changes,
+      # so a plugin whose files this pull request changes has to carry a
+      # higher version than at the base, the same one in every manifest.
+      # Without that, `claude plugin update` keeps serving the old copy. The
+      # two commits arrive through the environment, never through `${{ }}`
+      # inside the command.
+      - name: Check the plugin versions
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 contributing/hooks/check-plugin-version.py "$BASE" "$HEAD_SHA"
 
       # A fork's pull request can carry its parent's commits: that is what a
       # sync is. They passed the parent's gates when they landed there, and
