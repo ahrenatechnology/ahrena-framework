@@ -1,7 +1,7 @@
 {
   "name": "ahrena-engineering-observability",
   "displayName": "Ahrena Engineering Observability",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Observability as a review discipline: whether a failure leaves a log a human can act on, a critical operation emits a metric or event, a log line carries the what and where to diagnose it, and a service edge carries a correlation id - without ever logging sensitive data.",
   "author": {
     "name": "Ahrena Technology"
