@@ -25,6 +25,14 @@ The cases decide:
 - #531/AC-4: Athena's step 7 names the two exits from a builder stopped at the
   ceiling, re-slicing at step 3 or the cause to the person, and forbids
   relaunching the same plan past the ceiling.
+- #558/AC-1: Athena's step 7 stacks the plans re-sliced at the ceiling on the
+  plan that hit it, whose pushed branch is the bottom layer.
+- #558/AC-2: Athena's step 12 holds every layer of a ceiling-split stack, no
+  merge and no auto-merge, until every layer is open and every check passed,
+  then lands it bottom first in one pass without asking between layers.
+- #558/AC-3: `stacking-pull-requests` has a section "A stack that lands whole"
+  that holds every layer until all are open and green and lands them on both
+  the native and the framework-run path.
 
 Usage:
     python3 engineering/development/hooks/test-check-plan-budget.py
@@ -52,11 +60,24 @@ EXECUTORS = (
     "engineering/devops/agents/helios.md",
 )
 ATHENA = "engineering/development/agents/athena.md"
+STACKING = "contributing/skills/stacking-pull-requests/SKILL.md"
 CEILING = ("A plan has 30 minutes", "hooks/check-plan-budget.py", "names what is done",
            "`needs:` what remains", "why the plan overran")
 EXITS = ("30-minute ceiling", "re-slice what remains into smaller plans at step 3",
          "each again under the 30-minute ceiling", "bring it to the person in one line",
          "Never relaunch the same plan", "to continue past the ceiling")
+RESTACK = ("and stack them on the plan that hit the ceiling",
+           "the plan that hit the ceiling keeps its pushed branch as the bottom layer",
+           "each is delegated here with `base` set to the branch of the layer below it")
+WHOLE = ("A stack born of a ceiling split at step 7 lands whole",
+         "until every layer of that split has its pull request open",
+         "every check on every layer has passed", "merge none of its layers and turn on auto-merge on none",
+         "a stack still missing a layer is never merged", "merge it bottom first in one pass",
+         "without asking the person between layers")
+LANDS_WHOLE = ("Hold every layer", "merge none and turn on auto-merge on none", "until every layer is open",
+               "every check on every layer has passed", "land it in one pass, bottom first",
+               "asking nobody between layers", "on the native path `gh stack merge <top-pr> --yes --squash`",
+               "on the framework-run path step 8 for each layer in turn")
 APOLLO = "ahrena-engineering-backend:apollo"
 ARGOS = "ahrena-engineering-code-review:argos"
 START = 1_000_000.0
@@ -232,7 +253,7 @@ def step(path: str, number: int) -> str:
 
 
 def definitions() -> list[Case]:
-    """#531/AC-3 and #531/AC-4: the ceiling is stated where each agent reads it."""
+    """#531/AC-3, #531/AC-4 and #558: the ceiling and its stack are stated where each agent reads them."""
     def names(text: Callable[[], str], phrases: tuple[str, ...]) -> Callable[[Path], bool]:
         return lambda _: all(phrase in text() for phrase in phrases)
 
@@ -243,6 +264,14 @@ def definitions() -> list[Case]:
     ]
     cases.append(("#531/AC-4 Athena's step 7 names the two exits and forbids continuing past the ceiling",
                   names(partial(step, ATHENA, 7), EXITS)))
+    cases += [
+        ("#558/AC-1 Athena's step 7 stacks the re-sliced plans on the plan that hit the ceiling",
+         names(partial(step, ATHENA, 7), RESTACK)),
+        ("#558/AC-2 Athena's step 12 holds a ceiling-split stack until whole, then lands it in one pass",
+         names(partial(step, ATHENA, 12), WHOLE)),
+        ("#558/AC-3 stacking-pull-requests holds every layer and lands the stack whole on both paths",
+         names(partial(section, STACKING, "## A stack that lands whole"), LANDS_WHOLE)),
+    ]
     return cases
 
 

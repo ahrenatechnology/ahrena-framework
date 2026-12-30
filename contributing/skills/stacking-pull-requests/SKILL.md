@@ -83,6 +83,10 @@ gh pr edit <layer-number> --base main
 
 Skip the last line if the forge already moved the base, as GitHub does when the landed branch is deleted on merge. The layer is now the bottom, and any review given before the restack is given again. Repeat up the stack. `stacked-pull-requests.md` condition 3 fails a layer until its restack is done.
 
+## A stack that lands whole
+
+When the caller says a stack lands whole, as Athena does for a plan split at its time ceiling, no part of it reaches trunk before the rest. Hold every layer: merge none and turn on auto-merge on none until every layer is open, its base chained as step 4 or 7 says, and every check on every layer has passed, read with `gh pr checks <n>` on each. A stack with a layer still to open, or with one check failed or pending, is held. Then land it in one pass, bottom first, asking nobody between layers: on the native path `gh stack merge <top-pr> --yes --squash`, which lands every layer in order; on the framework-run path step 8 for each layer in turn, without stopping between them. A layer whose checks run again after its restack waits on auto-merge, which asks nobody.
+
 ## Either way
 
 Never merge a layer into its parent's branch to save a restack. Its `Closes` would never reach trunk, and its issue would stay open.
