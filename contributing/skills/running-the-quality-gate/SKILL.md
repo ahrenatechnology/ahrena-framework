@@ -79,15 +79,25 @@ A change is visible when it alters a screen, a component's rendering, a style, t
 
 Capture with test data only. Before publishing, look at every capture for a real credential, token, personal data or customer data, in the page and around it: the address bar, a tab title, a notification, a window behind. If any shows, retake the capture with test data; cropping is enough only when nothing of it is left in the frame. A capture published with such data is a leak, even on a private repository.
 
-Whenever the forge's tooling allows it, attach the captures to the pull request, in a comment or in its description. The command depends on the forge. For example, on GitHub, with gh 2.99 or later, `--attach` repeats and the text after `#` becomes the image's alt text:
+Attach the captures through the forge's API, from this session; never through a browser. On GitHub, read `gh --version` first. From gh 2.99, `--attach` uploads each file, GitHub hosts it under `github.com/user-attachments`, the flag repeats, and the text after `#` becomes the image's alt text:
 
 ```sh
 gh pr comment <n> --attach "./before.png#Before: the empty list" --attach "./after.png#After: the empty list"
 ```
 
-On GitLab, `glab` can upload the file as an attachment; put the Markdown it returns in the merge request's description or a note.
+`gh pr edit <n> --attach "<file>#<alt>"` puts them in the description the same way, and an image reference in the body that names an attached file by its path is rewritten to the hosted image. On GitLab, `glab` can upload the file as an attachment; put the Markdown it returns in the merge request's description or a note.
 
-When the tooling cannot attach, commit the captures to a folder on the pull request's branch, such as `docs/screenshots/<n>/`, or to a separate branch that holds only images, and link or embed them from the pull request's description or a comment. Captures committed to the pull request's branch move its head: push that commit with a plain `git push` and go back to step 6 to read CI on the new head before step 9. Captures on a separate branch that holds only images leave the head where it is. Output: for each affected state, the before and after captures and where they are on the pull request, or the line saying nothing is visible.
+When gh is older than 2.99, or the forge's tooling cannot attach, put the captures in a secret gist under the same `gh` login, and embed their raw URLs in the pull request's description or a comment. `gh gist create` takes text only, so create the gist with a text file, then add the images with git, from a clone outside the code repository:
+
+```sh
+gh gist create --desc "Captures for #<n>" README.md
+gh auth setup-git && git clone https://gist.github.com/<id>.git captures-<n>
+cp before.png after.png captures-<n>/ && git -C captures-<n> add . && git -C captures-<n> commit -m "Add captures for #<n>" && git -C captures-<n> push
+```
+
+Each image is then at `https://gist.githubusercontent.com/<user>/<id>/raw/<file>`. A secret gist is unlisted, not private: anyone with the link can open it, so the check above for credentials and personal data applies to it as to the pull request.
+
+Captures never enter the code repository: not on the pull request's branch, not on a separate branch of it. While either path above is open, never hand the captures back to a person to drag into a browser. When both fail, it is a blocker: stop and report to the agent running this skill each command you ran and the error it printed. Output: for each affected state, the before and after captures and where they are on the pull request, or the line saying nothing is visible.
 
 ## 9. Report every check with its output
 
