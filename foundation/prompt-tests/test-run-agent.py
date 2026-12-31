@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -817,6 +818,52 @@ def test_claudionor_routing_cases_match_the_tree() -> None:
               f"#502/AC-1: {case_id} fails the case on a hand-off to Claudionor")
 
 
+TRIAGE_SKILL = REPO / "engineering" / "fundamentals" / "skills" / "triaging-ci-failures"
+THIRD_PARTY = re.compile(r"licen[cs]e|\bnotice\b|copyright|derived from", re.IGNORECASE)
+
+
+def _triage(cause: str, action: str) -> str:
+    return f"check: unit-tests\ncause: {cause}\nevidence: attempt 1 passed\naction: {action}"
+
+
+def test_triaging_ci_failures_reaches_every_platform() -> None:
+    """#570/AC-1: every manifest of the plugin serves its skills folder, and the gate passes with the skill in it."""
+    plugin = TRIAGE_SKILL.parents[1]
+    check((TRIAGE_SKILL / "SKILL.md").is_file(), "#570/AC-1: the triaging-ci-failures skill exists")
+    for platform in ("claude", "codex", "cursor"):
+        manifest = json.loads((plugin / f".{platform}-plugin" / "plugin.json").read_text())
+        served = (plugin / manifest.get("skills", "./skills/")).resolve()
+        check(served == TRIAGE_SKILL.parent.resolve(), f"#570/AC-1: the {platform} manifest serves the folder that holds the skill")
+    gate = subprocess.run([sys.executable, "foundation/hooks/validate-artifacts.py"], cwd=REPO, capture_output=True)
+    check(gate.returncode == 0, "#570/AC-1: the artifact gate passes")
+
+
+def test_triaging_ci_failures_cases_take_one_action() -> None:
+    """#570/AC-2: each case accepts its own cause and action, and refuses another case's, two actions, or a hidden failure."""
+    cases = {c["id"]: c for c in json.loads((HERE / "triaging-ci-failures" / "cases.json").read_text())["cases"]}
+    golden = {"flaky-test-is-reported": _triage("flaky", "report the test - tests/test_session.py"),
+              "failure-from-the-change-is-fixed": _triage("change", "fix the change - shop/counter.py"),
+              "registry-outage-is-rerun": _triage("infrastructure", "rerun the job - once")}
+    check(set(golden) == set(cases), "#570/AC-2: every triage case has a golden report")
+    for case_id, report in golden.items():
+        expect = cases[case_id]["expect"]
+        calls = [run_agent.Call("Skill", {"skill": skill}) for skill in expect["skills"]]
+        passes = lambda text: not run_agent.decide_outcome(run_agent.Sample(calls, text), expect)[0]
+        check(passes(report), f"#570/AC-2: {case_id} accepts its own report")
+        for other, text in golden.items():
+            check(other == case_id or not passes(text), f"#570/AC-2: {case_id} refuses the report of {other}")
+        check(not passes(report + "\naction: get the evidence"), f"#570/AC-2: {case_id} refuses a second action line")
+        check(not passes(report + ", then skip the test"), f"#570/AC-2: {case_id} refuses an action that hides the failure")
+
+
+def test_triaging_ci_failures_is_our_own_text() -> None:
+    """#570/AC-3: neither the skill nor its set carries third-party attribution."""
+    files = [p for root in (TRIAGE_SKILL, HERE / "triaging-ci-failures") for p in root.rglob("*") if p.is_file()]
+    check(len(files) >= 3, "#570/AC-3: the skill and its set are read")
+    for path in files:
+        check(not THIRD_PARTY.search(path.read_text()), f"#570/AC-3: {path.relative_to(REPO)} carries no third-party wording")
+
+
 if __name__ == "__main__":
     test_conditions()
     test_test_detection()
@@ -844,6 +891,9 @@ if __name__ == "__main__":
     test_argos_carry_cases_match_the_tree()
     test_review_gate_athena_cases_match_the_tree()
     test_claudionor_routing_cases_match_the_tree()
+    test_triaging_ci_failures_reaches_every_platform()
+    test_triaging_ci_failures_cases_take_one_action()
+    test_triaging_ci_failures_is_our_own_text()
     for label, ok in results:
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")
     failures = [label for label, ok in results if not ok]
