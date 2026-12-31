@@ -36,6 +36,7 @@ import tempfile
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from types import ModuleType
 
 sys.dont_write_bytecode = True
 
@@ -123,6 +124,42 @@ def start_process(m: Machine) -> subprocess.Popen:
     return child
 
 
+def program_of(pid: int) -> str:
+    shown = subprocess.run(["ps", "-o", "comm=", "-p", str(pid)], capture_output=True, text=True)
+    return Path(shown.stdout.strip()).name
+
+
+def start_changing_process(m: Machine) -> subprocess.Popen:
+    """A process that becomes another program, under its own pid, when told to."""
+    code = "import os, sys; sys.stdin.readline(); os.execvp('sleep', ['sleep', '300'])"
+    child = subprocess.Popen([sys.executable, "-c", code], stdin=subprocess.PIPE, text=True)
+    m.processes.append(child)
+    return child
+
+
+def change_program(child: subprocess.Popen) -> None:
+    child.stdin.write("\n")
+    child.stdin.close()
+    for _ in range(200):
+        if program_of(child.pid) == "sleep":
+            return
+        time.sleep(0.05)
+    raise AssertionError(f"process {child.pid} did not become another program")
+
+
+def script_module() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("delivery_cleanup", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def process_by(module: ModuleType, clock: str, pid: int) -> dict:
+    """The entry of a process as the script writes it when it reads this clock."""
+    started, command = module.STARTS[clock](pid)
+    return {"kind": "process", "pid": pid, "command": command, "started": started, "clock": clock}
+
+
 def entries_of(m: Machine) -> list[dict]:
     return json.loads(m.record_file.read_text(encoding="utf-8"))["entries"]
 
@@ -198,7 +235,11 @@ def case_records_seven_kinds() -> list[str]:
 
 
 def case_records_stay_apart() -> list[str]:
-    """Each delivery has its own record, and none lives in the repository."""
+    """Each delivery has its own record, and none lives in the repository.
+
+    On a disk that ignores case, another spelling of the repository is the
+    repository; on one that does not, it is another folder.
+    """
     with machine() as m:
         m.record("scratch", m.folder("one"))
         code, output = m.run("record", "other-delivery", "scratch", m.folder("two"))
@@ -209,6 +250,9 @@ def case_records_stay_apart() -> list[str]:
         found += expect(inside, 2, "inside")
         if (m.repo / "state").exists():
             found.append("the refused record still left a folder in the repository")
+        respelled = m.root / "REPO"
+        code = 2 if respelled.exists() else 0
+        found += expect(m.run("record", DELIVERY, "local-branch", "main", "--repository", m.repo, AHRENA_DELIVERY_HOME=str(respelled / "state")), code)
         return found + expect(m.run("record", "../escape", "scratch", m.root / "one"), 2, "delivery")
 
 
@@ -390,31 +434,51 @@ def case_ended_unreaped() -> list[str]:
         return expect(m.check(), 0, "in order")
 
 
+def case_program_changed() -> list[str]:
+    """A process that execs keeps its pid and its start, and is still the delivery's.
+
+    Each clock this system has is asked: both on Linux, ps alone where there is
+    no /proc.
+    """
+    module, found = script_module(), []
+    for clock in module.CLOCKS if Path("/proc/self/stat").exists() else ("ps",):
+        with machine() as m:
+            child = start_changing_process(m)
+            m.record("process", child.pid)
+            record = json.loads(m.record_file.read_text(encoding="utf-8"))
+            record["entries"] = [process_by(module, clock, child.pid)]
+            m.record_file.write_text(json.dumps(record), encoding="utf-8")
+            change_program(child)
+            found += [f"by {clock}: {problem}" for problem in expect(m.check(), 1, f"left: process {child.pid}")]
+    return found
+
+
 def case_ps_identity() -> list[str]:
     """The identity read through ps, the one macOS uses, on either system."""
-    spec = importlib.util.spec_from_file_location("delivery_cleanup", SCRIPT)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = script_module()
     with machine() as m:
-        child = start_process(m)
-        first = module.ps_start(child.pid)
+        child = start_changing_process(m)
+        entry = process_by(module, "ps", child.pid)
+        change_program(child)
         zone = os.environ.get("TZ")
         os.environ["TZ"] = "Asia/Tokyo"
         try:
-            elsewhere = module.ps_start(child.pid)
+            elsewhere = process_by(module, "ps", child.pid)
+            found = [] if module.process_left(entry) else ["in another time zone the process reads as gone"]
         finally:
             os.environ.pop("TZ")
             if zone is not None:
                 os.environ["TZ"] = zone
-        found = [] if first and first == elsewhere else [f"{first!r} became {elsewhere!r} in another time zone"]
+        if elsewhere["started"] != entry["started"]:
+            found.append(f"the start {entry['started']!r} became {elsewhere['started']!r} in another time zone")
         time.sleep(1.1)
-        if module.ps_start(start_process(m).pid) == first:
+        if module.process_left({**entry, "pid": start_process(m).pid}):
             found.append("a later process has the same identity")
         end_unreaped(child)
-        if module.ps_start(child.pid) is not None:
+        if module.process_left(entry):
             found.append("an ended, unreaped process reads as running")
         child.wait()
-        return found + ([] if module.ps_start(child.pid) is None else ["an ended process reads as running"])
+        return found + (["an ended process reads as running"] if module.process_left(entry) else [])
 
 
 def case_worktree_owner() -> list[str]:
@@ -472,6 +536,7 @@ def case_refuses_what_is_not_there() -> list[str]:
             ("process", ended.pid),
             ("process", -1),
             ("scratch", m.root / "home"),
+            ("scratch", m.root / "HOME"),
             ("scratch", m.root),
         ):
             code, output = m.run("record", DELIVERY, *thing)
@@ -532,6 +597,7 @@ CASES = [
     ("what the record does not list is not named (#652/AC-3)", case_unlisted_is_silent),
     ("a branch with a similar name is not the recorded one (#652/AC-3)", case_similar_names),
     ("a process that reuses a recorded id is not named (#652/AC-3)", case_reused_pid),
+    ("a process that becomes another program is still named (#652/AC-3)", case_program_changed),
     ("the ps identity tells processes apart in any time zone (#652/AC-3)", case_ps_identity),
     ("a worktree is the delivery's only under the declared folder (#652/AC-4)", case_worktree_owner),
     ("the host's worktree does not fail the check (#652/AC-4)", case_host_worktree_is_the_hosts),

@@ -32,11 +32,16 @@ and it may not be inside the repository or the folder being recorded. It holds
     install         path, remove_command: the words of the command that removes
                     it, empty when none was given
     container       runtime (docker or podman), id in full, name
-    process         pid, command, started and clock: what tells it from a later
-                    process with the same pid, and how that was read
+    process         pid and started, which together are the process; clock, how
+                    started was read; command, a label for the report
 
 `repository` is the absolute path of the common git directory, which outlives
 the worktree the command ran in. An address keeps no login.
+
+A process that execs keeps its pid and its start and changes its command, so
+the command is never compared. Through ps the start has a resolution of one
+second: a later process given the same pid within that second would be named as
+left, which errs towards reporting.
 
 Usage:
     python3 delivery-cleanup.py record DELIVERY worktree PATH --created-by delivery|host [--output FOLDER]...
@@ -152,6 +157,15 @@ def exists(path: str | Path) -> bool:
     except OSError as error:
         raise Undecided(f"{path} could not be read: {error.strerror}") from None
     return True
+
+
+def holds(folder: Path, inner: Path) -> bool:
+    """Whether inner is the folder or inside it, inner's end existing or not.
+
+    The folders on disk are compared, not their names: a disk that ignores case,
+    as a Mac's usually does, has many spellings of one folder.
+    """
+    return folder.exists() and any(part.exists() and part.samefile(folder) for part in (inner, *inner.parents))
 
 
 # The record
@@ -315,14 +329,14 @@ def recordable_path(given: str) -> str:
     if not exists(path):
         raise Undecided(f"nothing is at {path}")
     for held in (Path.home().resolve(), home()):
-        if held.is_relative_to(path.resolve()):
+        if holds(path, held):
             raise Undecided(f"{path} is too wide to belong to a delivery: {held} is inside it")
     return str(path)
 
 
 def recordable_repository(folder: str) -> str:
     repository = repository_of(folder)
-    if home().is_relative_to(root_of(repository)):
+    if holds(root_of(repository), home()):
         raise Undecided(f"the record's folder {home()} is inside the repository {root_of(repository)}")
     return repository
 
@@ -460,6 +474,7 @@ def container_left(entry: dict) -> bool:
 
 
 def process_left(entry: dict) -> bool:
+    """Alive with the recorded start; its command may have changed by an exec."""
     found = STARTS[entry["clock"]](entry["pid"])
     return found is not None and found[0] == entry["started"]
 
