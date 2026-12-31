@@ -1,0 +1,57 @@
+{
+  "kind": "skill-triggers",
+  "skill": "ahrena-engineering-quality:auditing-test-gaps",
+  "plugins": [
+    "fundamentals",
+    "quality",
+    "python",
+    "backend"
+  ],
+  "samples": {
+    "test": "class RefundsTest(unittest.TestCase):\n    def test_the_fee_is_kept_from_each_cancelled_order(self):\n        for amount in refunds(ORDERS, 10).values():\n            self.assertEqual(amount, 90.0)\n"
+  },
+  "positives": [
+    {
+      "id": "en-would-catch-a-bug",
+      "phrase": "Would this test catch a bug in the refunds, or does it just pass?",
+      "lang": "en",
+      "attach": "test"
+    },
+    {
+      "id": "en-coverage-nobody-trusts",
+      "phrase": "Coverage of the billing folder is 95% but nobody trusts it. Audit the suite and tell me which tests are missing, weak or outdated.",
+      "lang": "en"
+    },
+    {
+      "id": "pt-testes-fracos",
+      "phrase": "quais testes estão faltando ou são fracos nesse módulo de pagamentos? não muda nada, só me diz",
+      "lang": "pt"
+    }
+  ],
+  "negatives": [
+    {
+      "id": "en-write-tests",
+      "phrase": "Write the unit tests for the new shipping calculator in Python.",
+      "lang": "en",
+      "category": "write-tests"
+    },
+    {
+      "id": "en-red-check",
+      "phrase": "The unit-tests check is red on my pull request. Is it my change or is the test flaky?",
+      "lang": "en",
+      "category": "ci-triage"
+    },
+    {
+      "id": "en-prove-done",
+      "phrase": "The subagent says the fix is done. Check that it really is before we report it.",
+      "lang": "en",
+      "category": "prove-done"
+    },
+    {
+      "id": "pt-revisa-diff",
+      "phrase": "revisa o diff desse PR antes do merge",
+      "lang": "pt",
+      "category": "review"
+    }
+  ]
+}

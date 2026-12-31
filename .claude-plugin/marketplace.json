@@ -10,7 +10,7 @@
     {
       "name": "ahrena-foundation",
       "description": "The self-hosting core: what an artifact is, where it lives, how it is named, and the skills that create the others. Every other plugin depends on this one.",
-      "version": "0.3.14",
+      "version": "0.3.15",
       "source": {
         "source": "git-subdir",
         "url": "https://github.com/ahrenatechnology/ahrena-framework.git",
@@ -308,7 +308,7 @@
     {
       "name": "ahrena-engineering-quality",
       "description": "The code-review toolkit: the per-discipline review skills, the path router, the findings and verdict docs, and Erodos, the fixer. Argos, the reviewer that runs them, ships in ahrena-engineering-code-review.",
-      "version": "0.2.13",
+      "version": "0.2.14",
       "source": {
         "source": "git-subdir",
         "url": "https://github.com/ahrenatechnology/ahrena-framework.git",

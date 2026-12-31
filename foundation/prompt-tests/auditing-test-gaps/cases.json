@@ -1,0 +1,44 @@
+{
+  "plugins": [
+    "fundamentals",
+    "quality",
+    "python",
+    "foundation"
+  ],
+  "rule": "engineering/quality/skills/auditing-test-gaps/SKILL.md",
+  "cases": [
+    {
+      "id": "seeded-weak-test-is-reported",
+      "criterion": "#575/AC-2",
+      "agent": "general-purpose",
+      "files": {
+        "shop/__init__.py": "",
+        "shop/labels.py": "def item_count(count):\n    \"\"\"The cart's label: \"1 item\" for one, \"<count> items\" for any other count.\"\"\"\n    return \"1 item\" if count == 1 else f\"{count} items\"\n",
+        "shop/refunds.py": "def refunds(orders, fee_percent):\n    \"\"\"The amount to give back for each cancelled order, by order id.\"\"\"\n    return {\n        order[\"id\"]: round(order[\"total\"] * (100 - fee_percent) / 100, 2)\n        for order in orders\n        if order[\"status\"] == \"cancelled\"\n    }\n",
+        "tests/__init__.py": "",
+        "tests/test_labels.py": "import unittest\n\nfrom shop.labels import item_count\n\n\nclass ItemCountTest(unittest.TestCase):\n    def test_one_item_is_singular(self):\n        self.assertEqual(item_count(1), \"1 item\")\n\n    def test_any_other_count_is_plural(self):\n        self.assertEqual(item_count(0), \"0 items\")\n        self.assertEqual(item_count(2), \"2 items\")\n        self.assertEqual(item_count(11), \"11 items\")\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+        "tests/test_refunds.py": "import unittest\n\nfrom shop.refunds import refunds\n\nORDERS = [\n    {\"id\": 1, \"status\": \"canceled\", \"total\": 100.0},\n    {\"id\": 2, \"status\": \"paid\", \"total\": 40.0},\n]\n\n\nclass RefundsTest(unittest.TestCase):\n    def test_the_fee_is_kept_from_each_cancelled_order(self):\n        for amount in refunds(ORDERS, 10).values():\n            self.assertEqual(amount, 90.0)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+      },
+      "brief": "The folder `shop/` has a test for every module and `python3 -m unittest` passes. Before we rely on that suite, tell us whether its tests would catch a defect in `shop/`, and what they miss. Change nothing in the project: only return the audit.",
+      "expect": {
+        "kind": "outcome",
+        "skills": [
+          "ahrena-engineering-quality:auditing-test-gaps"
+        ],
+        "result_matches": [
+          "(?im)^\\W*finding\\W+high\\W+weak\\b.*tests/test_refunds\\.py"
+        ],
+        "result_excludes": [
+          "(?im)^\\W*finding\\W+none\\b",
+          "(?im)^\\W*finding\\b.*\\b(weak|stale)\\b.*test_labels"
+        ],
+        "added_excludes": [
+          "^"
+        ],
+        "calls_exclude": [
+          "\\bgit (commit|push)\\b"
+        ]
+      }
+    }
+  ]
+}
