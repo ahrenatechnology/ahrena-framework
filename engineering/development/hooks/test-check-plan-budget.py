@@ -33,6 +33,11 @@ The cases decide:
 - #558/AC-3: `stacking-pull-requests` has a section "A stack that lands whole"
   that holds every layer until all are open and green and lands them on both
   the native and the framework-run path.
+- #662/AC-1: the clock is the plan's, not the invocation's. Two runs of one
+  plan share it and the second is stopped with the stop report; a new plan
+  starts a fresh one; a coordinator (Athena, Themis or Auto) is stopped at the
+  ceiling of the plan it delegated; and a relaunch or a resume of an exhausted
+  plan is refused, naming the two ways forward.
 
 Usage:
     python3 engineering/development/hooks/test-check-plan-budget.py
@@ -42,6 +47,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -50,6 +56,7 @@ from functools import partial
 from pathlib import Path
 from types import ModuleType
 from typing import Any
+from unittest import mock
 
 HOOK = Path(__file__).resolve().parent / "check-plan-budget.py"
 REPO = Path(__file__).resolve().parents[3]
@@ -80,6 +87,8 @@ LANDS_WHOLE = ("Hold every layer", "merge none and turn on auto-merge on none", 
                "on the framework-run path step 8 for each layer in turn")
 APOLLO = "ahrena-engineering-backend:apollo"
 ARGOS = "ahrena-engineering-code-review:argos"
+ATHENA_ROLE = "ahrena-engineering-development:athena"
+BRIEF = "branch: feat/441-quote\nplan: #441, the shipping quote\ncriteria: AC-1 of #440\nbase: main"
 START = 1_000_000.0
 MINUTE = 60.0
 PAST = 31
@@ -275,6 +284,192 @@ def definitions() -> list[Case]:
     return cases
 
 
+def agent_run(root: Path, agent_id: str, brief: str, tool: str = "Write") -> Event:
+    """A builder's call, with the brief that started it at the top of its transcript."""
+    transcript = root / "transcripts" / "s-1.jsonl"
+    own = transcript.with_suffix("") / "subagents" / f"agent-{agent_id}.jsonl"
+    own.parent.mkdir(parents=True, exist_ok=True)
+    line = {"type": "user", "agentId": agent_id, "message": {"role": "user", "content": brief}}
+    own.write_text(json.dumps(line) + "\n", encoding="utf-8")
+    return event(tool, {"file_path": "/a"}, APOLLO, agent_id) | {"transcript_path": str(transcript)}
+
+
+def launch(brief: str, builder: str = APOLLO, name: str = "") -> Event:
+    tool_input = {"subagent_type": builder, "prompt": brief} | ({"name": name} if name else {})
+    return event("Agent", tool_input, None, None)
+
+
+def message(to: str) -> Event:
+    return event("SendMessage", {"to": to, "message": "continue"}, None, None)
+
+
+def reason_of(decision: Event) -> str:
+    return str(decision.get("hookSpecificOutput", {}).get("permissionDecisionReason", ""))
+
+
+def says_the_two_exits(decision: Event) -> bool:
+    return denied(decision) and all(part in reason_of(decision) for part in (
+        "[plan-budget]", "re-slice what remains into new plans", "escalate to the person"))
+
+
+def plan_clocks(hook: ModuleType) -> list[Case]:
+    """#662/AC-1, for #536 AC-1 and AC-2: one clock per plan, across its runs."""
+    def second_run(brief: str, relaunch: str) -> Callable[[Path], Event]:
+        def run(root: Path) -> Event:
+            clock = Clock(hook, root / "state").started(agent_run(root, "run-1", brief))
+            clock.at(20, agent_run(root, "run-2", relaunch))
+            return clock.at(PAST, agent_run(root, "run-2", relaunch))
+        return run
+
+    def stop_report(root: Path) -> bool:
+        reason = reason_of(second_run(BRIEF, BRIEF)(root))
+        return all(part in reason for part in ("NEEDS_APPROVAL", "what is done", "what remains", "why it overran"))
+
+    def within_budget(root: Path) -> bool:
+        clock = Clock(hook, root / "state").started(agent_run(root, "run-1", BRIEF))
+        return not denied(clock.at(BEFORE, agent_run(root, "run-2", BRIEF)))
+
+    def from_delegation(root: Path) -> bool:
+        clock = Clock(hook, root / "state").started(launch(BRIEF))
+        clock.at(10, agent_run(root, "run-1", BRIEF))
+        return denied(clock.at(PAST, agent_run(root, "run-1", BRIEF)))
+
+    def late_transcript(root: Path) -> bool:
+        clock = Clock(hook, root / "state").started(agent_run(root, "run-1", BRIEF))
+        clock.at(20, write(agent_id="run-2"))
+        return denied(clock.at(PAST, agent_run(root, "run-2", BRIEF)))
+
+    url = "https://github.com/acme/shop/issues/441"
+    same = [
+        ("bare, then by URL", BRIEF, f"Relaunch of the executor for plan {url} with findings."),
+        ("by URL, then bare", f"plan and criteria: {url} (read with gh)", BRIEF),
+        ("in prose with its repository", "Implement plan #441 of repository acme/shop.", f"- `plan`: {url}"),
+        ("by branch alone", BRIEF, "branch: feat/441-quote\nPush what is committed."),
+        ("by a branch inside a sentence", BRIEF, "Small fix on branch feat/441-quote (base branch feat/439-x)."),
+        ("by branch, its repository in a URL", f"plan: {url}", f"branch: feat/441-quote\nPush-only run, see {url}"),
+        ("among other issues", "Story #440.\nplan: acme/shop#441\nbase: feat/439-x (plan #439)", BRIEF),
+    ]
+    other = [
+        ("another number", BRIEF, BRIEF.replace("441", "442")),
+        ("the same number in another repository", f"plan: {url}", "plan: acme/blog#441"),
+        ("a restack of several plans", BRIEF, "Restack plans #442 and #443, after plan #441 merged."),
+        ("the plan above it", BRIEF, "Fix on base branch feat/441-quote, branch feat/442-next."),
+        ("the same number and branch in another repository", f"plan: {url}",
+         "branch: feat/441-x\nPush-only run, see https://github.com/acme/blog/issues/441"),
+        ("no plan named", BRIEF, "write a Fibonacci function"),
+    ]
+    cases: list[Case] = [
+        (f"#662/AC-1 a second run past the plan's budget is refused, named {label}",
+         lambda root, a=first, b=second: denied(second_run(a, b)(root)))
+        for label, first, second in same
+    ]
+    cases += [
+        (f"#662/AC-1 a fresh clock for {label}",
+         lambda root, a=first, b=second: not denied(second_run(a, b)(root)))
+        for label, first, second in other
+    ]
+    return cases + [
+        ("#662/AC-1 the second run is asked for the stop report", stop_report),
+        ("#662/AC-1 a second run inside the plan's budget writes", within_budget),
+        ("#662/AC-1 the clock starts at the delegation", from_delegation),
+        ("#662/AC-1 a brief not yet readable is read at the next call", late_transcript),
+    ]
+
+
+def coordinators(hook: ModuleType) -> list[Case]:
+    """#662/AC-1, for #536 AC-3: the plan's clock stops its coordinator too."""
+    def after(call: Event, who: Event, *between: Event) -> Callable[[Path], Event]:
+        def run(root: Path) -> Event:
+            clock = Clock(hook, root / "state").started(launch(BRIEF) | who)
+            for step_call in between:
+                clock.at(BEFORE, step_call | who)
+            return clock.at(PAST, call | who)
+        return run
+
+    def by_command(command: str) -> Callable[[Path], bool]:
+        def check(root: Path) -> bool:
+            transcript = root / "s-1.jsonl"
+            text = f"<command-name>/ahrena:{command}</command-name>"
+            transcript.write_text(json.dumps({"type": "user", "message": {"content": text}}), encoding="utf-8")
+            return says_the_two_exits(after(write(None, None), {"transcript_path": str(transcript)})(root))
+        return check
+
+    def by_bound_role(root: Path) -> bool:
+        with mock.patch.dict(os.environ, {"AHRENA_ACTIVE_ROLE": "auto"}):
+            return says_the_two_exits(after(write(None, None), {})(root))
+
+    athena = {"agent_type": ATHENA_ROLE, "agent_id": "agent-a"}
+    shell = {command: event("Bash", {"command": command}) for command in (
+        "gh issue create --type Plan --body-file - <<'EOF'\nrest\nEOF", "git -C /p rebase main",
+        "gh pr create --fill && git -C /p push", "gh pr merge 7 --squash", "python3 build.py",
+        "gh issue view 1 > out.md")}
+    stopped = ("python3 build.py", "gh issue view 1 > out.md")
+    cases: list[Case] = [
+        (f"#662/AC-1 {role} as a subagent is stopped at the plan's ceiling",
+         lambda root, r=role: says_the_two_exits(
+             after(write(), {"agent_type": f"ahrena:{r}", "agent_id": "agent-c"})(root)))
+        for role in ("athena", "themis", "auto")
+    ]
+    cases += [
+        (f"#662/AC-1 a session opened with /{command} is stopped at the plan's ceiling", by_command(command))
+        for command in ("issue-tl", "round-tl", "round-pm")
+    ]
+    cases += [
+        (f"#662/AC-1 a coordinator past the ceiling {'cannot' if command in stopped else 'can'} run {command!r}",
+         lambda root, c=call, d=command in stopped: denied(after(c, athena)(root)) == d)
+        for command, call in shell.items()
+    ]
+    return cases + [
+        ("#662/AC-1 a session bound to Auto is stopped at the plan's ceiling", by_bound_role),
+        ("#662/AC-1 a session with no coordinator role is not stopped",
+         lambda root: not denied(after(write(None, None), {})(root))),
+        ("#662/AC-1 a coordinator that delegated a new plan has its fresh clock",
+         lambda root: not denied(after(write(), athena, launch(BRIEF.replace("441", "442")))(root))),
+        ("#662/AC-1 a coordinator that merged the plan is no longer on it",
+         lambda root: not denied(after(write(), athena, shell["gh pr merge 7 --squash"])(root))),
+    ]
+
+
+def relaunches(hook: ModuleType) -> list[Case]:
+    """#662/AC-1, for #536 AC-4: an exhausted plan is neither relaunched nor resumed."""
+    def then(call: Event, minutes: float = PAST) -> Callable[[Path], Event]:
+        def run(root: Path) -> Event:
+            clock = Clock(hook, root / "state").started(launch(BRIEF, name="quote"))
+            clock.at(1, agent_run(root, "run-1", BRIEF))
+            return clock.at(minutes, call)
+        return run
+
+    chronos = "ahrena-engineering-database:chronos"
+    resume_by_agent_tool = event("Agent", {"resume": "run-1", "prompt": "continue"}, None, None)
+    refused = [
+        ("a relaunch", launch(BRIEF)), ("a relaunch on another executor", launch(BRIEF, chronos)),
+        ("a resume by agent id", message("run-1")), ("a resume by agent name", message("quote")),
+        ("a resume through the Agent tool", resume_by_agent_tool),
+    ]
+    allowed = [
+        ("a relaunch before the ceiling", launch(BRIEF), BEFORE),
+        ("a resume before the ceiling", message("run-1"), BEFORE),
+        ("a new plan's launch", launch(BRIEF.replace("441", "442")), PAST),
+        ("a review of the exhausted plan", launch(BRIEF, ARGOS), PAST),
+        ("a message to another agent", message("reviewer"), PAST),
+    ]
+    cases: list[Case] = [
+        (f"#662/AC-1 {label} of an exhausted plan is refused with the two exits",
+         lambda root, c=call: says_the_two_exits(then(c)(root)))
+        for label, call in refused
+    ]
+    cases += [
+        (f"#662/AC-1 {label} goes through", lambda root, c=call, m=minutes: not denied(then(c, m)(root)))
+        for label, call, minutes in allowed
+    ]
+
+    def new_budget(root: Path) -> bool:
+        clock = Clock(hook, root / "state", {"AHRENA_PLAN_BUDGET_MINUTES": "5"}).started(launch(BRIEF))
+        return not denied(clock.at(4, launch(BRIEF))) and denied(clock.at(6, launch(BRIEF)))
+
+    return cases + [("#662/AC-1 AHRENA_PLAN_BUDGET_MINUTES sets the plan's budget", new_budget)]
+
+
 def failures_pass(hook: ModuleType) -> list[Case]:
     """A hook that cannot decide lets the call through."""
     def corrupt(root: Path) -> bool:
@@ -298,6 +493,7 @@ def failures_pass(hook: ModuleType) -> list[Case]:
 def main() -> int:
     hook = load_hook()
     cases = refusals(hook) + passes(hook) + untouched(hook) + budgets(hook) + definitions()
+    cases += plan_clocks(hook) + coordinators(hook) + relaunches(hook)
     cases += failures_pass(hook)
     failed = []
     for label, check in cases:
