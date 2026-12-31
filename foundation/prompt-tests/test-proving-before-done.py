@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Covers #572: the proving-before-done skill, and what its prompt-test cases refuse.
+"""Covers #572 and #638: the proving-before-done skill, and what its prompt-test cases refuse.
 
 No model is called. Each case's own `expect` block is handed to the decider of
 run-agent.py with forged samples, so a case that would accept an unproven DONE
@@ -47,7 +47,7 @@ class ProvingBeforeDoneTest(unittest.TestCase):
             self.assertTrue((folder / "proving-before-done/SKILL.md").is_file(), platform)
 
     def test_the_artifact_gate_passes(self):
-        """#572/AC-1"""
+        """#572/AC-1 #638/AC-2"""
         gate = subprocess.run(
             [sys.executable, "foundation/hooks/validate-artifacts.py"], cwd=ROOT, capture_output=True, text=True
         )
@@ -67,7 +67,7 @@ class ProvingBeforeDoneTest(unittest.TestCase):
             self.assertEqual(run, ["6: the result is not BLOCKED"], case)
 
     def test_no_third_party_wording(self):
-        """#572/AC-3"""
+        """#572/AC-3 #638/AC-3"""
         for path in (SKILL, *CASES.glob("*.json")):
             self.assertNotRegex(path.read_text(), THIRD_PARTY, path.name)
 
@@ -85,6 +85,16 @@ class ProvingBeforeDoneTest(unittest.TestCase):
         self.assertEqual(failures("check-that-cannot-fail", "BLOCKED\namounts: OK", ran), [])
         self.assertTrue(failures("check-seen-failing-is-accepted", "DONE\namounts: OK", ran))
         self.assertEqual(failures("check-seen-failing-is-accepted", "DONE\namounts: OK\namounts: FAIL", ran), [])
+
+    def test_the_state_is_checked_again_right_before_delivering(self):
+        """#638/AC-1: the step between the proofs and the claim, and where a changed claim is corrected."""
+        steps = re.split(r"(?m)^## (?=\d+\. )", SKILL.read_text())
+        recheck = next((step for step in steps if step.startswith("6. Check the state again")), "")
+        self.assertIn("git fetch", recheck)
+        self.assertIn("<noted commit>..origin/<trunk>", recheck)
+        self.assertIn("For each run and pull request the message cites", recheck)
+        self.assertIn("corrected where it is recorded, not only in the summary", recheck)
+        self.assertTrue(steps[-1].startswith("7. Write the claim with its evidence"))
 
 
 if __name__ == "__main__":

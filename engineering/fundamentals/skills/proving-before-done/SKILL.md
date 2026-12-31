@@ -10,13 +10,13 @@ references:
 
 # Proving before done
 
-You are about to claim a result. The output of this procedure is one evidence entry per claim, written in the same message as the claim, or a report that names the claims you could not prove. Do not write `DONE`, "fixed", "passing" or "ready" before step 6.
+You are about to claim a result. The output of this procedure is one evidence entry per claim, written in the same message as the claim, or a report that names the claims you could not prove. Do not write `DONE`, "fixed", "passing" or "ready" before step 7.
 
 ## 1. List the claims and the command that decides each
 
 Write down every statement the message will make about the work: each acceptance criterion, "the tests pass", "the bug is fixed", "it is merged". Beside each, name the one command whose output would be different if the statement were false. Take it from the brief, the plan's done command or the repository's own instructions, in that order.
 
-A narrower command does not decide a wider claim: a linter does not prove that the tests pass, and one test file does not prove the suite. A claim with no command that decides it is unproven; carry it to step 6 as such.
+A narrower command does not decide a wider claim: a linter does not prove that the tests pass, and one test file does not prove the suite. A claim with no command that decides it is unproven; carry it to step 7 as such.
 
 ## 2. Check a report of success against the diff
 
@@ -40,13 +40,27 @@ A command that reads a state instead of judging it (`git log`, a query for a pul
 
 Run each command in full, on the state you are handing back, after the last edit. This run is the **green**. A run from before the last edit, from an earlier turn or from someone else's report is not evidence for this claim: run it again.
 
+Note the commit each proof was taken at, and the trunk commit at that moment (`git rev-parse HEAD origin/<trunk>`, or the local trunk when there is no remote). For a proof read from the forge, it is the head commit of the run or pull request. Step 6 compares against them.
+
 ## 5. Read the output
 
-Read the exit code and the lines that decide, not only the last one. Look for the count of what ran: zero tests collected, zero files scanned, or a skipped suite is a check that did not run. If the output contradicts the claim, the claim is false; go back to the work, or report it at step 6.
+Read the exit code and the lines that decide, not only the last one. Look for the count of what ran: zero tests collected, zero files scanned, or a skipped suite is a check that did not run. If the output contradicts the claim, the claim is false; go back to the work, or report it at step 7.
 
 "Should", "probably", "seems to" and "I believe" mark a claim with no evidence. Do not soften the sentence: run the command, or report the claim as unproven.
 
-## 6. Write the claim with its evidence
+## 6. Check the state again right before delivering
+
+Trunk, runs and pull requests move while you work. Do this last, with only the message of step 7 after it. Read each thing once and wait for nothing: a run still in progress is reported as in progress.
+
+1. **Fetch again.** Run `git fetch`, without merging or pulling. With no remote, use the local trunk in place of `origin/<trunk>` below.
+2. **Compare the trunk.** List what landed since the trunk commit noted at step 4, with `git log --stat <noted commit>..origin/<trunk>`. If nothing landed, or nothing that touches a file the work changes or a check reads, the proofs stand. If something does, they are stale: merge the new trunk into a temporary copy, run steps 4 and 5 there and push nothing from it. Do that once: if trunk moves again meanwhile, name the trunk commit the proof stands at. When your own instructions tell you not to run the suite, read the checks the forge ran on a head that contains those commits instead; with none, the claim is unproven. A conflict makes "ready" false, and a revert of the work makes "merged" false.
+3. **Query the forge again.** For each run and pull request the message cites, read its state, conclusion and head commit now. A new head, a new conclusion, or a pull request closed or reopened since the proof means the claim is judged on what the forge shows now.
+
+A claim that changed is corrected where it is recorded, not only in the summary: the pull-request body, the issue, the plan or the file where this work wrote it. Correct it there now, when your instructions let you edit that place; otherwise name in the message the place, what it says and what it should say. If the correction edits a file a check reads, go back to step 4.
+
+If the fetch or a query fails, every claim that depends on it is unproven.
+
+## 7. Write the claim with its evidence
 
 Put the evidence in the message that makes the claim, in this shape, one entry per command, with both outputs quoted from the runs:
 
