@@ -51,7 +51,7 @@ TARGET_HEAD = re.compile(r"^[ \t>*_`-]*target[*_`]*:.*?\bhead\s+`?([0-9a-f]{7,40
 LOOP_LINE = re.compile(r"^[ \t>*_`-]*loop[*_`]*:.*$", re.I | re.M)
 LOOP_HEAD = re.compile(r"\bround\s+\d+(?:\s+of\s+\d+)?\s+(full review|request(?:ed)?[ -]changes|"
                        r"comment|approved?)\s+at\s+`?([0-9a-f]{7,40})\b", re.I)
-BRIEF_BOUND = re.compile(r"^[ \t]*max_rounds:[ \t]*(\d+)\b", re.M)
+BRIEF_BOUND = re.compile(r"^[ \t]*max_rounds:[ \t]*(\d{1,3})\b", re.M)
 HEADER = re.compile(r"^\[argos-round-budget\].*?\n\n", re.S)
 VERDICT_KIND = re.compile(r"verdict[*_`]*:[*_` \t]*(approve|comment|request[ -]changes)", re.I)
 

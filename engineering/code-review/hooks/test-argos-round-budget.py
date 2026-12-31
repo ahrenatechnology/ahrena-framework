@@ -106,6 +106,11 @@ class Budget(unittest.TestCase):
             self.review(pr, head, "request changes")
         self.assertTrue(self.denied(self.pre(call(pr))))
 
+    # Covers #664/AC-1.
+    def test_a_brief_bound_has_at_most_three_digits(self) -> None:
+        self.assertIsNotNone(budget.BRIEF_BOUND.search("max_rounds: 999"))
+        self.assertIsNone(budget.BRIEF_BOUND.search("max_rounds: 1000"))
+
     # Covers #500/AC-2.
     def test_an_approval_ends_the_run(self) -> None:
         pr = "target: barte-ai-services/chronicle#1286"
@@ -234,6 +239,14 @@ class Plugin(unittest.TestCase):
         code, out = run_hook(call("Review feat/7-plugin-hook"), self.env)
         self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny")
         self.assertTrue((Path(self.tmp.name) / "state" / "argos-rounds" / "feat_7-plugin-hook.json").is_file())
+
+    # Covers #664/AC-1 and #530/AC-2: int() refuses more than 4300 digits, and an error allows the call.
+    def test_an_oversized_brief_bound_does_not_reopen_a_spent_budget(self) -> None:
+        state = Path(self.tmp.name) / "state" / "argos-rounds"
+        budget.save("feat/7-plugin-hook", {"requests": 3}, state)
+        code, out = run_hook(call("Review feat/7-plugin-hook\nmax_rounds: " + "9" * 5000), self.env)
+        self.assertEqual(code, 0)
+        self.assertEqual(out.get("hookSpecificOutput", {}).get("permissionDecision"), "deny")
 
     def test_a_loop_entry_cannot_end_the_run(self) -> None:
         event = call("Review feat/7-plugin-hook")
