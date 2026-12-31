@@ -32,8 +32,16 @@ the next. Something is removed only when all of this holds:
     its commits  the thing's own commit is the head that pull request merged,
                  or an ancestor of it. Commits made later, or under a name used
                  before, are not covered
-    its files    a worktree has no change and no untracked file. Files git
-                 ignores are not looked at, and go with the worktree
+    its place    a worktree sits under the folder the framework declares for
+                 them, and its folder is still that worktree, with no other
+                 worktree in it
+    its files    a worktree has no change and no file that was never committed,
+                 ignored by git or not, because nothing tells who wrote it. A
+                 repository inside it counts as such a file. Only what is in a
+                 recorded output is not looked at and goes with the worktree, a
+                 repository fetched there included; a tracked file changed in
+                 an output still counts. A submodule keeps the worktree, which
+                 git would then remove only by force
     a scratch    every recorded branch has landed, and the path still passes
                  what `record` asked of it, is reached through no link, and
                  holds no repository or worktree of the delivery's repositories
@@ -43,6 +51,19 @@ examined, and a branch checked out somewhere stays. The forge is asked through
 `gh`, at the address the record has for the remote. Installs, containers and
 processes are left where they are and reported as kept. The record stays, so
 that `check` can confirm the result.
+
+A worktree kept for its files is reported with their names, never their
+contents, and with the four choices: commit them, move them to the main
+checkout, delete them, or leave them. The script takes none of them. A worktree
+that nobody recorded and whose folder is gone is reported as `other:`, since
+looking stale does not make it the delivery's, and no entry but the recorded
+worktree's own is cleared from git.
+
+Between the look at the files and the removal there is a moment. Git looks once
+more at the start of the removal and refuses a change or an untracked file that
+came meanwhile. It does not see a file that git ignores, one in an output, or
+anything written once it has begun to delete: such a file goes with the
+worktree. End what writes there first.
 
 The record is one JSON file per delivery, `<home>/<delivery>.json`, readable by
 its owner alone. `<home>` is `$AHRENA_DELIVERY_HOME`, else
@@ -100,7 +121,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable, Iterator
+import unicodedata
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from typing import NamedTuple
 
@@ -117,6 +139,10 @@ CHANGE_TIMEOUT_SECONDS = 900
 """For what changes something: stopping a removal halfway leaves half a folder."""
 
 PULLS_ASKED = 100
+FILES_NAMED = 20
+SUBMODULE = "160000"
+"""The mode git's index gives a submodule."""
+
 RUNTIMES = ("docker", "podman")
 OWNERS = ("delivery", "host")
 CLOCKS = ("proc", "ps")
@@ -148,13 +174,18 @@ class Undecided(Exception):
 
 
 def attempt(command: list[str], env: dict[str, str] | None = None, patience: int = TIMEOUT_SECONDS) -> subprocess.CompletedProcess[str]:
-    """Run a command to its end, whatever its exit status."""
+    """Run a command to its end, whatever its exit status.
+
+    Its output is decoded as file names are, so a name that is not UTF-8 or has
+    a carriage return still leads to its file.
+    """
     try:
-        return subprocess.run(command, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=patience)
+        done = subprocess.run(command, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=patience)
     except subprocess.TimeoutExpired:
         raise Undecided(f"{command[0]} gave no answer in {patience} seconds") from None
     except OSError as error:
         raise Undecided(f"{command[0]} could not run: {error.strerror}") from None
+    return subprocess.CompletedProcess(command, done.returncode, os.fsdecode(done.stdout), os.fsdecode(done.stderr))
 
 
 def answer_of(done: subprocess.CompletedProcess[str]) -> str:
@@ -179,6 +210,15 @@ def git(folder: str | Path, *args: str) -> str:
     return answer_of(try_git(folder, *args))
 
 
+def names_from(folder: str, *args: str) -> list[str]:
+    """What git lists with -z. It skips a folder it cannot open with a warning only, so a warning is no answer."""
+    done = try_git(folder, *args)
+    listed = answer_of(done)
+    if done.stderr.strip():
+        raise Undecided(f"git: {done.stderr.strip().splitlines()[0]}")
+    return [name for name in listed.split("\0") if name]
+
+
 def root_of(repository: str) -> Path:
     """The main checkout of a common git directory; a bare repository is its own."""
     path = Path(repository)
@@ -190,8 +230,13 @@ def git_in(repository: str, *args: str) -> str:
 
 
 def change_in(repository: str, *args: str) -> None:
-    """A git command that changes something, given the time to finish it."""
-    answer_of(try_git(root_of(repository), f"--git-dir={repository}", *args, patience=CHANGE_TIMEOUT_SECONDS))
+    """A git command that changes something, given the time to finish it.
+
+    Git's own tidying up is off: after a fetch it may clear the entries of every
+    worktree whose folder is gone, whoever they belong to.
+    """
+    untidied = ("-c", "gc.auto=0", "-c", "maintenance.auto=false")
+    answer_of(try_git(root_of(repository), f"--git-dir={repository}", *untidied, *args, patience=CHANGE_TIMEOUT_SECONDS))
 
 
 def repository_of(folder: str) -> str:
@@ -245,6 +290,8 @@ def entry_problem(entry: object) -> str | None:
         value = entry.get(field)
         if type(value) is not wanted:
             return f"a {entry['kind']} entry has no usable {field}"
+        if wanted is list and not all(isinstance(item, str) for item in value):
+            return f"a {entry['kind']} entry has {field} that are not all text"
         if field in CHOICES and value not in CHOICES[field]:
             return f"a {entry['kind']} entry has {field} '{value}'"
     if entry["kind"] == "process" and not 1 < entry["pid"] <= MAX_PID:
@@ -400,6 +447,10 @@ def output_of(tree: Path, given: str) -> str:
     return inside.relative_to(tree).as_posix()
 
 
+def declared_folder(repository: str) -> Path:
+    return root_of(repository) / WORKTREE_DIR
+
+
 def worktree_entry(args: argparse.Namespace) -> dict:
     tree = Path(recordable_path(args.path)).resolve()
     repository = recordable_repository(str(tree))
@@ -407,7 +458,7 @@ def worktree_entry(args: argparse.Namespace) -> dict:
     top = Path(git(tree, "rev-parse", "--show-toplevel").rstrip("\n")).resolve()
     if top != tree or str(own) == repository:
         raise Undecided(f"{tree} is not the root of a linked worktree")
-    declared = root_of(repository) / WORKTREE_DIR
+    declared = declared_folder(repository)
     if args.created_by == "delivery" and declared not in tree.parents:
         raise Undecided(f"a worktree the delivery creates goes under {declared}, and {tree} does not; --created-by host if the host made it")
     outputs = sorted({output_of(tree, given) for given in args.output})
@@ -566,7 +617,7 @@ def state_of(entry: dict) -> tuple[str, str] | None:
     except Undecided as reason:
         return "unknown", f"{label(entry)}: {reason}"
     if entry.get("created_by") == "host":
-        return "host", f"{label(entry)}, left to the host that created it"
+        return "host", f"{label(entry)}, not the delivery's: left to the host that created it"
     return "left", label(entry)
 
 
@@ -704,25 +755,135 @@ def not_through_a_link(path: Path) -> None:
         raise Undecided("its path leads somewhere else than when it was recorded")
 
 
-def confirm_committed(path: str) -> None:
+def confirm_same_worktree(repository: str, path: str) -> None:
+    """Raise unless the folder is still that worktree, alone and free to go."""
+    not_through_a_link(Path(path))
+    recordable_path(path)
+    top = git(path, "rev-parse", "--show-toplevel").rstrip("\n")
+    if top != path or repository_of(path) != repository:
+        raise Undecided(f"the folder is no longer a worktree of {root_of(repository)}")
+    for other in trees_of(repository):
+        if other.path != path and exists(other.path) and holds(Path(path), Path(other.path)):
+            raise Undecided(f"another worktree is inside it: {other.path}")
+
+
+def spellings(tree: Path, output: str) -> set[str]:
+    """The names git may list an output under, empty when nothing is there.
+
+    The disk decides: one that ignores case or the form of an accent has several
+    names for one folder, and on another they are different folders.
+    """
+    if not exists(tree / output):
+        return set()
+
+    def alike(name: str) -> str:
+        return unicodedata.normalize("NFC", name).casefold()
+
+    on_disk = tree
+    for part in Path(output).parts:
+        wanted = os.lstat(on_disk / part)
+        same = [name for name in os.listdir(on_disk) if alike(name) == alike(part) and os.path.samestat(os.lstat(on_disk / name), wanted)]
+        on_disk = on_disk / (part if part in same or not same else same[0])
+    names = {output, on_disk.relative_to(tree).as_posix()}
+    composed = {unicodedata.normalize("NFC", name) for name in names}
+    return names | {name for name in composed if exists(tree / name) and (tree / name).parent.samefile((tree / output).parent)}
+
+
+def outputs_in(entry: dict) -> set[str]:
+    """The recorded outputs, read again: an edited record may name the whole worktree."""
+    tree, names = Path(entry["path"]), set()
+    for output in entry["outputs"]:
+        if output_of(tree, output) != output:
+            raise Undecided(f"the recorded output '{output}' is not the plain name of a folder in it")
+        names |= spellings(tree, output)
+    return names
+
+
+def within(name: str, outputs: Iterable[str]) -> bool:
+    return any(name.rstrip("/") == output or name.startswith(f"{output}/") for output in outputs)
+
+
+def repositories_in(path: str) -> list[str]:
+    """Folders with a .git of their own, which git leaves out when it is damaged.
+
+    Raises for a folder that cannot be read or emptied, where the removal would
+    stop halfway.
+    """
+
+    def unread(error: OSError) -> None:
+        raise Undecided(f"{error.filename} could not be read: {error.strerror}")
+
+    found = []
+    for folder, inner, files in os.walk(path, onerror=unread):
+        if (inner or files) and not os.access(folder, os.R_OK | os.W_OK | os.X_OK):
+            raise Undecided(f"{folder} cannot be emptied by this user")
+        if folder != path and ".git" in (*inner, *files):
+            found.append(f"{Path(folder).relative_to(path).as_posix()}/")
+    return found
+
+
+def shown(name: str) -> str:
+    """A file's name on one line, so that no name can pass for another line."""
+    return name if name.isprintable() else ascii(name)
+
+
+def choices(entry: dict, urgent: list[str], other: list[str]) -> str:
+    """What a worktree still holds and what may be done with it, one to a line."""
+    path, more = shlex.quote(entry["path"]), len(other) - FILES_NAMED
+    lines = [f"uncommitted work, {len(urgent) + len(other)} files; nothing was done with them", *urgent, *other[:FILES_NAMED]]
+    if more > 0:
+        lines.append(f"and {more} more, listed by: git -C {path} status --short --ignored --untracked-files=all")
+    lines += [
+        "choose what becomes of them, then run clean again:",
+        "  - commit them, and have that commit merged",
+        f"  - move them to the main checkout ({root_of(entry['repository'])})",
+        "  - delete them",
+        "  - leave them as is, and the worktree stays",
+    ]
+    return "\n    ".join(lines)
+
+
+def confirm_committed(entry: dict, outputs: set[str]) -> None:
     """Raise unless a worktree has nothing that only its folder holds.
 
     The settings that make git's own status leave something out are overruled:
-    untracked files it is told not to show, tracked files it is told not to
-    look at.
+    files it ignores, and tracked files it is told not to look at. An output is
+    exempt only for what was never committed.
     """
-    changed = git(path, "status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none").splitlines()
-    marked = [line for line in git(path, "ls-files", "-v", "-z").split("\0") if line]
-    unwatched = [line[2:] for line in marked if (line[0] == "S" or line[0].islower()) and exists(Path(path, line[2:]))]
-    if changed:
-        raise Undecided(f"uncommitted work, {len(changed)} files, the first being {changed[0][3:]}")
-    if unwatched:
-        raise Undecided(f"uncommitted work may be in {unwatched[0]}, which git is told not to look at")
+    path = entry["path"]
+    tracked = [line.split("\t", 1) for line in names_from(path, "ls-files", "-v", "-s", "-z")]
+    unwatched = [name for told, name in tracked if (told[0] == "S" or told[0].islower()) and exists(Path(path, name))]
+    status = ("status", "--porcelain", "-z", "--no-renames", "--untracked-files=no", "--ignore-submodules=none")
+    changed = [line[3:] for line in names_from(path, *status)]
+    others = [name for name in names_from(path, "ls-files", "--others", "-z") if not within(name, outputs)]
+    inner = {name for name in (*others, *repositories_in(path)) if name.endswith("/") and not within(name, outputs)}
+    urgent = [f"git is told not to look at: {shown(name)}" for name in unwatched]
+    urgent += [f"another repository: {shown(name)}" for name in sorted(inner)]
+    plain = [f"changed: {shown(name)}" for name in changed]
+    plain += [f"never committed: {shown(name)}" for name in others if name not in inner]
+    if urgent or plain:
+        raise Undecided(choices(entry, urgent, plain))
+    submodules = [name for told, name in tracked if told.split()[1] == SUBMODULE]
+    if submodules:
+        raise Undecided(f"it has the submodule {shown(submodules[0])}, and git removes such a worktree only by force")
 
 
-def remove_worktree(repository: str, path: str) -> None:
-    """Git looks for changes once more itself, untracked files included."""
-    change_in(repository, "-c", "status.showUntrackedFiles=all", "worktree", "remove", path)
+def ignore_line(name: str) -> bytes:
+    """The ignore line that means exactly this place, nothing in it read as a pattern."""
+    return os.fsencode("/" + re.sub(r"([\\*?\[\] ])", r"\\\1", name) + "\n")
+
+
+def remove_worktree(repository: str, path: str, outputs: Iterable[str]) -> None:
+    """Git looks for changes once more itself, untracked files included.
+
+    It is told to ignore the outputs, each by its exact place, so that they do
+    not stop it. Git deletes them with the worktree, a link as a link.
+    """
+    with tempfile.NamedTemporaryFile(prefix="outputs-") as ignored:
+        ignored.write(b"".join(map(ignore_line, outputs)))
+        ignored.flush()
+        looking = ("-c", "status.showUntrackedFiles=all", "-c", f"core.excludesFile={ignored.name}")
+        change_in(repository, *looking, "worktree", "remove", path)
 
 
 def delete_local_branch(entry: dict, examined: str) -> None:
@@ -739,14 +900,19 @@ def delete_remote_branch(entry: dict, examined: str) -> None:
 
 
 def clean_worktree(entry: dict, entries: list[dict]) -> None:
+    declared = declared_folder(entry["repository"])
+    if declared not in Path(entry["path"]).parents:
+        raise Undecided(f"not the delivery's: it is not under {declared}")
     tree = tree_of(entry)
     if not tree.branch:
         raise Undecided("it has no branch checked out, so no pull request can confirm its commits")
     confirm_landed(branch_in(tree, entry, entries), tree.head)
+    outputs: set[str] = set()
     if exists(tree.path):
-        not_through_a_link(Path(tree.path))
-        confirm_committed(tree.path)
-    remove_worktree(entry["repository"], tree.path)
+        confirm_same_worktree(entry["repository"], tree.path)
+        outputs = outputs_in(entry)
+        confirm_committed(entry, outputs)
+    remove_worktree(entry["repository"], tree.path, outputs)
 
 
 def clean_local_branch(entry: dict, entries: list[dict]) -> None:
@@ -830,14 +996,38 @@ def outcome_of(entry: dict, entries: list[dict]) -> tuple[str, str]:
     return "removed", line
 
 
+def leave_folder() -> None:
+    """Go to the record's folder: the one this was started in may be removed."""
+    folder = home()
+    os.environ["AHRENA_DELIVERY_HOME"] = str(folder)
+    os.chdir(folder)
+
+
+def stale_others(entries: list[dict]) -> list[str]:
+    """Worktrees that only look abandoned: their folder is gone, and nobody recorded them here."""
+    recorded = [entry for entry in entries if entry["kind"] == "worktree"]
+    paths, lines = {entry["path"] for entry in recorded}, []
+    for repository in sorted({entry["repository"] for entry in recorded}):
+        try:
+            stale = [tree.path for tree in trees_of(repository) if tree.path not in paths and not exists(tree.path)]
+        except Undecided as reason:
+            lines.append(f"worktrees of {root_of(repository)} could not be listed: {reason}")
+            continue
+        lines += [f"worktree {path}: not the delivery's: its folder is gone, but the record does not list it" for path in stale]
+    return lines
+
+
 def clean(delivery: str) -> int:
     entries = load(delivery)["entries"]
+    leave_folder()
     order = [*CLEAN, *(kind for kind in FIELDS if kind not in CLEAN)]
     kept = 0
     for entry in sorted(entries, key=lambda item: order.index(item["kind"])):
         word, line = outcome_of(entry, entries)
         kept += word == "kept"
         print(f"{word}: {line}", flush=True)
+    for line in stale_others(entries):
+        print(f"other: {line}")
     print(f"delivery {delivery}: {kept} kept of {len(entries)} recorded")
     return 1 if kept else 0
 
