@@ -1,0 +1,15 @@
+#!/bin/sh
+# Stands in for gh: answers `pr list` for one repository from pulls/<branch> beside the link it is called by.
+here="${0%/*}"
+if [ -f "$here/forge-down" ]; then echo "cannot reach the forge" >&2; exit 1; fi
+if [ "$1 $2" != "pr list" ]; then echo "only pr list is known here" >&2; exit 1; fi
+repository=""; head=""; state=""
+for word in "$@"; do
+  case "$word" in
+    --repo=*) repository="${word#--repo=}" ;;
+    --head=*) head="${word#--head=}" ;;
+    --state=*) state="${word#--state=}" ;;
+  esac
+done
+if [ "$repository" != "$(cat "$here/forge")" ] || [ "$state" != all ]; then echo "asked for $state of $repository" >&2; exit 1; fi
+if [ -f "$here/pulls/$head" ]; then cat "$here/pulls/$head"; else echo "[]"; fi
