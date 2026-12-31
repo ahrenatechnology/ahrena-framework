@@ -77,6 +77,9 @@ jobs:
       - name: Test the humanize command and the skill's triggers
         run: python3 foundation/prompt-tests/test-rewriting-ai-prose.py
 
+      - name: Test the proving-before-done cases
+        run: python3 -B foundation/prompt-tests/test-proving-before-done.py
+
       - name: Test the agency directive the installer writes
         run: python3 foundation/prompt-tests/test-agency-directive.py
 
