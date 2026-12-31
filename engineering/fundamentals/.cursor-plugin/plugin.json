@@ -1,7 +1,7 @@
 {
   "name": "ahrena-engineering-fundamentals",
   "displayName": "Ahrena Engineering",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "Language-agnostic engineering fundamentals: what justifies an abstraction, which structure must come out regardless, and the complexity signals a script can decide.",
   "author": { "name": "Ahrena Technology" },
   "homepage": "https://github.com/ahrenatechnology/ahrena-framework/tree/main/engineering/fundamentals",

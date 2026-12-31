@@ -10,7 +10,7 @@
     {
       "name": "ahrena-foundation",
       "description": "The self-hosting core: what an artifact is, where it lives, how it is named, and the skills that create the others. Every other plugin depends on this one.",
-      "version": "0.3.13",
+      "version": "0.3.14",
       "source": {
         "source": "git-subdir",
         "url": "https://github.com/ahrenatechnology/ahrena-framework.git",
@@ -31,7 +31,7 @@
     {
       "name": "ahrena-engineering-fundamentals",
       "description": "Language-agnostic engineering fundamentals: what justifies an abstraction, which structure must come out regardless, and the complexity signals a script can decide.",
-      "version": "0.1.7",
+      "version": "0.1.8",
       "source": {
         "source": "git-subdir",
         "url": "https://github.com/ahrenatechnology/ahrena-framework.git",
