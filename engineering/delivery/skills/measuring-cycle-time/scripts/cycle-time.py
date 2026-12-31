@@ -32,6 +32,9 @@ from typing import Any, Callable
 PHASES = ("development", "ci_wait", "review", "rounds", "approval_to_merge", "total")
 BUDGETS = {"development": 15, "ci_wait": 10, "review": 5, "total": 30}
 VERDICT_STATUS = "argos/verdict"
+# The check runs that are Argos's review where it runs in CI: its job, and the
+# verdict when it is published as a check run instead of a commit status.
+VERDICT_CHECKS = frozenset({"argos / argos", VERDICT_STATUS})
 MARKER = re.compile(
     r"<!-- ahrena-review:(?P<pr>[1-9][0-9]*):(?P<sha>[0-9a-f]{7,40})"
     r" verdict=(?P<verdict>approve|request-changes|comment) -->"
@@ -112,7 +115,7 @@ def reading(node: Json) -> tuple[str, datetime | None, datetime | None, str | No
         return "check", at, None if node.get("state") in PENDING else at, None
     finished = moment(node.get("completedAt"))
     # Where Argos runs in CI its job is the review, so it is not CI wait.
-    if (node.get("name") or "").lower().startswith("argos"):
+    if node.get("name") in VERDICT_CHECKS:
         return "verdict", finished, finished, VERDICTS.get(node.get("conclusion") or "")
     # The suite is created when the head is pushed, before any job starts.
     return "check", moment((node.get("checkSuite") or {}).get("createdAt")), finished, None

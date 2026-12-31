@@ -34,7 +34,7 @@ All in minutes, per merged pull request. A head is a commit the forge ran checks
 | approval_to_merge | the last approve verdict | the merge |
 | total | the first commit's author date | the merge |
 
-A verdict is read from the `argos/verdict` commit status, from the `<!-- ahrena-review:N:sha verdict=... -->` marker on a comment's first line, and, where Argos runs in CI, from a check run whose name starts with `argos` (success approves, failure requests changes); that check run counts as review, not as CI wait. A pull request with no verdict has review, rounds and approval to merge absent, never zero, and is left out of those phases' medians. A pull request with no checks has CI wait absent the same way.
+A verdict is read from the `argos/verdict` commit status, from the `<!-- ahrena-review:N:sha verdict=... -->` marker on a comment's first line, and, where Argos runs in CI, from a check run named exactly `argos / argos` or `argos/verdict` (success approves, failure requests changes); that check run counts as review, not as CI wait. Any other check, such as `argos hook tests`, counts as CI wait. A pull request with no verdict has review, rounds and approval to merge absent, never zero, and is left out of those phases' medians. A pull request with no checks has CI wait absent the same way.
 
 ## 3. Read the budgets
 
