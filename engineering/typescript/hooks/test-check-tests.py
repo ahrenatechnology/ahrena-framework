@@ -12,6 +12,11 @@ criterion it pins: #415/AC-1 (a unit counts as tested by a qualified sibling
 test, and the closed set of qualifiers), #415/AC-2 (a qualified test maps back
 to its unit) and #415/AC-3 (plain pairings behave as before).
 
+Covers #659/AC-4 with the argument cases below, which pass a path to the hook
+instead of walking the tree: #659/AC-1 (a spec under `e2e/` passed as the only
+argument), #659/AC-2 (walking its parent gives the same result) and #659/AC-3
+(every support directory applies to an argument path).
+
 Usage:
     python3 engineering/typescript/hooks/test-check-tests.py
 """
@@ -22,9 +27,13 @@ import sys
 
 sys.dont_write_bytecode = True
 
+import importlib.util  # noqa: E402
+import subprocess  # noqa: E402
+import tempfile  # noqa: E402
+from dataclasses import dataclass  # noqa: E402
 from pathlib import Path  # noqa: E402
 
-from harness import Case, case, main  # noqa: E402
+from harness import Case, case, main, problems_for, report_failure, write  # noqa: E402
 
 HOOK = Path(__file__).resolve().parent / "check-tests.py"
 
@@ -141,5 +150,82 @@ CASES: list[Case] = [
     ),
 ]
 
+SPEC = 'import { test } from "x";\ntest("a", () => {});\n'
+E2E = {"app/e2e/flow.spec.ts": SPEC}
+
+
+@dataclass
+class ArgumentCase:
+    """A case that runs the hook from `cwd` on one path, both relative to the throwaway tree."""
+
+    name: str
+    files: dict[str, str]
+    argument: str
+    expect: list[str]
+    ok: bool = False
+    cwd: str = "."
+
+
+def support_directories() -> list[str]:
+    """The hook's own set, so an entry added to it is covered here without an edit."""
+    spec = importlib.util.spec_from_file_location("check_tests", HOOK)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load {HOOK}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return sorted(module.SUPPORT_DIRECTORIES)
+
+
+SKIPPED = ["1 file(s), no failures"]
+
+ARGUMENT_CASES: list[ArgumentCase] = [
+    ArgumentCase("#659/AC-1 a spec under e2e passed as the only argument passes", E2E, "app/e2e/flow.spec.ts", SKIPPED, ok=True),
+    ArgumentCase("#659/AC-2 walking the parent of e2e gives the same result", E2E, "app", SKIPPED, ok=True),
+    *(
+        ArgumentCase(f"#659/AC-3 a {kind} under {name} passed as an argument passes", {path: content}, path, SKIPPED, ok=True)
+        for name in support_directories()
+        for kind, path, content in (("test", f"app/{name}/flow.spec.ts", SPEC), ("unit", f"app/{name}/deep/make.ts", FUNCTION))
+    ),
+    ArgumentCase(
+        "#659/AC-3 an argument outside the working directory is judged from its repository root",
+        {"repo/.git/HEAD": "", "repo/e2e/flow.spec.ts": SPEC, "elsewhere/keep.txt": ""},
+        "../repo/e2e/flow.spec.ts",
+        SKIPPED,
+        ok=True,
+        cwd="elsewhere",
+    ),
+    ArgumentCase(
+        "#659/AC-3 a support directory above the working directory exempts nothing",
+        {"fixtures/app/src/order.ts": FUNCTION},
+        "src/order.ts",
+        ["condition 1", "src/order.ts"],
+        cwd="fixtures/app",
+    ),
+    ArgumentCase("#659/AC-3 an orphan test in a source directory passed as an argument fails", {"src/order.test.ts": TEST}, "src/order.test.ts", ["condition 2"]),
+]
+
+
+def run_argument(item: ArgumentCase) -> tuple[int, str]:
+    with tempfile.TemporaryDirectory() as tmp:
+        write(Path(tmp), item.files)
+        command = [sys.executable, "-B", str(HOOK), item.argument]
+        result = subprocess.run(command, cwd=Path(tmp) / item.cwd, capture_output=True, text=True)
+        return result.returncode, result.stdout + result.stderr
+
+
+def argument_main(cases: list[ArgumentCase]) -> int:
+    failed = 0
+    for item in cases:
+        code, output = run_argument(item)
+        problems = problems_for(item.expect, item.ok, code, output)
+        if problems:
+            failed += 1
+            report_failure(item.name, problems, output)
+        else:
+            print(f"ok    {item.name}")
+    print(f"\n{failed} of {len(cases)} argument cases failed." if failed else f"\n{len(cases)} argument cases passed.")
+    return 1 if failed else 0
+
+
 if __name__ == "__main__":
-    sys.exit(main(HOOK, CASES))
+    sys.exit(max(main(HOOK, CASES), argument_main(ARGUMENT_CASES)))

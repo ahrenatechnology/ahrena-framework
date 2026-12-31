@@ -16,7 +16,9 @@ types, constants or re-exports holds none and owes no test. A declaration
 file, a configuration file (`*.config.ts`) and anything under a directory
 named in `SUPPORT_DIRECTORIES` is test support or tooling, not a unit. A test
 under such a directory exercises more than one unit by the rule's own
-definition, and is neither required nor checked against a sibling.
+definition, and is neither required nor checked against a sibling. A file
+passed as an argument is judged by its path from the working directory, or
+from its repository root when it is outside the working directory.
 
 Usage:
     python3 engineering/typescript/hooks/check-tests.py [path ...]
@@ -149,6 +151,15 @@ def check_file(path: Path, root: Path, base: Path, findings: list[Finding]) -> N
         findings.append(Finding(RULE, where, 1, f"holds a unit and has no test beside it; write {wanted} in the same folder"))
 
 
+def root_of(argument: Path, base: Path) -> Path:
+    """The directory an argument's folders are read from, so a file keeps the ones that make it test support."""
+    if argument.is_dir():
+        return argument
+    if argument.is_relative_to(base):
+        return base
+    return next((parent for parent in argument.parents if (parent / ".git").exists()), argument.parent)
+
+
 def main(argv: list[str]) -> int:
     roots = [Path(argument).resolve() for argument in argv[1:]] or [Path.cwd()]
     base = Path.cwd()
@@ -156,7 +167,7 @@ def main(argv: list[str]) -> int:
     checked = 0
     for root in roots:
         for path in walk([root], TYPESCRIPT):
-            check_file(path, root if root.is_dir() else root.parent, base, findings)
+            check_file(path, root_of(root, base), base, findings)
             checked += 1
     return report(findings, checked)
 
