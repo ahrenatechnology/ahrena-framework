@@ -1,25 +1,44 @@
 #!/usr/bin/env python3
-"""Stop a builder agent at its plan's time budget.
+"""Stop a plan's builders and its coordinator at the plan's time budget.
 
-A PreToolUse hook on every tool. It keeps one clock per builder invocation,
-started at the builder's first tool call, and once the budget has passed it
-refuses the builder's next write, telling it to commit and push what is done,
-then stop and return `NEEDS_APPROVAL` with a split of what remains into plans
-of under 30 minutes each, or `BLOCKED` when only the person can clear the
-cause, naming in either what is done, what remains and why it overran. What
-is done can still be kept: `git add`, `git commit`, `git push` and read-only
-commands go through.
+A PreToolUse hook on every tool. It keeps one clock per plan, on the wall,
+started when the plan is delegated and shared by every run of the plan, so a
+relaunch or a resume continues it. Once the budget has passed:
 
-1. A builder is a subagent whose `agent_type` ends in one of BUILDERS. Claude
-   Code passes `agent_type` and `agent_id` in a subagent's hook input; a call
-   with no `agent_id` is the main session, and is never timed.
-2. A write is Edit, Write, MultiEdit, NotebookEdit, or a Bash command with any
-   part that is not read-only, a `git add`, a `git commit` or a `git push`.
-3. The budget is AHRENA_PLAN_BUDGET_MINUTES, else 30 minutes.
+1. A builder's next write is refused, telling it to commit and push what is
+   done, then stop and return `NEEDS_APPROVAL` with a split of what remains
+   into plans of under 30 minutes each, or `BLOCKED` when only the person can
+   clear the cause, naming in either what is done, what remains and why it
+   overran. `git add`, `git commit`, `git push` and read-only commands go
+   through, so what is done can be kept.
+2. A coordinator's next write is refused, while the plan is the last one it
+   delegated and it has not merged it. Its `git` and `gh` commands go through:
+   they are how it re-slices the plan and lands what is done.
+3. Launching a builder on the plan, or resuming one of its builders, is refused
+   whoever asks. Both 2 and 3 name the two ways forward: re-slice what remains
+   into new plans, each with a fresh clock, or escalate to the person.
 
-State, per machine: one file per `agent_id` in $AHRENA_PLAN_BUDGET_DIR, else
-<config>/state/plan-budget/, <config> being $CLAUDE_CONFIG_DIR or ~/.claude.
-A hook that cannot read its input or its state lets the call through.
+Who is who. A builder is a subagent whose `agent_type` ends in one of BUILDERS;
+a call with no `agent_id` is the main session. A coordinator is an agent or a
+session whose role, read as `check-self-delegation.py` reads it, is one of
+COORDINATORS.
+
+Which plan. The plan is the issue a builder's brief names: in its `plan:` line,
+else in its branch `type/N-slug`, else after the word "plan". The brief is the
+Agent call's prompt, and for the builder itself the first message of its own
+transcript. A bare `#N` is the same plan as `owner/name#N`. A builder whose
+brief names no plan, or several, keeps a clock of its own, from its first tool
+call.
+
+A write is Edit, Write, MultiEdit, NotebookEdit, or a Bash command with any
+part that is not read-only, a `git add`, a `git commit` or a `git push`. The
+budget is AHRENA_PLAN_BUDGET_MINUTES, else 30 minutes.
+
+State, per machine, in $AHRENA_PLAN_BUDGET_DIR, else <config>/state/plan-budget/,
+<config> being $CLAUDE_CONFIG_DIR or ~/.claude: `plan-<N>[-<repository>].json`
+with the plan's start, `<agent_id>.json` with a builder's start and plan, and
+`current-<agent or session>.json` with the plan last delegated from there. A
+hook that cannot read its input or its state lets the call through.
 
 Usage (Claude Code passes the event on stdin):
     python3 check-plan-budget.py < EVENT.json
@@ -30,6 +49,7 @@ Standard library only.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -37,12 +57,16 @@ import shlex
 import sys
 import time
 from collections.abc import Mapping
+from itertools import islice
 from pathlib import Path
-from typing import Any
+from types import ModuleType
+from typing import Any, NamedTuple
 
 BUILDERS = ("apollo", "iris", "daedalus", "chronos", "clio", "mnemosyne", "helios")
+COORDINATORS = ("athena", "themis", "auto")
 DEFAULT_MINUTES = 30.0
-STALE_SECONDS = 2 * 24 * 3600
+STALE_SECONDS = 30 * 24 * 3600
+BRIEF_LINES = 20
 WRITE_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 READ_COMMANDS = {
     "ls", "cat", "head", "tail", "grep", "egrep", "fgrep", "rg", "wc", "pwd", "echo", "printf",
@@ -65,6 +89,12 @@ REDIRECTS = {">", ">>", ">|", "&>", "&>>"}
 GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
 HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)(\w+)\1")
 ASSIGNMENT = re.compile(r"^\w+=")
+REFERENCE = (r"(?:github\.com/(?P<url_repo>[\w.-]+/[\w.-]+)/issues/(?P<url_number>\d+)"
+             r"|(?P<repo>[\w.-]+/[\w.-]+)?#(?P<number>\d+))")
+PLAN_LINE = re.compile(rf"^\W*plan\b[^:\n]*:[^#\n]{{0,60}}?{REFERENCE}", re.IGNORECASE | re.MULTILINE)
+PLAN_BRANCH = re.compile(r"(?<!base )\bbranch\W+[a-z]+/(?P<number>\d+)-", re.IGNORECASE)
+PLAN_PROSE = re.compile(rf"\bplan(?P<several>s?)\b[^#\n]{{0,40}}?{REFERENCE}", re.IGNORECASE)
+REPOSITORY = re.compile(r"\brepo(?:sitory)?\b[:\s`]{1,3}([\w-][\w.-]*/[\w.-]*\w)(?![\w./-]*/)", re.IGNORECASE)
 
 
 def state_root(env: Mapping[str, str]) -> Path:
@@ -84,6 +114,29 @@ def budget_seconds(env: Mapping[str, str]) -> float:
 
 def is_builder(agent_type: str) -> bool:
     return agent_type.rsplit(":", 1)[-1].strip().lower() in BUILDERS
+
+
+def load_roles() -> ModuleType:
+    """check-self-delegation.py, which knows a caller's role and reads transcripts."""
+    path = Path(__file__).resolve().parent / "check-self-delegation.py"
+    spec = importlib.util.spec_from_file_location("check_self_delegation", path)
+    if spec is None or spec.loader is None:
+        raise OSError("the role reader cannot be loaded")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def plan_in(brief: str) -> tuple[str, str] | None:
+    """The number of the plan a brief names and its repository, empty when unsaid."""
+    found = PLAN_LINE.search(brief) or PLAN_BRANCH.search(brief) or PLAN_PROSE.search(brief)
+    if not found or found.groupdict().get("several"):
+        return None
+    number = found.groupdict().get("url_number") or found.group("number")
+    said = [match["url_repo"] or match["repo"] for match in re.finditer(REFERENCE, brief)
+            if number in (match["url_number"], match["number"])]
+    said += REPOSITORY.findall(brief)
+    return number, next((repository for repository in said if repository), "").lower()
 
 
 def without_heredocs(command: str) -> str:
@@ -129,10 +182,15 @@ def redirects_to_file(words: list[str]) -> bool:
     return False
 
 
-def keeps_or_reads(words: list[str]) -> bool:
-    """Whether one simple command only reads, or keeps what is done in git."""
+def without_prefix(words: list[str]) -> list[str]:
     while words and (ASSIGNMENT.match(words[0]) or words[0] in ("time", "command")):
         words = words[1:]
+    return words
+
+
+def keeps_or_reads(words: list[str]) -> bool:
+    """Whether one simple command only reads, or keeps what is done in git."""
+    words = without_prefix(words)
     if not words or redirects_to_file(words):
         return not words
     name = Path(words[0]).name
@@ -159,22 +217,106 @@ def is_write(tool: str, tool_input: dict[str, Any]) -> bool:
         return False
 
 
+def coordinates(words: list[str]) -> bool:
+    """Whether one simple command reads, or re-slices or lands through git or gh."""
+    bare = without_prefix(words)
+    on_forge = bool(bare) and Path(bare[0]).name in ("git", "gh") and not redirects_to_file(bare)
+    return on_forge or keeps_or_reads(words)
+
+
+def merges(words: list[str]) -> bool:
+    bare = without_prefix(words)
+    return bool(bare) and Path(bare[0]).name == "gh" and bare[1:3] in (["pr", "merge"], ["stack", "merge"])
+
+
 def prune(root: Path, now: float) -> None:
     for state in root.glob("*.json"):
         if now - state.stat().st_mtime > STALE_SECONDS:
             state.unlink(missing_ok=True)
 
 
-def started_at(root: Path, agent_id: str, now: float) -> float | None:
-    """When this invocation's clock started, starting it now on its first call."""
-    path = root / (re.sub(r"[^\w.-]", "_", agent_id) + ".json")
-    if path.exists():
-        started = json.loads(path.read_text(encoding="utf-8")).get("started")
-        return float(started) if isinstance(started, (int, float)) else None
-    root.mkdir(parents=True, exist_ok=True)
-    prune(root, now)
-    path.write_text(json.dumps({"started": now}), encoding="utf-8")
-    return now
+class Clocks(NamedTuple):
+    """The clocks on this machine, one state file each, read at one instant."""
+
+    root: Path
+    now: float
+
+    def path(self, name: str) -> Path:
+        return self.root / (re.sub(r"[^\w.-]", "_", name) + ".json")
+
+    # Any: a state file is decoded JSON.
+    def read(self, name: str) -> dict[str, Any]:
+        path = self.path(name)
+        return dict(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else {}
+
+    def write(self, name: str, state: Mapping[str, float | str]) -> None:
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.path(name).write_text(json.dumps(state), encoding="utf-8")
+
+    def start(self, name: str, at: float) -> float:
+        """When this clock started, starting it at the given time on its first use."""
+        if self.path(name).exists():
+            return float(self.read(name)["started"])
+        self.root.mkdir(parents=True, exist_ok=True)
+        prune(self.root, self.now)
+        self.write(name, {"started": at})
+        return at
+
+    def plan_name(self, plan: tuple[str, str]) -> str:
+        """The plan's clock, matching a bare number to the repository already known for it."""
+        number, repository = plan
+        bare = f"plan-{number}"
+        if self.path(bare).exists():
+            return bare
+        if repository:
+            return f"{bare}-{repository.replace('/', '-')}"
+        known = sorted(self.root.glob(f"{bare}-*.json"), key=lambda path: path.stat().st_mtime)
+        return known[-1].stem if known else bare
+
+
+# Any: the hook event is decoded JSON from the harness.
+def brief_of(event: dict[str, Any], agent_id: str) -> str:
+    """The first message of a subagent's transcript, which is the brief that started it."""
+    session = Path(str(event.get("transcript_path") or ""))
+    path = session.with_suffix("") / "subagents" / f"agent-{agent_id}.jsonl" if session.name else session
+    if not path.is_file():
+        return ""
+    roles = load_roles()
+    with path.open(encoding="utf-8") as stream:
+        texts = ("\n".join(roles.user_texts(line)) for line in islice(stream, BRIEF_LINES))
+        return next((text for text in texts if text), "")
+
+
+# Any: the hook event is decoded JSON from the harness.
+def builder_started(clocks: Clocks, event: dict[str, Any], agent_id: str) -> float:
+    """When the clock of a builder's plan started, or its own when its brief names no plan."""
+    own = clocks.start(agent_id, clocks.now)
+    name = str(clocks.read(agent_id).get("plan") or "")
+    if not name:
+        plan = plan_in(brief_of(event, agent_id))
+        if plan is None:
+            return own
+        name = clocks.plan_name(plan)
+        clocks.write(agent_id, {"started": own, "plan": name})
+    return clocks.start(name, own)
+
+
+# Any: the hook event is decoded JSON from the harness.
+def handed_to(clocks: Clocks, event: dict[str, Any]) -> str:
+    """The clock of the builder a call launches or resumes, or an empty string."""
+    tool, args = event.get("tool_name"), event.get("tool_input") or {}
+    if tool not in ("Agent", "Task", "SendMessage"):
+        return ""
+    resumed = str(args.get("to" if tool == "SendMessage" else "resume") or "")
+    if resumed:
+        for holder in (resumed, f"{event.get('session_id')}-{resumed}"):
+            if clocks.path(holder).exists():
+                return str(clocks.read(holder).get("plan") or holder)
+        return ""
+    if not is_builder(str(args.get("subagent_type") or "")):
+        return ""
+    plan = plan_in(str(args.get("prompt") or ""))
+    return clocks.plan_name(plan) if plan else ""
 
 
 def refusal(minutes: float, budget: float) -> dict[str, Any]:  # Any: the hook's JSON reply
@@ -191,21 +333,70 @@ def refusal(minutes: float, budget: float) -> dict[str, Any]:  # Any: the hook's
     }}
 
 
+def exits(minutes: float, budget: float, refused: str) -> dict[str, Any]:  # Any: the hook's JSON reply
+    return {"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason": (
+            f"[plan-budget] This plan has run {minutes:.0f} minutes since it was delegated, every run "
+            f"counted, past its {budget:.0f}-minute budget, so {refused}. Take one of two ways forward: "
+            "re-slice what remains into new plans of under 30 minutes each, each with a fresh clock and "
+            "stacked on this plan's branch, or escalate to the person when only they can clear the "
+            "cause. git and gh commands still go through; give gh a body on stdin, not in a new file."),
+    }}
+
+
+# Any: the hook event and reply are decoded JSON for the harness.
+def hand_over(clocks: Clocks, event: dict[str, Any], budget: float) -> dict[str, Any]:
+    """Refuse a builder on an exhausted plan; otherwise note the plan its caller is now on."""
+    name = handed_to(clocks, event)
+    if not name:
+        return {}
+    spent = clocks.now - clocks.start(name, clocks.now)
+    if spent >= budget:
+        return exits(spent / 60, budget / 60, "it is neither relaunched nor resumed")
+    if name.startswith("plan-"):
+        session = event.get("session_id")
+        clocks.write(f"current-{event.get('agent_id') or session}", {"plan": name})
+        alias = (event.get("tool_input") or {}).get("name")
+        if alias:
+            clocks.write(f"{session}-{alias}", {"plan": name})
+    return {}
+
+
+# Any: the hook event and reply are decoded JSON for the harness.
+def coordinate(clocks: Clocks, event: dict[str, Any], budget: float) -> dict[str, Any]:
+    """Refuse a coordinator's write on the exhausted plan it delegated last."""
+    current = f"current-{event.get('agent_id') or event.get('session_id')}"
+    name = str(clocks.read(current).get("plan") or "")
+    if not name:
+        return {}
+    tool, args = str(event.get("tool_name", "")), event.get("tool_input") or {}
+    commands = segments(str(args.get("command", ""))) if tool == "Bash" else []
+    if any(merges(words) for words in commands):
+        clocks.path(current).unlink(missing_ok=True)
+        return {}
+    spent = clocks.now - clocks.start(name, clocks.now)
+    if spent < budget or not is_write(tool, args) or (commands and all(map(coordinates, commands))):
+        return {}
+    if load_roles().caller(event)[0] not in COORDINATORS:
+        return {}
+    return exits(spent / 60, budget / 60, "its coordinator writes nothing more on it")
+
+
 # Any: the hook event and reply are decoded JSON for the harness.
 def evaluate(event: dict[str, Any], env: Mapping[str, str], root: Path, now: float) -> dict[str, Any]:
     agent_id = str(event.get("agent_id") or "")
-    if not agent_id or not is_builder(str(event.get("agent_type") or "")):
-        return {}
+    clocks, budget = Clocks(root, now), budget_seconds(env)
     try:
-        started = started_at(root, agent_id, now)
-    except (OSError, ValueError, TypeError, AttributeError):
+        if not agent_id or not is_builder(str(event.get("agent_type") or "")):
+            return hand_over(clocks, event, budget) or coordinate(clocks, event, budget)
+        spent = now - builder_started(clocks, event, agent_id)
+    except (OSError, ValueError, TypeError, AttributeError, KeyError):
         return {}
-    budget = budget_seconds(env)
-    if started is None or now - started < budget:
+    if spent < budget or not is_write(str(event.get("tool_name", "")), event.get("tool_input") or {}):
         return {}
-    if not is_write(str(event.get("tool_name", "")), event.get("tool_input") or {}):
-        return {}
-    return refusal((now - started) / 60, budget / 60)
+    return refusal(spent / 60, budget / 60)
 
 
 def main() -> int:
