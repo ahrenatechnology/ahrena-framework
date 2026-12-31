@@ -193,6 +193,9 @@ jobs:
       - name: Test that the executors triage a failed check before editing
         run: python3 -B engineering/fundamentals/hooks/test-executor-ci-triage.py
 
+      - name: Test that the agents prove a claim before a done status
+        run: python3 -B engineering/fundamentals/hooks/test-agents-prove-before-done.py
+
       - name: Test the Terraform hook
         run: python3 engineering/terraform/hooks/test-check-terraform.py
 
