@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""What a delivery created on this machine, and whether any of it is still there.
+"""What a delivery created on this machine: record it, clean it, check it is gone.
 
 A delivery ends at the merge, and what it used stays: worktrees, branches,
 scratch folders, installs, containers, processes. Whoever creates one of them
 records it here, and the check compares the record with the machine.
 
     record   writes down one thing the delivery just created
+    clean    removes the recorded worktrees, branches and scratch folders once
+             the delivery's merge is on trunk
     check    names each recorded thing that is still there
 
 `record` takes only a thing that exists, because a mistyped name would later
@@ -16,6 +18,31 @@ keeps the outputs named before.
 when the machine, the remote or the container runtime could not be asked, and
 `host:` for a worktree the host created, which is the host's to remove and
 fails nothing. What the record does not list is never mentioned.
+
+`clean` goes through worktrees, then local branches, remote branches and
+scratch folders, and prints `removed:`, `gone:` for what was not there any
+more, `host:`, or `kept:` with the reason. One thing that is kept does not stop
+the next. Something is removed only when all of this holds:
+
+    the merge    the forge names a merged pull request of the branch, from the
+                 same repository, whose merge commit is on the remote's trunk
+                 as just fetched, and none that is open. A squash leaves the
+                 branch itself off trunk, so the merge commit is what is looked
+                 for there
+    its commits  the thing's own commit is the head that pull request merged,
+                 or an ancestor of it. Commits made later, or under a name used
+                 before, are not covered
+    its files    a worktree has no change and no untracked file. Files git
+                 ignores are not looked at, and go with the worktree
+    a scratch    every recorded branch has landed, and the path still passes
+                 what `record` asked of it, is reached through no link, and
+                 holds no repository or worktree of the delivery's repositories
+
+Nothing is forced: a branch is deleted only while it is still at the commit
+examined, and a branch checked out somewhere stays. The forge is asked through
+`gh`, at the address the record has for the remote. Installs, containers and
+processes are left where they are and reported as kept. The record stays, so
+that `check` can confirm the result.
 
 The record is one JSON file per delivery, `<home>/<delivery>.json`, readable by
 its owner alone. `<home>` is `$AHRENA_DELIVERY_HOME`, else
@@ -51,10 +78,11 @@ Usage:
     python3 delivery-cleanup.py record DELIVERY install PATH [--remove-command COMMAND]
     python3 delivery-cleanup.py record DELIVERY container NAME_OR_ID [--runtime docker|podman]
     python3 delivery-cleanup.py record DELIVERY process PID
+    python3 delivery-cleanup.py clean DELIVERY
     python3 delivery-cleanup.py check DELIVERY
 
-Exit status: 0 recorded, or nothing is left; 1 something is left; 2 refused, or
-something could not be decided and nothing is known to be left.
+Exit status: 0 recorded, or nothing is left; 1 something is left, or was kept;
+2 refused, or something could not be decided and nothing is known to be left.
 Standard library only; macOS and Linux.
 """
 
@@ -63,15 +91,18 @@ from __future__ import annotations
 import argparse
 import contextlib
 import fcntl
+import functools
 import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import NamedTuple
 
 SCHEMA = 1
 WORKTREE_DIR = Path(".claude/worktrees")
@@ -80,7 +111,12 @@ WORKTREE_DIR = Path(".claude/worktrees")
 DELIVERY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
 LOGIN = re.compile(r"(?<=://)[^/@]*@")
 MAX_PID = 2**31 - 1
+COMMIT = re.compile(r"[0-9a-f]{40,64}")
 TIMEOUT_SECONDS = 60
+CHANGE_TIMEOUT_SECONDS = 900
+"""For what changes something: stopping a removal halfway leaves half a folder."""
+
+PULLS_ASKED = 100
 RUNTIMES = ("docker", "podman")
 OWNERS = ("delivery", "host")
 CLOCKS = ("proc", "ps")
@@ -111,26 +147,36 @@ class Undecided(Exception):
     """The question has no answer: a refused input, or something that could not be asked."""
 
 
-def ask(command: list[str], env: dict[str, str] | None = None) -> str:
-    """The output of a command that has to succeed for its answer to count."""
+def attempt(command: list[str], env: dict[str, str] | None = None, patience: int = TIMEOUT_SECONDS) -> subprocess.CompletedProcess[str]:
+    """Run a command to its end, whatever its exit status."""
     try:
-        done = subprocess.run(
-            command, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=TIMEOUT_SECONDS
-        )
+        return subprocess.run(command, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=patience)
     except subprocess.TimeoutExpired:
-        raise Undecided(f"{command[0]} gave no answer in {TIMEOUT_SECONDS} seconds") from None
+        raise Undecided(f"{command[0]} gave no answer in {patience} seconds") from None
     except OSError as error:
         raise Undecided(f"{command[0]} could not run: {error.strerror}") from None
+
+
+def answer_of(done: subprocess.CompletedProcess[str]) -> str:
+    """The output of a command that has to succeed for its answer to count."""
     if done.returncode != 0:
         said = LOGIN.sub("", done.stderr.strip()) or f"exit {done.returncode}"
-        raise Undecided(f"{command[0]}: {said.splitlines()[0]}")
+        raise Undecided(f"{done.args[0]}: {said.splitlines()[0]}")
     return done.stdout
 
 
-def git(folder: str | Path, *args: str) -> str:
+def ask(command: list[str], env: dict[str, str] | None = None) -> str:
+    return answer_of(attempt(command, env))
+
+
+def try_git(folder: str | Path, *args: str, patience: int = TIMEOUT_SECONDS) -> subprocess.CompletedProcess[str]:
     """Git on one folder, whatever repository a calling git hook has set."""
     env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE")}
-    return ask(["git", "-C", str(folder), *args], {**env, "LC_ALL": "C", "GIT_TERMINAL_PROMPT": "0"})
+    return attempt(["git", "-C", str(folder), *args], {**env, "LC_ALL": "C", "GIT_TERMINAL_PROMPT": "0"}, patience)
+
+
+def git(folder: str | Path, *args: str) -> str:
+    return answer_of(try_git(folder, *args))
 
 
 def root_of(repository: str) -> Path:
@@ -141,6 +187,11 @@ def root_of(repository: str) -> Path:
 
 def git_in(repository: str, *args: str) -> str:
     return git(root_of(repository), f"--git-dir={repository}", *args)
+
+
+def change_in(repository: str, *args: str) -> None:
+    """A git command that changes something, given the time to finish it."""
+    answer_of(try_git(root_of(repository), f"--git-dir={repository}", *args, patience=CHANGE_TIMEOUT_SECONDS))
 
 
 def repository_of(folder: str) -> str:
@@ -456,10 +507,14 @@ def local_branch_left(entry: dict) -> bool:
     return local_tip(entry["repository"], entry["name"]) is not None
 
 
-def remote_branch_left(entry: dict) -> bool:
+def same_remote(entry: dict) -> None:
     now = address_of(entry["repository"], entry["remote"])
     if now != entry["remote_url"]:
         raise Undecided(f"remote {entry['remote']} was {entry['remote_url']} when recorded and is {now}")
+
+
+def remote_branch_left(entry: dict) -> bool:
+    same_remote(entry)
     return remote_tip(entry["repository"], entry["remote"], entry["name"]) is not None
 
 
@@ -528,10 +583,273 @@ def check(delivery: str) -> int:
     return 0
 
 
+# Whether it landed
+
+
+class Pull(NamedTuple):
+    """What the forge says of one pull request; merged_as is empty until it is."""
+
+    number: int
+    state: str
+    head: str
+    merged_as: str
+
+
+@functools.lru_cache(maxsize=None)
+def pulls_of(address: str, name: str) -> list[Pull]:
+    """The pull requests of a branch, newest first; a fork's branch is another."""
+    fields = "number,state,headRefName,headRefOid,isCrossRepository,mergeCommit"
+    command = ["gh", "pr", "list", f"--repo={address}", f"--head={name}", "--state=all", f"--limit={PULLS_ASKED}", f"--json={fields}"]
+    told = ask(command, {**os.environ, "GH_PROMPT_DISABLED": "1"})
+    try:
+        listed = json.loads(told)
+        own = [pull for pull in listed if pull["headRefName"] == name and not pull["isCrossRepository"]]
+        pulls = [Pull(int(p["number"]), p["state"], p["headRefOid"], (p["mergeCommit"] or {"oid": ""})["oid"]) for p in own]
+        readable = all(COMMIT.fullmatch(commit) for pull in pulls for commit in (pull.head, pull.merged_as or pull.head))
+    except (ValueError, KeyError, TypeError):
+        readable = False
+    if not readable or len(listed) >= PULLS_ASKED:
+        raise Undecided(f"what gh said of the pull requests of {name} could not be read in full")
+    return pulls
+
+
+def fetch(repository: str, remote: str, wanted: str) -> None:
+    """Bring one ref or commit here, leaving FETCH_HEAD to whoever uses the checkout."""
+    change_in(repository, "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules", remote, wanted)
+
+
+@functools.lru_cache(maxsize=None)
+def trunk_of(repository: str, remote: str) -> tuple[str, str]:
+    """Name and commit of the remote's default branch, its commits fetched."""
+    told = git_in(repository, "ls-remote", "--symref", remote, "HEAD")
+    named = re.search(r"^ref: refs/heads/(\S+)\tHEAD$", told, re.MULTILINE)
+    commit = re.search(r"^([0-9a-f]+)\tHEAD$", told, re.MULTILINE)
+    if not named or not commit:
+        raise Undecided(f"remote {remote} does not say which branch is its trunk")
+    fetch(repository, remote, f"refs/heads/{named[1]}")
+    return named[1], commit[1]
+
+
+def is_ancestor(entry: dict, commit: str, of: str) -> bool:
+    """Whether a commit is in the history of another, fetching what is not here."""
+    repository = entry["repository"]
+    root, where = root_of(repository), f"--git-dir={repository}"
+    for wanted in (commit, of):
+        if try_git(root, where, "cat-file", "-e", f"{wanted}^{{commit}}").returncode != 0:
+            fetch(repository, entry["remote"], wanted)
+    done = try_git(root, where, "merge-base", "--is-ancestor", commit, of)
+    return done.returncode == 0 if done.returncode in (0, 1) else bool(answer_of(done))
+
+
+def confirm_landed(entry: dict, tip: str | None) -> None:
+    """Raise the reason unless the branch, up to this commit, is merged on trunk."""
+    name, remote = entry["name"], entry["remote"]
+    if not remote:
+        raise Undecided("its repository had no remote when recorded, so no merge can be confirmed")
+    same_remote(entry)
+    trunk, trunk_tip = trunk_of(entry["repository"], remote)
+    if name == trunk:
+        raise Undecided(f"{name} is the trunk of {remote}")
+    pulls = pulls_of(entry["remote_url"], name)
+    still_open = [pull for pull in pulls if pull.state == "OPEN"]
+    if still_open:
+        raise Undecided(f"pull request #{still_open[0].number} is still open")
+    merged = [pull for pull in pulls if pull.state == "MERGED" and pull.merged_as]
+    if not merged:
+        raise Undecided(f"the forge has no merged pull request for {name}")
+    landed = [pull for pull in merged if is_ancestor(entry, pull.merged_as, trunk_tip)]
+    if not landed:
+        raise Undecided(f"the merge commit of pull request #{merged[0].number} is not on {remote}/{trunk}")
+    if tip and not any(tip == pull.head or is_ancestor(entry, tip, pull.head) for pull in landed):
+        raise Undecided(f"it has commits that pull request #{landed[0].number} did not merge")
+
+
+# Removing
+
+
+class Tree(NamedTuple):
+    path: str
+    head: str
+    branch: str
+
+
+def trees_of(repository: str) -> list[Tree]:
+    """The worktrees git lists, the main one included; branch is empty when detached."""
+    trees = []
+    for block in git_in(repository, "worktree", "list", "--porcelain").split("\n\n"):
+        said = dict(line.partition(" ")[::2] for line in block.splitlines())
+        if "worktree" in said:
+            trees.append(Tree(said["worktree"], said.get("HEAD", ""), said.get("branch", "").removeprefix("refs/heads/")))
+    return trees
+
+
+def branch_in(tree: Tree, entry: dict, entries: list[dict]) -> dict:
+    """The branch a worktree has checked out, as recorded or else at origin."""
+    for other in entries:
+        if other["kind"] in ("local-branch", "remote-branch") and (other["repository"], other["name"]) == (entry["repository"], tree.branch):
+            return other
+    return {"repository": entry["repository"], "name": tree.branch, "remote": "origin", "remote_url": address_of(entry["repository"], "origin")}
+
+
+def tree_of(entry: dict) -> Tree:
+    for tree in trees_of(entry["repository"]):
+        if tree.path == entry["path"]:
+            return tree
+    raise Undecided(f"git does not list it as a worktree of {root_of(entry['repository'])}")
+
+
+def not_through_a_link(path: Path) -> None:
+    """The place itself is what was recorded, not another one a link leads to."""
+    if not path.is_absolute() or str(path) != os.path.abspath(path) or path.resolve() != path:
+        raise Undecided("its path leads somewhere else than when it was recorded")
+
+
+def confirm_committed(path: str) -> None:
+    """Raise unless a worktree has nothing that only its folder holds.
+
+    The settings that make git's own status leave something out are overruled:
+    untracked files it is told not to show, tracked files it is told not to
+    look at.
+    """
+    changed = git(path, "status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none").splitlines()
+    marked = [line for line in git(path, "ls-files", "-v", "-z").split("\0") if line]
+    unwatched = [line[2:] for line in marked if (line[0] == "S" or line[0].islower()) and exists(Path(path, line[2:]))]
+    if changed:
+        raise Undecided(f"uncommitted work, {len(changed)} files, the first being {changed[0][3:]}")
+    if unwatched:
+        raise Undecided(f"uncommitted work may be in {unwatched[0]}, which git is told not to look at")
+
+
+def remove_worktree(repository: str, path: str) -> None:
+    """Git looks for changes once more itself, untracked files included."""
+    change_in(repository, "-c", "status.showUntrackedFiles=all", "worktree", "remove", path)
+
+
+def delete_local_branch(entry: dict, examined: str) -> None:
+    """Only while it is still at the commit examined."""
+    change_in(entry["repository"], "update-ref", "--no-deref", "-d", f"refs/heads/{entry['name']}", examined)
+    with contextlib.suppress(Undecided):
+        change_in(entry["repository"], "config", "--local", "--remove-section", f"branch.{entry['name']}")
+
+
+def delete_remote_branch(entry: dict, examined: str) -> None:
+    """Only while it is still at the commit examined: the lease is that condition."""
+    ref = f"refs/heads/{entry['name']}"
+    change_in(entry["repository"], "push", "--quiet", f"--force-with-lease={ref}:{examined}", entry["remote"], f":{ref}")
+
+
+def clean_worktree(entry: dict, entries: list[dict]) -> None:
+    tree = tree_of(entry)
+    if not tree.branch:
+        raise Undecided("it has no branch checked out, so no pull request can confirm its commits")
+    confirm_landed(branch_in(tree, entry, entries), tree.head)
+    if exists(tree.path):
+        not_through_a_link(Path(tree.path))
+        confirm_committed(tree.path)
+    remove_worktree(entry["repository"], tree.path)
+
+
+def clean_local_branch(entry: dict, entries: list[dict]) -> None:
+    tip = local_tip(entry["repository"], entry["name"])
+    confirm_landed(entry, tip)
+    for tree in trees_of(entry["repository"]):
+        if tree.branch == entry["name"]:
+            raise Undecided(f"it is checked out in {tree.path}")
+    if tip:
+        delete_local_branch(entry, tip)
+
+
+def clean_remote_branch(entry: dict, entries: list[dict]) -> None:
+    tip = remote_tip(entry["repository"], entry["remote"], entry["name"])
+    confirm_landed(entry, tip)
+    pushed_to = LOGIN.sub("", git_in(entry["repository"], "remote", "get-url", "--push", "--all", entry["remote"])).split("\n")[:-1]
+    if pushed_to != [entry["remote_url"]]:
+        raise Undecided(f"git pushes to {', '.join(pushed_to)} for this remote, not to the recorded address")
+    if tip:
+        delete_remote_branch(entry, tip)
+
+
+def confirm_all_landed(entries: list[dict]) -> None:
+    """Raise unless every branch the delivery used is merged, up to where it is now."""
+    branches = [(entry, local_tip(entry["repository"], entry["name"])) for entry in entries if entry["kind"] == "local-branch"]
+    for entry in (entry for entry in entries if entry["kind"] == "remote-branch"):
+        same_remote(entry)
+        branches.append((entry, remote_tip(entry["repository"], entry["remote"], entry["name"])))
+    for entry in (entry for entry in entries if entry["kind"] == "worktree"):
+        trees = [tree for tree in trees_of(entry["repository"]) if tree.path == entry["path"] and tree.branch]
+        branches += [(branch_in(tree, entry, entries), tree.head) for tree in trees]
+    if not branches:
+        raise Undecided("the record names no branch whose merge could be confirmed")
+    for entry, tip in branches:
+        try:
+            confirm_landed(entry, tip)
+        except Undecided as reason:
+            raise Undecided(f"the delivery has not landed: branch {entry['name']}: {reason}") from None
+
+
+def clean_scratch(entry: dict, entries: list[dict]) -> None:
+    path = Path(entry["path"])
+    if recordable_path(entry["path"]) != entry["path"]:
+        raise Undecided("its path leads somewhere else than when it was recorded")
+    for repository in {other["repository"] for other in entries if "repository" in other}:
+        for held in (repository, *(tree.path for tree in trees_of(repository))):
+            if holds(path, Path(held)):
+                raise Undecided(f"{held} is inside it")
+        if holds(Path(repository), path):
+            raise Undecided(f"it is inside {repository}")
+    confirm_all_landed(entries)
+    if path.is_symlink() or not path.is_dir():
+        path.unlink()
+    else:
+        shutil.rmtree(path)
+
+
+CLEAN: dict[str, Callable[[dict, list[dict]], None]] = {
+    "worktree": clean_worktree,
+    "local-branch": clean_local_branch,
+    "remote-branch": clean_remote_branch,
+    "scratch": clean_scratch,
+}
+"""In the order they go: a branch is free only once no worktree has it."""
+
+
+def outcome_of(entry: dict, entries: list[dict]) -> tuple[str, str]:
+    """What became of one thing, and the line that says it."""
+    state = state_of(entry)
+    if state is None:
+        return "gone", label(entry)
+    word, line = state
+    if word != "left":
+        return ("kept" if word == "unknown" else word), line
+    if entry["kind"] not in CLEAN:
+        return "kept", f"{line}: clean does not remove this kind"
+    try:
+        CLEAN[entry["kind"]](entry, entries)
+    except (Undecided, OSError) as reason:
+        return "kept", f"{line}: {reason}"
+    return "removed", line
+
+
+def clean(delivery: str) -> int:
+    entries = load(delivery)["entries"]
+    order = [*CLEAN, *(kind for kind in FIELDS if kind not in CLEAN)]
+    kept = 0
+    for entry in sorted(entries, key=lambda item: order.index(item["kind"])):
+        word, line = outcome_of(entry, entries)
+        kept += word == "kept"
+        print(f"{word}: {line}", flush=True)
+    print(f"delivery {delivery}: {kept} kept of {len(entries)} recorded")
+    return 1 if kept else 0
+
+
+ACTIONS: dict[str, Callable[[str], int]] = {"clean": clean, "check": check}
+
+
 def parser() -> argparse.ArgumentParser:
     top = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = top.add_subparsers(dest="action", required=True)
-    commands.add_parser("check").add_argument("delivery")
+    for action in ACTIONS:
+        commands.add_parser(action).add_argument("delivery")
     record = commands.add_parser("record")
     record.add_argument("delivery")
     kinds = record.add_subparsers(dest="kind", required=True)
@@ -558,8 +876,8 @@ def parser() -> argparse.ArgumentParser:
 def main(argv: list[str]) -> int:
     args = parser().parse_args(argv)
     try:
-        if args.action == "check":
-            return check(args.delivery)
+        if args.action in ACTIONS:
+            return ACTIONS[args.action](args.delivery)
         file_of(args.delivery)
         entry = {"kind": args.kind, **ENTRIES[args.kind](args)}
         add(args.delivery, entry)

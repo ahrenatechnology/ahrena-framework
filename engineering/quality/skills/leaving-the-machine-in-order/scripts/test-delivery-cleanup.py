@@ -3,13 +3,14 @@
 
 Every case builds its own machine in a temporary folder: a repository with a
 bare repository as its remote, a home folder, a state folder for the records
-and a stub container command on PATH. The stub is a link to fixtures/docker,
-because a temporary folder may be mounted so that nothing in it can run. The
-script runs as a subprocess on that machine, so the exit status and the message
-are what is tested. No case reads or writes the real state folder, and every
-process a case starts is ended before it returns.
+and a stub container command and a stub forge command on PATH. Each stub is a
+link into fixtures/, because a temporary folder may be mounted so that nothing
+in it can run. The script runs as a subprocess on that machine, so the exit
+status and the message are what is tested. No case reads or writes the real
+state folder or asks the real forge, and every process a case starts is ended
+before it returns.
 
-The behaviour is pinned against the criteria of #652:
+The behaviour is pinned against the criteria of #652 and #653:
 
     #652/AC-1  record stores each of the seven kinds, per delivery, outside
                the repository, a process with what tells it from a later one
@@ -18,6 +19,15 @@ The behaviour is pinned against the criteria of #652:
     #652/AC-3  check says nothing of what the record does not list
     #652/AC-4  a worktree entry says who created it and names its outputs
     #652/AC-5  these tests run in the validate workflow
+    #653/AC-1  after a landed delivery, clean leaves no worktree, branch or
+               scratch folder for check to name
+    #653/AC-2  a remote branch the forge deleted is confirmed gone and not
+               deleted again; one still there is deleted
+    #653/AC-3  uncommitted or unpushed work and commits not on trunk are kept,
+               with the reason
+    #653/AC-4  what the record does not list is untouched
+    #653/AC-5  nothing goes before the merge is confirmed on trunk
+    #653/AC-6  each of the three git deletions is in one named function
 
 Usage:
     python3 engineering/quality/skills/leaving-the-machine-in-order/scripts/test-delivery-cleanup.py
@@ -25,6 +35,7 @@ Usage:
 
 from __future__ import annotations
 
+import ast
 import contextlib
 import importlib.util
 import json
@@ -37,6 +48,7 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 from types import ModuleType
+from unittest import mock
 
 sys.dont_write_bytecode = True
 
@@ -48,7 +60,7 @@ KINDS = ["worktree", "local-branch", "remote-branch", "scratch", "install", "con
 CONTAINER = "c0ffee" + "0" * 58
 OTHER_CONTAINER = "decade" + "0" * 58
 
-DOCKER_STUB = HERE / "fixtures" / "docker"
+STUBS = {name: HERE / "fixtures" / name for name in ("docker", "gh")}
 
 
 class Machine:
@@ -75,14 +87,16 @@ class Machine:
         for role in ("AUTHOR", "COMMITTER"):
             self.env[f"GIT_{role}_NAME"] = "Sample"
             self.env[f"GIT_{role}_EMAIL"] = "sample@example.invalid"
-        self.git("init", "-q", "--bare", str(self.remote))
+        self.git("init", "-q", "--bare", "-b", "main", str(self.remote))
         self.git("init", "-q", "-b", "main")
         self.git("commit", "-q", "--allow-empty", "-m", "start")
         self.git("remote", "add", "origin", str(self.remote))
         self.git("push", "-q", "origin", "main")
-        (self.bin / "docker").symlink_to(DOCKER_STUB)
-        if not os.access(self.bin / "docker", os.X_OK):
-            raise AssertionError(f"{DOCKER_STUB} cannot run here, and the real docker is not to be asked")
+        for name, stub in STUBS.items():
+            (self.bin / name).symlink_to(stub)
+            if not os.access(self.bin / name, os.X_OK):
+                raise AssertionError(f"{stub} cannot run here, and the real {name} is not to be asked")
+        (self.bin / "forge").write_text(str(self.remote), encoding="utf-8")
         set_containers(self, f"{CONTAINER} sample", f"{OTHER_CONTAINER} other")
 
     def git(self, *args: str) -> str:
@@ -101,6 +115,9 @@ class Machine:
 
     def check(self, **env: str) -> tuple[int, str]:
         return self.run("check", DELIVERY, **env)
+
+    def clean(self, **env: str) -> tuple[int, str]:
+        return self.run("clean", DELIVERY, **env)
 
     def worktree(self, name: str, folder: Path | None = None) -> Path:
         path = (folder or self.repo / ".claude" / "worktrees") / name
@@ -574,6 +591,390 @@ def case_inside_a_git_hook() -> list[str]:
         return expect(m.check(GIT_DIR=str(m.remote), GIT_COMMON_DIR=str(m.remote)), 1, "left: local-branch feat/sample")
 
 
+# Cleaning
+
+
+def commit(m: Machine, tree: Path, name: str) -> str:
+    """Add a file to a worktree's branch and commit it."""
+    (tree / name).write_text(name, encoding="utf-8")
+    m.git("-C", str(tree), "add", name)
+    m.git("-C", str(tree), "commit", "-q", "-m", f"add {name}")
+    return m.git("-C", str(tree), "rev-parse", "HEAD")
+
+
+def in_remote(m: Machine, tree: str, parent: str) -> str:
+    """A commit made at the remote, which the repository has yet to fetch."""
+    return m.git("--git-dir", str(m.remote), "commit-tree", tree, "-p", parent, "-m", "made at the remote")
+
+
+def squash(m: Machine, head: str) -> str:
+    """Land a head on the remote's trunk as the forge does: one new commit."""
+    landed = in_remote(m, f"{head}^{{tree}}", "refs/heads/main")
+    m.git("--git-dir", str(m.remote), "update-ref", "refs/heads/main", landed)
+    return landed
+
+
+def add_pull(m: Machine, name: str, state: str, head: str, **fields: object) -> None:
+    """Make the forge know one more pull request of a branch, newest first."""
+    path = m.bin / "pulls" / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    known = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+    pull = {"number": 70 + len(known), "state": state, "headRefName": name, "headRefOid": head, "isCrossRepository": False, "mergeCommit": None}
+    path.write_text(json.dumps([{**pull, **fields}, *known]), encoding="utf-8")
+
+
+def merge(m: Machine, name: str, head: str) -> None:
+    add_pull(m, name, "MERGED", head, mergeCommit={"oid": squash(m, head)})
+
+
+def record_git(m: Machine, name: str = "sample") -> tuple[Path, str]:
+    """A worktree with one commit, its branch here and at the remote, recorded."""
+    tree = m.worktree(name)
+    head = commit(m, tree, f"{name}.txt")
+    m.git("push", "-q", "origin", f"feat/{name}")
+    m.record("worktree", tree, "--created-by", "delivery")
+    m.record("local-branch", f"feat/{name}", "--repository", m.repo)
+    m.record("remote-branch", f"feat/{name}", "--repository", m.repo)
+    return tree, head
+
+
+def record_scratch(m: Machine, name: str = "scratch") -> Path:
+    path = m.folder(name)
+    (path / "inner").mkdir()
+    (path / "inner" / "note").write_text("note", encoding="utf-8")
+    m.record("scratch", path)
+    return path
+
+
+def standing(m: Machine, tree: Path, scratch: Path, name: str = "feat/sample") -> list[str]:
+    """Which of the four things a delivery's clean removes are there."""
+    there = {
+        "worktree": tree.exists(),
+        "local-branch": bool(m.git("branch", "--list", name)),
+        "remote-branch": bool(m.git("ls-remote", "--heads", str(m.remote), f"refs/heads/{name}")),
+        "scratch": scratch.exists(),
+    }
+    return [kind for kind, present in there.items() if present]
+
+
+def expect_standing(m: Machine, tree: Path, scratch: Path, wanted: list[str]) -> list[str]:
+    now = standing(m, tree, scratch)
+    return [] if now == wanted else [f"{now} are there, not {wanted}"]
+
+
+def case_clean_landed() -> list[str]:
+    with machine() as m:
+        tree, head = record_git(m)
+        scratch, outside = record_scratch(m), m.folder("outside")
+        (outside / "kept").touch()
+        (scratch / "way-out").symlink_to(outside)
+        merge(m, "feat/sample", head)
+        code, output = m.clean()
+        found = expect((code, output), 0, *(f"removed: {kind} " for kind in KINDS[:4]))
+        kinds = [line.split()[1] for line in output.splitlines() if line.startswith("removed: ")]
+        if kinds != KINDS[:4]:
+            found.append(f"it removed in the order {kinds}")
+        found += expect_standing(m, tree, scratch, []) + expect(m.check(), 0, "in order")
+        if not (outside / "kept").exists():
+            found.append("it followed a link out of the scratch folder")
+        return found + expect(m.clean(), 0, *(f"gone: {kind} " for kind in KINDS[:4]))
+
+
+def case_clean_behind() -> list[str]:
+    """The forge merged a newer head than this machine has: all here is merged."""
+    with machine() as m:
+        tree, head = record_git(m)
+        scratch = record_scratch(m)
+        newer = in_remote(m, f"{head}^{{tree}}", head)
+        m.git("--git-dir", str(m.remote), "update-ref", "refs/heads/feat/sample", newer)
+        merge(m, "feat/sample", newer)
+        return expect(m.clean(), 0) + expect_standing(m, tree, scratch, [])
+
+
+def case_clean_stale_entry() -> list[str]:
+    """A folder deleted by hand: its own entry in git goes, another's stays."""
+    with machine() as m:
+        tree, head = record_git(m)
+        neighbour = m.worktree("neighbour")
+        merge(m, "feat/sample", head)
+        shutil.rmtree(tree)
+        shutil.rmtree(neighbour)
+        found = expect(m.clean(), 0, "removed: worktree") + expect(m.check(), 0)
+        listed = m.git("worktree", "list", "--porcelain")
+        return found if f"worktree {neighbour}" in listed else [*found, "another worktree's entry was cleared"]
+
+
+def case_clean_remote_once() -> list[str]:
+    for_each = []
+    for deleted_by_forge in (True, False):
+        with machine() as m:
+            tree, head = record_git(m)
+            merge(m, "feat/sample", head)
+            if deleted_by_forge:
+                m.git("--git-dir", str(m.remote), "update-ref", "-d", "refs/heads/feat/sample")
+            trace = m.root / "trace"
+            word = "gone" if deleted_by_forge else "removed"
+            for_each += expect(m.clean(GIT_TRACE=str(trace)), 0, f"{word}: remote-branch origin/feat/sample")
+            pushes = trace.read_text(encoding="utf-8").count("built-in: git push")
+            if pushes != (0 if deleted_by_forge else 1):
+                for_each.append(f"with the branch {word}, it pushed {pushes} times")
+            for_each += expect_standing(m, tree, m.root / "nowhere", [])
+    return for_each
+
+
+def case_clean_uncommitted() -> list[str]:
+    """Each kind of uncommitted work keeps the worktree, and only what needs it."""
+
+    def hide(m: Machine, tree: Path) -> None:
+        m.git("-C", str(tree), "update-index", "--assume-unchanged", "sample.txt")
+        (tree / "sample.txt").write_text("changed", encoding="utf-8")
+
+    changes = {
+        "a changed file": lambda m, tree: (tree / "sample.txt").write_text("changed", encoding="utf-8"),
+        "an untracked file": lambda m, tree: (tree / "new.txt").touch(),
+        "an untracked file git is told not to show": lambda m, tree: (
+            m.git("config", "status.showUntrackedFiles", "no"),
+            (tree / "new.txt").touch(),
+        ),
+        "a changed file git is told not to look at": hide,
+    }
+    found = []
+    for name, change in changes.items():
+        with machine() as m:
+            tree, head = record_git(m)
+            scratch = record_scratch(m)
+            merge(m, "feat/sample", head)
+            change(m, tree)
+            problems = expect(m.clean(), 1, f"kept: worktree {tree}: uncommitted", "kept: local-branch feat/sample", "checked out")
+            problems += expect_standing(m, tree, scratch, ["worktree", "local-branch"])
+            found += [f"{name}: {problem}" for problem in problems]
+    return found
+
+
+def case_clean_unpushed() -> list[str]:
+    """Commits past the merged head keep what holds them, here or at the remote."""
+    with machine() as m:
+        tree, head = record_git(m)
+        scratch = record_scratch(m)
+        merge(m, "feat/sample", head)
+        commit(m, tree, "later.txt")
+        says = "commits that pull request #70 did not merge"
+        found = expect(m.clean(), 1, f"kept: worktree {tree}: ", "kept: local-branch", says, "removed: remote-branch")
+        found += expect_standing(m, tree, scratch, ["worktree", "local-branch", "scratch"])
+    with machine() as m:
+        tree, head = record_git(m)
+        scratch = record_scratch(m)
+        merge(m, "feat/sample", head)
+        later = in_remote(m, f"{head}^{{tree}}", head)
+        m.git("--git-dir", str(m.remote), "update-ref", "refs/heads/feat/sample", later)
+        found += expect(m.clean(), 1, "removed: worktree", "removed: local-branch", "kept: remote-branch", says)
+        return found + expect_standing(m, tree, scratch, ["remote-branch", "scratch"])
+
+
+def case_clean_reused_name() -> list[str]:
+    """An older merged pull request says nothing of new work under its name."""
+    with machine() as m:
+        old = commit(m, m.worktree("old"), "old.txt")
+        m.git("push", "-q", "origin", "feat/old")
+        merge(m, "feat/sample", old)
+        tree, _ = record_git(m)
+        scratch = record_scratch(m)
+        found = expect(m.clean(), 1, "commits that pull request #70 did not merge")
+        return found + expect_standing(m, tree, scratch, KINDS[:4])
+
+
+def case_clean_detached() -> list[str]:
+    with machine() as m:
+        tree, head = record_git(m)
+        merge(m, "feat/sample", head)
+        m.git("-C", str(tree), "checkout", "-q", "--detach")
+        found = expect(m.clean(), 1, f"kept: worktree {tree}: it has no branch checked out")
+        return found if tree.exists() else [*found, "the worktree is gone"]
+
+
+def case_clean_moved_meanwhile() -> list[str]:
+    """A branch that moved after it was examined is not the one to delete."""
+    module, found = script_module(), []
+    with machine() as m, mock.patch.dict(os.environ, m.env, clear=True):
+        tree, examined = record_git(m)
+        later = commit(m, tree, "later.txt")
+        m.git("push", "-q", "origin", "feat/sample")
+        m.git("worktree", "remove", str(tree))
+        entry = entries_of(m)[1]
+        for delete in (module.delete_local_branch, module.delete_remote_branch):
+            try:
+                delete(entry, examined)
+                found.append(f"{delete.__name__} deleted a branch that had moved")
+            except module.Undecided:
+                pass
+        for place in (m.repo, m.remote):
+            if later not in m.git("ls-remote", str(place), "refs/heads/feat/sample"):
+                found.append(f"the later commit is gone from {place.name}")
+    return found
+
+
+def case_clean_only_recorded() -> list[str]:
+    """A neighbour that landed too, down to the same name's beginning, stays."""
+    with machine() as m:
+        neighbour = m.worktree("sample-two")
+        other = commit(m, neighbour, "two.txt")
+        m.git("push", "-q", "origin", "feat/sample-two")
+        merge(m, "feat/sample-two", other)
+        tree, head = record_git(m)
+        merge(m, "feat/sample", head)
+        code, output = m.clean()
+        found = expect((code, output), 0) + expect_standing(m, tree, m.root / "nowhere", [])
+        left = standing(m, neighbour, m.root / "nowhere", "feat/sample-two")
+        if left != KINDS[:3]:
+            found.append(f"of what was not recorded, only {left} are there")
+        return found + (["it names what was not recorded"] if "sample-two" in output else [])
+
+
+def case_clean_host_and_other_kinds() -> list[str]:
+    """The host's worktree is the host's, and no other kind is removed here."""
+    with machine() as m:
+        tree = m.worktree("hosted", m.root)
+        head = commit(m, tree, "hosted.txt")
+        m.git("push", "-q", "origin", "feat/hosted")
+        merge(m, "feat/hosted", head)
+        m.record("worktree", tree, "--created-by", "host")
+        found = expect(m.clean(), 0, f"host: worktree {tree}")
+        install, child = m.folder("installed-tool"), start_process(m)
+        m.record("install", install, "--remove-command", "tool uninstall")
+        m.record("container", "sample")
+        m.record("process", child.pid)
+        found += expect(m.clean(), 1, "kept: install", "kept: container", "kept: process")
+        return found if tree.exists() and install.exists() and child.poll() is None else [*found, "one of them is gone"]
+
+
+def case_clean_waits_for_the_merge() -> list[str]:
+    """Without a merge confirmed on trunk everything stays, scratch included."""
+
+    def off_trunk(m: Machine, head: str) -> None:
+        landed = in_remote(m, f"{head}^{{tree}}", "refs/heads/main")
+        m.git("--git-dir", str(m.remote), "update-ref", "refs/heads/release", landed)
+        add_pull(m, "feat/sample", "MERGED", head, mergeCommit={"oid": landed})
+
+    def reopened(m: Machine, head: str) -> None:
+        merge(m, "feat/sample", head)
+        add_pull(m, "feat/sample", "OPEN", head)
+
+    def down(m: Machine, head: str) -> None:
+        merge(m, "feat/sample", head)
+        (m.bin / "forge-down").touch()
+
+    def garbled(m: Machine, head: str) -> None:
+        merge(m, "feat/sample", head)
+        (m.bin / "pulls" / "feat/sample").write_text('[{"number": 70}]', encoding="utf-8")
+
+    states = {
+        "pull request #70 is still open": lambda m, head: add_pull(m, "feat/sample", "OPEN", head),
+        "pull request #71 is still open": reopened,
+        "no merged pull request": lambda m, head: None,
+        "no merged pull request for": lambda m, head: add_pull(m, "feat/sample", "CLOSED", head),
+        "no merged pull request for feat/sample": lambda m, head: add_pull(
+            m, "feat/sample", "MERGED", head, mergeCommit={"oid": squash(m, head)}, isCrossRepository=True
+        ),
+        "is not on origin/main": off_trunk,
+        "cannot reach the forge": down,
+        "could not be read": garbled,
+    }
+    found = []
+    for says, arrange in states.items():
+        with machine() as m:
+            tree, head = record_git(m)
+            scratch = record_scratch(m)
+            arrange(m, head)
+            problems = expect(m.clean(), 1, *(f"kept: {kind} " for kind in KINDS[:4]), says)
+            found += [f"{says}: {problem}" for problem in problems + expect_standing(m, tree, scratch, KINDS[:4])]
+    return found
+
+
+def case_clean_never_the_trunk() -> list[str]:
+    with machine() as m:
+        m.git("switch", "-q", "-c", "elsewhere")
+        head = m.git("rev-parse", "main")
+        add_pull(m, "main", "MERGED", head, mergeCommit={"oid": head})
+        m.record("local-branch", "main", "--repository", m.repo)
+        m.record("remote-branch", "main", "--repository", m.repo)
+        found = expect(m.clean(), 1, "kept: local-branch main", "kept: remote-branch origin/main", "trunk")
+        left = standing(m, m.root / "nowhere", m.root / "nowhere", "main")
+        return found if left == KINDS[1:3] else [*found, f"only {left} are there"]
+
+
+def case_clean_other_push_address() -> list[str]:
+    """A push that would go to another repository than the recorded one is not made."""
+    with machine() as m:
+        _, head = record_git(m)
+        merge(m, "feat/sample", head)
+        mirror = m.root / "mirror.git"
+        m.git("clone", "-q", "--bare", str(m.repo), str(mirror))
+        m.git("remote", "set-url", "--push", "origin", str(mirror))
+        found = expect(m.clean(), 1, "kept: remote-branch", "pushes to")
+        kept = m.git("ls-remote", "--heads", str(mirror), "refs/heads/feat/sample")
+        return found if kept else [*found, "the branch of another repository was deleted"]
+
+
+def case_clean_scratch_needs_a_landing() -> list[str]:
+    """With no branch in the record, no merge can be confirmed for a scratch folder."""
+    with machine() as m:
+        scratch = record_scratch(m)
+        found = expect(m.clean(), 1, "kept: scratch", "names no branch")
+        return found if scratch.exists() else [*found, "the scratch folder is gone"]
+
+
+def case_clean_guards_scratch() -> list[str]:
+    """An old or edited record does not lead the removal anywhere else.
+
+    The refused entries come before a good one, which still goes.
+    """
+    with machine() as m:
+        _, head = record_git(m)
+        merge(m, "feat/sample", head)
+        outside = record_scratch(m, "outside")
+        beside = m.worktree("beside", m.folder("holder"))
+        (m.root / "way").symlink_to(outside)
+        good, replaced = record_scratch(m), record_scratch(m, "replaced")
+        shutil.rmtree(replaced)
+        replaced.symlink_to(outside)
+        record = json.loads(m.record_file.read_text(encoding="utf-8"))
+        git_entries = [entry for entry in record["entries"] if entry["kind"] != "scratch"]
+        bad = [m.root / "home", m.root, m.state, m.repo, m.repo / ".git" / "hooks", m.root / "way" / "inner", beside.parent]
+        paths = [*map(str, bad), f"{good}/../outside", *map(str, (good, replaced))]
+        record["entries"] = [*git_entries, *({"kind": "scratch", "path": path} for path in paths)]
+        m.record_file.write_text(json.dumps(record), encoding="utf-8")
+        code, output = m.clean()
+        found = expect((code, output), 1, *(f"kept: scratch {path}: " for path in paths[:-2]), *(f"removed: scratch {path}" for path in paths[-2:]))
+        found += [f"{path} is gone" for path in (*bad, outside / "inner" / "note", beside / ".git") if not path.exists()]
+        return found + [f"{path} is still there" for path in (good, replaced) if os.path.lexists(path)]
+
+
+def case_clean_without_a_record() -> list[str]:
+    with machine() as m:
+        return expect(m.clean(), 2, "no record", DELIVERY)
+
+
+def case_deletions_have_one_home() -> list[str]:
+    """The git commands that delete are each written once, in their own function."""
+    wanted = {
+        "remove_worktree": ("worktree", "remove"),
+        "delete_local_branch": ("update-ref", "-d"),
+        "delete_remote_branch": ("push",),
+    }
+    homes: dict[str, list[tuple[str, ...]]] = {}
+    for function in ast.walk(ast.parse(SCRIPT.read_text(encoding="utf-8"))):
+        if not isinstance(function, ast.FunctionDef):
+            continue
+        calls = [node for node in ast.walk(function) if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)]
+        for call in (node for node in calls if node.func.id in ("git", "git_in", "try_git", "change_in", "ask", "attempt")):
+            words = {arg.value for arg in call.args if isinstance(arg, ast.Constant)}
+            homes.setdefault(function.name, []).extend(w for w in wanted.values() if words.issuperset(w))
+            if words & {"branch", "prune", "--force", "-D"}:
+                homes.setdefault(function.name, []).append(tuple(sorted(words)))
+    homes = {name: commands for name, commands in homes.items() if commands}
+    return [] if homes == {name: [words] for name, words in wanted.items()} else [f"the deletions are in {homes}"]
+
+
 def case_runs_in_ci() -> list[str]:
     path = Path(__file__).resolve().relative_to(WORKFLOW.parents[2]).as_posix()
     return [] if f"run: python3 {path}" in WORKFLOW.read_text(encoding="utf-8") else [f"validate.yml does not run {path}"]
@@ -602,6 +1003,24 @@ CASES = [
     ("a worktree is the delivery's only under the declared folder (#652/AC-4)", case_worktree_owner),
     ("the host's worktree does not fail the check (#652/AC-4)", case_host_worktree_is_the_hosts),
     ("a worktree's outputs are named, inside it (#652/AC-4)", case_outputs),
+    ("clean leaves nothing of a landed delivery (#653/AC-1)", case_clean_landed),
+    ("clean takes a branch that is behind its merged head (#653/AC-1)", case_clean_behind),
+    ("clean clears the entry of a worktree deleted by hand (#653/AC-1)", case_clean_stale_entry),
+    ("clean deletes a remote branch once, or not at all (#653/AC-2)", case_clean_remote_once),
+    ("clean keeps uncommitted work (#653/AC-3)", case_clean_uncommitted),
+    ("clean keeps commits the forge did not merge (#653/AC-3)", case_clean_unpushed),
+    ("clean keeps new work under a merged name (#653/AC-3)", case_clean_reused_name),
+    ("clean keeps a worktree with no branch (#653/AC-3)", case_clean_detached),
+    ("a branch that moved after it was examined stays (#653/AC-3)", case_clean_moved_meanwhile),
+    ("clean leaves alone what is not recorded (#653/AC-4)", case_clean_only_recorded),
+    ("clean leaves the host's worktree and the other kinds (#653/AC-4)", case_clean_host_and_other_kinds),
+    ("clean never deletes the trunk (#653/AC-4)", case_clean_never_the_trunk),
+    ("clean pushes only to the recorded address (#653/AC-4)", case_clean_other_push_address),
+    ("clean removes only a scratch folder's own path (#653/AC-4)", case_clean_guards_scratch),
+    ("clean waits for a merge confirmed on trunk (#653/AC-5)", case_clean_waits_for_the_merge),
+    ("a scratch folder waits for the merge too (#653/AC-5)", case_clean_scratch_needs_a_landing),
+    ("clean without a record is refused (#653/AC-5)", case_clean_without_a_record),
+    ("each git deletion is in one named function (#653/AC-6)", case_deletions_have_one_home),
     ("the validate workflow runs these tests (#652/AC-5)", case_runs_in_ci),
 ]
 
@@ -611,7 +1030,7 @@ def main() -> int:
     for name, case in CASES:
         try:
             problems = case()
-        except (AssertionError, OSError, subprocess.SubprocessError) as error:
+        except (AssertionError, AttributeError, OSError, subprocess.SubprocessError) as error:
             problems = [f"{type(error).__name__}: {error}"]
         if not problems:
             print(f"ok    {name}")
