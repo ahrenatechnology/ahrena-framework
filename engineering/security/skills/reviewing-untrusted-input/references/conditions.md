@@ -27,7 +27,7 @@ The conditions `reviewing-untrusted-input` applies. Each gives the state, how it
 
 - **State:** the server fetches a URL, or a host or port, taken from outside, or follows a redirect from one; the server redirects a browser to an outside-supplied location.
 - **Detect:** each outbound request and each redirect response. Follow the address back to its origin.
-- **Exempt:** an address looked up by key in the server's own configuration.
+- **Exempt:** an address looked up by key in the server's own configuration, when only the component's own team can write that configuration. Configuration another party writes (an installation, an operator, a pack, a feed) is not this condition's either: `reviewing-config-trust` reads it, as CFG-1 and CFG-2.
 - **Correct:** allow-list the destinations; resolve the host and refuse private, loopback and link-local ranges, after every redirect; for a browser redirect, accept a path on the same origin only.
 
 ### INP-5 Text rendered as markup

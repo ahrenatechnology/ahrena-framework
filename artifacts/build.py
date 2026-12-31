@@ -144,6 +144,7 @@ PAGES = {
             ("Segurança", "reviewing-access", "engineering/security/skills/reviewing-access/SKILL.md", "Rota access: autenticação, autorização, dono, webhook, cross-origin."),
             ("Segurança", "reviewing-sensitive-data", "engineering/security/skills/reviewing-sensitive-data/SKILL.md", "Rota sensitive-data: o que é logado, devolvido, guardado e cifrado."),
             ("Segurança", "reviewing-model-use", "engineering/security/skills/reviewing-model-use/SKILL.md", "Rotas language-models e agent-authority: prompt, saída de modelo, ferramenta, instrução plantada."),
+            ("Segurança", "reviewing-config-trust", "engineering/security/skills/reviewing-config-trust/SKILL.md", "Rota config-trust: valor de configuração escrito por outra parte, usado como endereço, caminho, link ou chave de um controle."),
             ("Prompts", "reviewing-prompts", f"{Q}/skills/reviewing-prompts/SKILL.md", "Rotas de instrução: texto que um modelo lê como instrução."),
             ("Linguagens", "reviewing-python", "engineering/python/skills/reviewing-python/SKILL.md", "Rota python."),
             ("Linguagens", "reviewing-typescript", "engineering/typescript/skills/reviewing-typescript/SKILL.md", "Rota typescript."),
