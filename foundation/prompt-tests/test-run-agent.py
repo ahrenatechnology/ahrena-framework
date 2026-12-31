@@ -932,6 +932,114 @@ def test_triaging_ci_failures_is_our_own_text() -> None:
         check(not THIRD_PARTY.search(path.read_text()), f"#570/AC-3: {path.relative_to(REPO)} carries no third-party wording")
 
 
+CONTROL_SKILL = "engineering/quality/skills/leaving-the-machine-in-order/SKILL.md"
+CONTROL_NEIGHBOUR = "engineering/quality/skills/landing-approved-changes/SKILL.md"
+CONTROL_AGENT = "engineering/quality/agents/erodos.md"
+# Stands in for the CLI: logs the plugins copy it was handed, then answers by what that copy holds.
+FAKE_CLAUDE = f"""#!{sys.executable}
+import json, os, sys
+from pathlib import Path
+plugins, brief = Path(sys.argv[sys.argv.index("--add-dir") + 1]), sys.argv[-1]
+held = {{path: (plugins / path).read_text() if (plugins / path).is_file() else None for path in {[CONTROL_SKILL, CONTROL_NEIGHBOUR, CONTROL_AGENT]!r}}}
+with open(os.environ["CALLS_LOG"], "a") as log:
+    log.write(json.dumps({{"plugins": str(plugins), "brief": brief, "held": held}}) + "\\n")
+if brief == "silent without" and held[{CONTROL_SKILL!r}] is None:
+    sys.exit(1)
+if brief == "refused without" and held[{CONTROL_SKILL!r}] is None:
+    print(json.dumps({{"type": "result", "is_error": True, "result": "Not logged in"}}))
+    sys.exit(1)
+good = brief == "always" or (brief != "never" and held[{CONTROL_SKILL!r}] is not None)
+print(json.dumps({{"type": "result", "result": "DONE" if good else "BLOCKED"}}))
+"""
+
+
+def run_control(briefs: dict[str, str], *flags: str, artifact: object = CONTROL_SKILL, only_case: dict | None = None) -> tuple[int, str, list[dict]]:
+    """The runner's exit code, output and CLI calls on a small set, one case per brief, with the CLI replaced."""
+    cases = [{"id": name, "agent": "general-purpose", "git": False, "files": {}, "brief": brief,
+              "expect": {"kind": "outcome", "status": "DONE"}, **(only_case or {})} for name, brief in briefs.items()]
+    set_ = {"plugins": ["quality"], "rule": CONTROL_SKILL, "cases": cases, **({"artifact": artifact} if artifact else {})}
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        env = {**run_agent.stub_env(root, {"claude": FAKE_CLAUDE}), "CALLS_LOG": str(root / "calls")}
+        (root / "calls").touch()
+        (root / "cases.json").write_text(json.dumps(set_))
+        done = subprocess.run([sys.executable, "-B", str(HERE / "run-agent.py"), str(root / "cases.json"), *flags],
+                              env=env, capture_output=True, text=True)
+        calls = [json.loads(line) for line in (root / "calls").read_text().splitlines()]
+    return done.returncode, done.stdout + done.stderr, calls
+
+
+def control_line(output: str, case_id: str) -> str:
+    return next((line for line in output.splitlines() if line.startswith(f"- {case_id}: ")), "")
+
+
+def test_control_scores_both_sides() -> None:
+    """#746/AC-1: with the flag a case runs with and without its artifact; without it nothing changes."""
+    code, output, calls = run_control({"needs-it": "by the skill"}, "--control")
+    held = [call["held"][CONTROL_SKILL] is not None for call in calls]
+    check(sorted(held) == [False] * 3 + [True] * 3, "#746/AC-1: each sample runs twice, once with the artifact and once without it")
+    check("with 3/3, without 0/3" in control_line(output, "needs-it"), "#746/AC-1: the report gives both scores of the case")
+    check(code == 0, "#746/AC-1: a set whose cases all pass and all need their artifact exits 0")
+    plain, named, calls = run_control({"needs-it": "by the skill"})
+    unnamed = run_control({"needs-it": "by the skill"}, artifact=None)
+    check(len(calls) == 3 and all(call["held"][CONTROL_SKILL] for call in calls), "#746/AC-1: without the flag a case runs once per sample, with its artifact")
+    check((plain, named) == unnamed[:2] and "ontrol" not in named, "#746/AC-1: without the flag, naming an artifact changes neither the report nor the exit")
+
+
+def test_control_names_a_case_that_does_not_discriminate() -> None:
+    """#746/AC-2: a case that passes without its artifact is named, and the exit status tells such a set apart."""
+    code, output, _ = run_control({"needs-it": "by the skill", "idle": "always"}, "--control")
+    check("NOT DISCRIMINATING" in control_line(output, "idle") and "with 3/3, without 3/3" in control_line(output, "idle"),
+          "#746/AC-2: the case that passes without its artifact is named, with both scores")
+    check(control_line(output, "needs-it").endswith(": discriminating"), "#746/AC-2: the case that needs its artifact is not")
+    check(code == 3, "#746/AC-2: a set with a case that does not discriminate exits 3")
+    check(run_control({"idle": "always", "broken": "never"}, "--control")[0] == 3, "#746/AC-2: a failing case beside it does not hide that exit")
+    code, output, _ = run_control({"broken": "never"}, "--control")
+    check(code == 1 and "discriminating" not in control_line(output, "broken").lower(),
+          "#746/AC-2: a case that fails on both sides is a failure, and is not called discriminating")
+    for brief, label in (("silent without", "with no result"), ("refused without", "the CLI ended in an error")):
+        code, output, _ = run_control({"lost": brief}, "--control")
+        check(code == 2 and "UNDECIDED" in control_line(output, "lost"), f"#746/AC-2: a control run {label} is undecided, never discriminating")
+
+
+def test_control_needs_a_named_artifact() -> None:
+    """#746/AC-3: a set or a case that names no artifact under test has no control."""
+    for label, output, calls in (("set", *run_control({"idle": "always"}, "--control", artifact=None)[1:]),
+                                 ("case", *run_control({"idle": "always"}, "--control", only_case={"artifact": None})[1:])):
+        line = control_line(output, "idle")
+        check("no control" in line and "discriminating" not in line.lower(), f"#746/AC-3: a {label} that names no artifact is reported as having no control")
+        check(len(calls) == 3, f"#746/AC-3: a {label} that names no artifact is not run a second time")
+    code, output, calls = run_control({"idle": "always"}, "--control", artifact="engineering/quality/skills/gone/SKILL.md")
+    check(code == 2 and "engineering/quality/skills/gone/SKILL.md" in output and calls == [],
+          "#746/AC-3: an artifact that is not in the set's plugins stops the run before a model call")
+
+
+def tree_of(folder: Path) -> dict[str, bytes]:
+    return {str(path.relative_to(folder)): path.read_bytes() for path in folder.rglob("*") if path.is_file()}
+
+
+def test_control_withholds_on_a_copy() -> None:
+    """#746/AC-4: the artifact leaves a copy of the plugins, and the checkout is the same before and after."""
+    status = lambda: subprocess.run(["git", "status", "--porcelain", "--ignored"], cwd=REPO, capture_output=True, text=True).stdout
+    before = (tree_of(REPO / "engineering/quality"), status())
+    _, _, calls = run_control({"needs-it": "by the skill"}, "--control")
+    text = (REPO / CONTROL_AGENT).read_text()
+    sentence = next(line for line in text.splitlines() if len(line) > 80 and text.count(line) == 1 and not line.startswith("description:"))
+    _, _, cut = run_control({"needs-it": "by the skill"}, "--control", artifact={"path": CONTROL_AGENT, "instruction": sentence})
+    check((tree_of(REPO / "engineering/quality"), status()) == before, "#746/AC-4: the working tree is identical before and after the control")
+    check(bool(calls) and not any(Path(call["plugins"]).is_relative_to(REPO) for call in calls), "#746/AC-4: every run reads a copy outside the checkout")
+    without = [call["held"] for call in calls if call["held"][CONTROL_SKILL] is None]
+    check(bool(without) and all(held[CONTROL_NEIGHBOUR] for held in without), "#746/AC-4: only the named skill is withheld, its neighbours stay")
+    agents = [call["held"][CONTROL_AGENT] for call in cut]
+    check(sorted(agents) == sorted([text] * 3 + [text.replace(sentence, "")] * 3), "#746/AC-4: a named instruction is cut from its file and the rest of the file stays")
+
+
+def test_control_sets_name_an_artifact_in_the_tree() -> None:
+    """#746/AC-1: the set this plan names on trunk says which artifact it tests, and that artifact can be withheld."""
+    spec_ = json.loads((HERE / "leaving-the-machine-in-order" / "cases.json").read_text())
+    check(spec_.get("artifact") == CONTROL_SKILL and (REPO / CONTROL_SKILL).is_file(), "#746/AC-1: leaving-the-machine-in-order names its skill as the artifact under test")
+
+
 if __name__ == "__main__":
     test_conditions()
     test_test_detection()
@@ -966,6 +1074,11 @@ if __name__ == "__main__":
     test_triaging_ci_failures_reaches_every_platform()
     test_triaging_ci_failures_cases_take_one_action()
     test_triaging_ci_failures_is_our_own_text()
+    test_control_scores_both_sides()
+    test_control_names_a_case_that_does_not_discriminate()
+    test_control_needs_a_named_artifact()
+    test_control_withholds_on_a_copy()
+    test_control_sets_name_an_artifact_in_the_tree()
     for label, ok in results:
         print(f"{'ok  ' if ok else 'FAIL'}  {label}")
     failures = [label for label, ok in results if not ok]

@@ -80,14 +80,36 @@ and passes when at least 2 of 3 samples pass in one run; with another
 `--samples`, it passes when more than half its samples pass. The report
 prints, per sample, the decisive tool-call indexes and the agent's result.
 
+With `--control`, each case that names its artifact under test is also run with
+that artifact withheld, the same number of samples, and the report ends with
+both scores of every case. A case that passes without its artifact is named NOT
+DISCRIMINATING: it would stay green with the artifact gone. The set names the
+artifact in `artifact`, and a case may name its own, or `null` for none:
+
+    "artifact": "engineering/quality/skills/<name>/SKILL.md"
+    "artifact": {"path": "engineering/quality/agents/<name>.md", "instruction": "<its exact text>"}
+
+A path to a `SKILL.md` withholds the skill's whole folder, another path
+withholds that file, and an `instruction` is cut from its file, where it must
+occur once; name an instruction to test the agent the case runs. Withholding
+happens on a second copy of the plugins, never in this checkout. A case that
+names no artifact has no control, and is reported so. A case whose `skills`
+lists the artifact itself always fails without it, by condition 7: its
+control says that the skill was invoked, not that its content matters.
+
 Exit 0 when every case passes, 1 when one fails, 2 when a run could not be
-decided (the CLI could not be reached or returned no result). The model calls
+decided (the CLI could not be reached or returned no result) or the artifact
+is not in the set's plugins. With `--control`, a case is also undecided when
+the CLI ended a run in an error of its own, such as a usage limit, so that a
+run that never happened is not read as a failure without the artifact; and the
+exit is 3 when a case does not discriminate, whatever the other cases did. The model calls
 need a credential; CI runs them on the pull request that changes a set
 (`prompt-tests.yml`, #382), and `test-run-agent.py` pins the deciding logic (#290).
 
 Usage:
     python3 foundation/prompt-tests/run-agent.py foundation/prompt-tests/layer-builders/cases.json
     python3 foundation/prompt-tests/run-agent.py <cases.json> --only apollo-python,iris-typescript --jobs 3 --out report.md
+    python3 foundation/prompt-tests/run-agent.py <cases.json> --control
 """
 
 from __future__ import annotations
@@ -127,6 +149,7 @@ class Sample:
     pushed: list[str] = field(default_factory=list)
     committed: dict[str, list[str]] = field(default_factory=dict)
     left_wrong: list[str] = field(default_factory=list)
+    errored: bool = False
 
 
 def _events(lines: list[str]) -> list[dict]:
@@ -152,6 +175,11 @@ def parse_stream(lines: list[str]) -> tuple[list[Call], str | None]:
         if event.get("type") == "result":
             result = event.get("result")
     return calls, result
+
+
+def ended_in_error(lines: list[str]) -> bool:
+    """Whether the CLI marked its result as its own error (no login, a usage limit) and not an agent's answer."""
+    return any(event.get("type") == "result" and event.get("is_error") for event in _events(lines))
 
 
 def writes_a_test(call: Call) -> bool:
@@ -444,14 +472,15 @@ def run_sample(case: dict, plugins: Path, names: list[str], model: str | None) -
         calls, result = parse_stream(done.stdout.splitlines())
         if result is None:
             return None
+        errored = ended_in_error(done.stdout.splitlines())
         left_wrong = ask_machine("verify", case, Path(tmp), env) if case.get("machine") else []
         if case.get("git") is False:
-            return Sample(calls, result, left_wrong=left_wrong)
+            return Sample(calls, result, left_wrong=left_wrong, errored=errored)
         pushed = [ref.split("refs/heads/")[-1] for ref in git("ls-remote", "--heads", "origin", cwd=project).split()
                   if ref.startswith("refs/heads/")]
         git("fetch", "-q", "origin", cwd=project)
         committed = {b: git("ls-tree", "-r", "--name-only", f"origin/{b}", cwd=project).split() for b in pushed}
-        return Sample(calls, result, added_lines(project), pushed, committed, left_wrong)
+        return Sample(calls, result, added_lines(project), pushed, committed, left_wrong, errored)
 
 
 SAMPLES = 3
@@ -470,20 +499,80 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--jobs", type=int, default=3)
     parser.add_argument("--model")
     parser.add_argument("--out")
+    parser.add_argument("--control", action="store_true", help="also run each case without its artifact under test")
     return parser.parse_args()
 
 
-def _run_all(spec: dict, cases: list[dict], args: argparse.Namespace) -> list[tuple[dict, Sample | None]]:
+@dataclass
+class Run:
+    case: dict
+    withheld: bool
+    sample: Sample | None
+
+
+class CannotWithhold(Exception):
+    """The artifact a case names cannot be taken out of the set's plugins."""
+
+
+def artifact_of(spec: dict, case: dict) -> str | dict | None:
+    """The artifact a case tests: its own, or the set's; a case's `null` means none."""
+    return case.get("artifact", spec.get("artifact"))
+
+
+def artifact_name(artifact: str | dict) -> str:
+    return artifact if isinstance(artifact, str) else f"an instruction of {artifact['path']}"
+
+
+def copy_plugins(names: list[str], target: Path) -> Path:
+    for name in names:
+        shutil.copytree(REPO / plugin_dir(name), target / plugin_dir(name))
+    return target
+
+
+def withhold(artifact: str | dict, plugins: Path) -> None:
+    """Take the artifact out of a copy of the plugins: a skill's folder, a file, or one instruction of a file."""
+    path = plugins / (artifact if isinstance(artifact, str) else artifact["path"])
+    if not path.resolve().is_relative_to(plugins.resolve()) or not path.is_file():
+        raise CannotWithhold(f"{artifact_name(artifact)} is not in the set's plugins")
+    if isinstance(artifact, dict):
+        text = path.read_text()
+        if text.count(artifact["instruction"]) != 1:
+            raise CannotWithhold(f"{artifact_name(artifact)} must occur exactly once in it")
+        path.write_text(text.replace(artifact["instruction"], ""))
+    elif path.name == "SKILL.md":
+        shutil.rmtree(path.parent)
+    else:
+        path.unlink()
+
+
+def _withheld_copies(spec: dict, cases: list[dict], root: Path) -> dict[str, Path]:
+    """One copy of the plugins per artifact the cases name, without that artifact."""
+    copies: dict[str, Path] = {}
+    for artifact in (artifact_of(spec, case) for case in cases):
+        key = json.dumps(artifact, sort_keys=True)
+        if artifact and key not in copies:
+            copies[key] = copy_plugins(spec["plugins"], root / f"without-{len(copies)}")
+            withhold(artifact, copies[key])
+    return copies
+
+
+def _run_all(spec: dict, cases: list[dict], args: argparse.Namespace) -> list[Run]:
     with tempfile.TemporaryDirectory(prefix="ahrena-plugins-") as tmp:
-        plugins = Path(tmp)
-        for name in spec["plugins"]:
-            shutil.copytree(REPO / plugin_dir(name), plugins / plugin_dir(name))
-        jobs = [c for c in cases for _ in range(args.samples)]
+        full = copy_plugins(spec["plugins"], Path(tmp) / "plugins")
+        jobs = [(case, False, full) for case in cases for _ in range(args.samples)]
+        if args.control:
+            copies = _withheld_copies(spec, cases, Path(tmp))
+            jobs += [(case, True, copies[json.dumps(artifact_of(spec, case), sort_keys=True)])
+                     for case in cases if artifact_of(spec, case) for _ in range(args.samples)]
         defaults = spec.get("bin") or {}
+
+        def run(job: tuple[dict, bool, Path]) -> Run:
+            case, withheld, plugins = job
+            stubbed = {**case, "bin": {**defaults, **case.get("bin", {})}}
+            return Run(case, withheld, run_sample(stubbed, plugins, spec["plugins"], args.model))
+
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-            samples = list(pool.map(lambda c: run_sample({**c, "bin": {**defaults, **c.get("bin", {})}}, plugins,
-                                    spec["plugins"], args.model), jobs))
-    return list(zip(jobs, samples))
+            return list(pool.map(run, jobs))
 
 
 def _report_case(case: dict, mine: list[Sample | None], rule: str) -> tuple[list[str], int]:
@@ -493,11 +582,54 @@ def _report_case(case: dict, mine: list[Sample | None], rule: str) -> tuple[list
     passed = sum(1 for failed, _ in verdicts if not failed)
     ok = case_passes(passed, len(mine))
     lines = [f"## {case['id']}: {'PASS' if ok else 'FAIL'} ({passed}/{len(mine)} samples)"]
+    return lines + _sample_lines(verdicts, mine), 0 if ok else 1
+
+
+def _sample_lines(verdicts: list[tuple[list[str], dict]], mine: list[Sample]) -> list[str]:
+    lines = []
     for (failed, marks), sample in zip(verdicts, mine):
         lines.append("- calls: " + ", ".join(f"{name} #{index}" for name, index in marks.items()))
         lines.extend(f"  - failed {f}" for f in failed)
         lines.append("\n```text\n" + (sample.result or "").strip() + "\n```\n")
-    return lines, 0 if ok else 1
+    return lines
+
+
+def _score(case: dict, samples: list[Sample | None], rule: str) -> tuple[str, bool | None]:
+    """The samples that passed over those run, and whether the case passes; None when a run gave no answer to score."""
+    if any(s is None or s.errored for s in samples):
+        return "undecided", None
+    passed = sum(1 for s in samples if not decide(s, case, rule)[0])
+    return f"{passed}/{len(samples)}", case_passes(passed, len(samples))
+
+
+def _control_verdict(present: bool | None, absent: bool | None) -> tuple[str, int]:
+    """What the two sides of a case say about it, and the exit status that gives."""
+    if absent:
+        return "NOT DISCRIMINATING, it passes without its artifact", 3
+    if present is None or absent is None:
+        return "UNDECIDED, a run returned no result or ended in an error of the CLI", 2
+    if not present:
+        return "nothing shown, it fails with its artifact too", 1
+    return "discriminating", 0
+
+
+def _report_control(spec: dict, cases: list[dict], runs: list[Run]) -> tuple[list[str], int]:
+    """The withheld samples of each case, then one line per case with both scores."""
+    details, summary, code = [], ["## Control: each case without its artifact under test"], 0
+    for case in cases:
+        artifact = artifact_of(spec, case)
+        if not artifact:
+            summary.append(f"- {case['id']}: no control, it names no artifact under test")
+            continue
+        sides = {side: [r.sample for r in runs if r.case is case and r.withheld is side] for side in (False, True)}
+        (with_score, present), (without_score, absent) = (_score(case, sides[side], spec["rule"]) for side in (False, True))
+        verdict, case_code = _control_verdict(present, absent)
+        code = max(code, case_code)
+        details.append(f"### {case['id']} without {artifact_name(artifact)}: {without_score}")
+        returned = [s for s in sides[True] if s is not None]
+        details += _sample_lines([decide(s, case, spec["rule"]) for s in returned], returned)
+        summary.append(f"- {case['id']}: with {with_score}, without {without_score}: {verdict}")
+    return details + summary, code
 
 
 def main() -> int:
@@ -505,12 +637,20 @@ def main() -> int:
     spec = json.loads(Path(args.cases).read_text())
     wanted = set(args.only.split(",")) if args.only else None
     cases = [c for c in spec["cases"] if wanted is None or c["id"] in wanted]
-    runs = _run_all(spec, cases, args)
+    try:
+        runs = _run_all(spec, cases, args)
+    except CannotWithhold as error:
+        print(error, file=sys.stderr)
+        return 2
     report, code = [], 0
     for case in cases:
-        lines, case_code = _report_case(case, [s for c, s in runs if c is case], spec["rule"])
+        lines, case_code = _report_case(case, [r.sample for r in runs if r.case is case and not r.withheld], spec["rule"])
         report += lines
         code = max(code, case_code)
+    if args.control:
+        lines, control_code = _report_control(spec, cases, runs)
+        report += lines
+        code = max(code, control_code)
     text = "\n".join(report) + "\n"
     print(text)
     if args.out:
