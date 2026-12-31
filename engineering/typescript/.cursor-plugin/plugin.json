@@ -1,7 +1,7 @@
 {
   "name": "ahrena-engineering-typescript",
   "displayName": "Ahrena Engineering TypeScript",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "TypeScript and the JavaScript beside it: rules for strict typing, promises, one-way module boundaries, runtime validation at the edge and a test beside each module, each with a dependency-free hook; docs on toolchain, libraries, layout, errors, async and sensitive data; skills to write, review and debug TypeScript, which Apollo and the other executors load for the TypeScript they write.",
   "author": {
     "name": "Ahrena Technology"
