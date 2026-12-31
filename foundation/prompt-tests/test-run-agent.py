@@ -842,6 +842,53 @@ TRIAGE_SKILL = REPO / "engineering" / "fundamentals" / "skills" / "triaging-ci-f
 THIRD_PARTY = re.compile(r"licen[cs]e|\bnotice\b|copyright|derived from", re.IGNORECASE)
 
 
+MISTAKES_SKILL = REPO / "engineering" / "fundamentals" / "skills" / "designing-out-mistakes"
+TYPED_SHIP = "class PaidOrder:\n    id: str\n\ndef ship(order: PaidOrder, tracking_code: str) -> ShippedOrder: ...\n"
+GUARDED_SHIP = "class Order:\n    paid: bool\n\ndef ship(order: Order, tracking_code: str) -> None:\n    if not order.paid: raise NotPaid\n"
+TYPED_REFUND = "def refund(payment_id: PaymentId, order_id: OrderId, amount: Cents) -> str: ...\n"
+SWAPPABLE_REFUND = "def refund(payment_id: str, order_id: str, amount_cents: int) -> str: ...\n"
+
+
+def _mistake(code: str, after: str) -> str:
+    return (f"{code}\nmistake: MIS-1 refund(order_id, payment_id, 500) - shop/billing.py:5\n"
+            f"today: attention - a docstring\ndesign: a type per meaning\nafter: {after} - mypy\ncost: none")
+
+
+def test_designing_out_mistakes_reaches_every_platform() -> None:
+    """#576/AC-1: every manifest of the plugin serves its skills folder, and the gate passes with the skill in it."""
+    plugin = MISTAKES_SKILL.parents[1]
+    check((MISTAKES_SKILL / "SKILL.md").is_file(), "#576/AC-1: the designing-out-mistakes skill exists")
+    for platform in ("claude", "codex", "cursor"):
+        manifest = json.loads((plugin / f".{platform}-plugin" / "plugin.json").read_text())
+        served = (plugin / manifest.get("skills", "./skills/")).resolve()
+        check(served == MISTAKES_SKILL.parent.resolve(), f"#576/AC-1: the {platform} manifest serves the folder that holds the skill")
+    gate = subprocess.run([sys.executable, "foundation/hooks/validate-artifacts.py"], cwd=REPO, capture_output=True)
+    check(gate.returncode == 0, "#576/AC-1: the artifact gate passes")
+
+
+def test_designing_out_mistakes_cases_refuse_an_expressible_mistake() -> None:
+    """#576/AC-2: each case accepts a design with no form for the mistake, and refuses one that only guards or claims it."""
+    cases = {c["id"]: c for c in json.loads((HERE / "designing-out-mistakes" / "cases.json").read_text())["cases"]}
+    designs = {"design-gives-the-mistake-no-form": (TYPED_SHIP, GUARDED_SHIP),
+               "review-names-the-swappable-arguments": (TYPED_REFUND, SWAPPABLE_REFUND)}
+    check(set(designs) == set(cases), "#576/AC-2: every case has a golden design and one that keeps the mistake")
+    for case_id, (typed, expressible) in designs.items():
+        expect = cases[case_id]["expect"]
+        calls = [run_agent.Call("Skill", {"skill": skill}) for skill in expect["skills"]]
+        passes = lambda text: not run_agent.decide_outcome(run_agent.Sample(calls, text), expect)[0]
+        check(passes(_mistake(typed, "inexpressible")), f"#576/AC-2: {case_id} accepts the design with no form for the mistake")
+        check(not passes(_mistake(expressible, "inexpressible")), f"#576/AC-2: {case_id} refuses a design that only claims it")
+        check(not passes(_mistake(typed, "refused")), f"#576/AC-2: {case_id} refuses a report that stops at a run-time guard")
+
+
+def test_designing_out_mistakes_is_our_own_text() -> None:
+    """#576/AC-3: neither the skill nor its set carries third-party attribution."""
+    files = [p for root in (MISTAKES_SKILL, HERE / "designing-out-mistakes") for p in root.rglob("*") if p.is_file()]
+    check(len(files) >= 3, "#576/AC-3: the skill and its set are read")
+    for path in files:
+        check(not THIRD_PARTY.search(path.read_text()), f"#576/AC-3: {path.relative_to(REPO)} carries no third-party wording")
+
+
 def _triage(cause: str, action: str) -> str:
     return f"check: unit-tests\ncause: {cause}\nevidence: attempt 1 passed\naction: {action}"
 
@@ -913,6 +960,9 @@ if __name__ == "__main__":
     test_argos_carry_cases_match_the_tree()
     test_review_gate_athena_cases_match_the_tree()
     test_claudionor_routing_cases_match_the_tree()
+    test_designing_out_mistakes_reaches_every_platform()
+    test_designing_out_mistakes_cases_refuse_an_expressible_mistake()
+    test_designing_out_mistakes_is_our_own_text()
     test_triaging_ci_failures_reaches_every_platform()
     test_triaging_ci_failures_cases_take_one_action()
     test_triaging_ci_failures_is_our_own_text()

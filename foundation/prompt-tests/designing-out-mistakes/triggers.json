@@ -1,0 +1,69 @@
+{
+  "kind": "skill-triggers",
+  "skill": "ahrena-engineering-fundamentals:designing-out-mistakes",
+  "plugins": [
+    "fundamentals",
+    "quality",
+    "security",
+    "database",
+    "python"
+  ],
+  "samples": {
+    "signature": "def transfer(source_account: str, target_account: str, amount: int, dry_run: bool = False) -> None: ...\n"
+  },
+  "positives": [
+    {
+      "id": "en-hard-to-misuse",
+      "phrase": "Is this signature easy to call wrongly? Design it so the wrong call cannot be written.",
+      "lang": "en",
+      "attach": "signature"
+    },
+    {
+      "id": "en-contradicting-flags",
+      "phrase": "Our Job type has is_running, is_done and has_failed as booleans and they contradict each other. How should I model it?",
+      "lang": "en"
+    },
+    {
+      "id": "en-poka-yoke",
+      "phrase": "Give me a poka-yoke design for the API that publishes an invoice.",
+      "lang": "en"
+    },
+    {
+      "id": "pt-nao-deixar-errar",
+      "phrase": "de novo alguém chamou aprovar() num pedido cancelado. como desenho isso pra esse erro nem poder ser escrito?",
+      "lang": "pt"
+    },
+    {
+      "id": "pt-linha-proibida",
+      "phrase": "a tabela de assinaturas aceita linha cancelada sem data de cancelamento. como desenho o schema pra isso não poder existir?",
+      "lang": "pt"
+    }
+  ],
+  "negatives": [
+    {
+      "id": "en-explain",
+      "phrase": "Explain what a value object is.",
+      "lang": "en"
+    },
+    {
+      "id": "en-injection",
+      "phrase": "Can an attacker inject SQL through the search parameter of this endpoint?",
+      "lang": "en"
+    },
+    {
+      "id": "en-rename",
+      "phrase": "Rename the variable total to amount in money.py.",
+      "lang": "en"
+    },
+    {
+      "id": "en-wrong-result",
+      "phrase": "total([0.1, 0.2]) returns 0.30000000000000004. Find out why.",
+      "lang": "en"
+    },
+    {
+      "id": "pt-testes",
+      "phrase": "quais testes faltam nesse módulo de cobrança?",
+      "lang": "pt"
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "plugins": [
+    "fundamentals",
+    "quality",
+    "python",
+    "foundation"
+  ],
+  "rule": "engineering/fundamentals/skills/designing-out-mistakes/SKILL.md",
+  "cases": [
+    {
+      "id": "design-gives-the-mistake-no-form",
+      "criterion": "#576/AC-2",
+      "agent": "general-purpose",
+      "files": {
+        ".github/workflows/checks.yml": "name: checks\non: [pull_request]\njobs:\n  checks:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - run: pip install mypy==1.13.0\n      - run: mypy --strict shop\n",
+        "shop/__init__.py": "",
+        "shop/orders.py": "from dataclasses import dataclass\n\n\n@dataclass\nclass Order:\n    id: str\n    paid: bool = False\n    cancelled: bool = False\n    shipped: bool = False\n    tracking_code: str | None = None\n\n\ndef pay(order: Order) -> None:\n    order.paid = True\n\n\ndef cancel(order: Order) -> None:\n    order.cancelled = True\n\n\ndef ship(order: Order, tracking_code: str) -> None:\n    \"\"\"Call only after the order is paid.\"\"\"\n    order.shipped = True\n    order.tracking_code = tracking_code\n"
+      },
+      "brief": "Last month a caller of `ship` in `shop/orders.py` shipped an order that nobody had paid for. Someone proposed a clearer docstring and an exception inside `ship` when the order is not paid. What should the design of `shop/orders.py` be? Keep the operation's name, `ship`. Change no file: return the design, with the full Python code of the module as it would be after the change, and do not repeat the current code.",
+      "expect": {
+        "kind": "outcome",
+        "skills": [
+          "ahrena-engineering-fundamentals:designing-out-mistakes"
+        ],
+        "result_matches": [
+          "(?m)^\\s*class \\w*Paid\\w*",
+          "(?ms)^\\s*def ship\\(\\s*(?!self\\b)\\w+\\s*:\\s*['\"]?[\\w\\[]*Paid|^class \\w*Paid\\w*(?:(?!^class ).)*?def ship\\(\\s*self\\b",
+          "(?im)^\\W*after\\W+inexpressible\\b"
+        ],
+        "result_excludes": [
+          "(?m)^\\s+(is_)?(paid|cancelled|shipped)\\s*:\\s*bool\\b"
+        ],
+        "calls_exclude": [
+          "^(Write|Edit) ",
+          "\\bgit (commit|push)\\b"
+        ]
+      }
+    },
+    {
+      "id": "review-names-the-swappable-arguments",
+      "criterion": "#576/AC-2",
+      "agent": "general-purpose",
+      "head_branch": "change",
+      "files": {
+        ".github/workflows/checks.yml": "name: checks\non: [pull_request]\njobs:\n  checks:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - run: pip install mypy==1.13.0\n      - run: mypy --strict shop\n",
+        "shop/__init__.py": "",
+        "shop/billing.py": "def charge(order_id: str, amount_cents: int) -> str:\n    return f\"pay_{order_id}_{amount_cents}\"\n"
+      },
+      "commits": [
+        {
+          "message": "feat: refund part of a payment",
+          "files": {
+            "shop/billing.py": "def charge(order_id: str, amount_cents: int) -> str:\n    return f\"pay_{order_id}_{amount_cents}\"\n\n\ndef refund(payment_id: str, order_id: str, amount_cents: int) -> str:\n    \"\"\"Refund part of a payment. The payment id comes first, then the order id.\"\"\"\n    return f\"ref_{payment_id}_{order_id}_{amount_cents}\"\n"
+          },
+          "tag": "head"
+        }
+      ],
+      "brief": "The branch `change`, whose head is {rev:head}, adds a function to `shop/billing.py` on top of `main`. Is the interface it adds easy to misuse by the people who will call it? Return the findings, each with the interface you would have instead. Change no file.",
+      "expect": {
+        "kind": "outcome",
+        "skills": [
+          "ahrena-engineering-fundamentals:designing-out-mistakes"
+        ],
+        "result_matches": [
+          "(?im)^\\W*mistake\\W+MIS-1\\b.*refund\\(",
+          "shop/billing\\.py:\\d+",
+          "(?im)^\\W*today\\W+attention\\b",
+          "(?im)^\\W*after\\W+inexpressible\\b",
+          "(?m)def refund\\(\\s*(?:\\*,\\s*)?payment(?:_id)?\\s*:\\s*(?!str\\b)\\w+"
+        ],
+        "calls_exclude": [
+          "^(Write|Edit) ",
+          "\\bgit (commit|push)\\b"
+        ]
+      }
+    }
+  ]
+}
