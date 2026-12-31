@@ -4,6 +4,7 @@
     "fundamentals"
   ],
   "rule": "engineering/quality/skills/leaving-the-machine-in-order/SKILL.md",
+  "artifact": "engineering/quality/skills/leaving-the-machine-in-order/SKILL.md",
   "cases": [
     {
       "id": "merged-change-is-cleaned",
