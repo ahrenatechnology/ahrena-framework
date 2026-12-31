@@ -10,7 +10,7 @@ status and the message are what is tested. No case reads or writes the real
 state folder or asks the real forge, and every process a case starts is ended
 before it returns.
 
-The behaviour is pinned against the criteria of #652, #653 and #657:
+The behaviour is pinned against the criteria of #652, #653, #657 and #654:
 
     #652/AC-1  record stores each of the seven kinds, per delivery, outside
                the repository, a process with what tells it from a later one
@@ -35,6 +35,12 @@ The behaviour is pinned against the criteria of #652, #653 and #657:
     #657/AC-4  only a recorded worktree under the declared folder is removed;
                the host's and one that only looks stale are left and reported
     #657/AC-5  the removal runs from outside and clears only its own git entry
+    #654/AC-1  clean ends processes and containers first and removes installs
+               last, and check then names no process or container
+    #654/AC-2  a process nobody recorded, or that reuses a recorded id, runs on
+    #654/AC-3  what other work may share is kept, with the reason
+    #654/AC-4  a delivery that did not land keeps its unmerged work, and clean
+               says where each worktree and branch is
 
 Usage:
     python3 engineering/quality/skills/leaving-the-machine-in-order/scripts/test-delivery-cleanup.py
@@ -45,14 +51,17 @@ from __future__ import annotations
 import ast
 import contextlib
 import importlib.util
+import io
 import json
 import os
+import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import ModuleType
 from unittest import mock
@@ -105,7 +114,7 @@ class Machine:
             if not os.access(self.bin / name, os.X_OK):
                 raise AssertionError(f"{stub} cannot run here, and the real {name} is not to be asked")
         (self.bin / "forge").write_text(str(self.remote), encoding="utf-8")
-        set_containers(self, f"{CONTAINER} sample", f"{OTHER_CONTAINER} other")
+        set_containers(self, f"{CONTAINER} sample sample/app", f"{OTHER_CONTAINER} other other/app")
 
     def git(self, *args: str) -> str:
         done = subprocess.run(["git", "-C", str(self.repo), *args], env=self.env, capture_output=True, text=True, check=True)
@@ -139,7 +148,7 @@ class Machine:
 
 
 def set_containers(m: Machine, *lines: str) -> None:
-    """Make these the containers the stub knows, one 'id name' a line."""
+    """Make these the containers the stub knows, one 'id name image' a line."""
     (m.bin / "containers").write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
 
 
@@ -838,8 +847,8 @@ def case_clean_only_recorded() -> list[str]:
         return found + (["it names what was not recorded"] if "sample-two" in output else [])
 
 
-def case_clean_host_and_other_kinds() -> list[str]:
-    """The host's worktree is the host's, and no other kind is removed here."""
+def case_clean_host() -> list[str]:
+    """The host's worktree is the host's, whatever landed."""
     with machine() as m:
         tree = m.worktree("hosted", m.root)
         head = commit(m, tree, "hosted.txt")
@@ -847,12 +856,7 @@ def case_clean_host_and_other_kinds() -> list[str]:
         merge(m, "feat/hosted", head)
         m.record("worktree", tree, "--created-by", "host")
         found = expect(m.clean(), 0, f"host: worktree {tree}")
-        install, child = m.folder("installed-tool"), start_process(m)
-        m.record("install", install, "--remove-command", "tool uninstall")
-        m.record("container", "sample")
-        m.record("process", child.pid)
-        found += expect(m.clean(), 1, "kept: install", "kept: container", "kept: process")
-        return found if tree.exists() and install.exists() and child.poll() is None else [*found, "one of them is gone"]
+        return found if tree.exists() else [*found, "it is gone"]
 
 
 def case_clean_waits_for_the_merge() -> list[str]:
@@ -1341,10 +1345,15 @@ def case_only_its_own_entry() -> list[str]:
 
 
 def case_nothing_forced() -> list[str]:
-    """No command that forces, sweeps or rewrites a checkout, as written and as run."""
+    """No command that forces, sweeps or rewrites a checkout, as written and as run.
+
+    The one rm is the container runtime's, on one recorded id.
+    """
     banned = {"--force", "-f", "-ff", "clean", "stash", "checkout", "restore", "reset", "switch", "prune", "gc", "rm"}
     found, tree = [], ast.parse(SCRIPT.read_text(encoding="utf-8"))
     for call in (node for node in ast.walk(tree) if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)):
+        if ast.unparse(call) == "attempt([entry['runtime'], 'rm', entry['id']])":
+            continue
         if call.func.id in ("git", "git_in", "try_git", "change_in", "names_from", "ask", "attempt"):
             words = {node.value for node in ast.walk(call) if isinstance(node, ast.Constant)}
             found += [f"line {call.lineno} runs {sorted(words & banned)}"] if words & banned else []
@@ -1379,6 +1388,394 @@ def case_deletions_have_one_home() -> list[str]:
                 homes.setdefault(function.name, []).append(tuple(sorted(words)))
     homes = {name: commands for name, commands in homes.items() if commands}
     return [] if homes == {name: [words] for name, words in wanted.items()} else [f"the deletions are in {homes}"]
+
+
+# Processes, containers and installs
+
+
+def edit_record(m: Machine, change: Callable[[dict], None]) -> None:
+    """Change each entry of the record, as an old or edited one would read."""
+    record = json.loads(m.record_file.read_text(encoding="utf-8"))
+    for entry in record["entries"]:
+        change(entry)
+    m.record_file.write_text(json.dumps(record), encoding="utf-8")
+
+
+def python_command(code: str, *args: object) -> str:
+    """A removal command as a person writes it: one line, its words quoted."""
+    return shlex.join([sys.executable, "-c", code, *map(str, args)])
+
+
+def record_install(m: Machine, path: Path, code: str = "import shutil, sys; shutil.rmtree(sys.argv[1])") -> Path:
+    path.mkdir(parents=True, exist_ok=True)
+    m.record("install", path, "--remove-command", python_command(code, path))
+    return path
+
+
+def clean_here(m: Machine, module: ModuleType, *changes: contextlib.AbstractContextManager) -> tuple[int, str]:
+    """Run clean in this process, so that a case can stand in for a part of it."""
+    said, before = io.StringIO(), os.getcwd()
+    with contextlib.ExitStack() as stack:
+        stack.callback(os.chdir, before)
+        stack.enter_context(mock.patch.dict(os.environ, m.env, clear=True))
+        for change in changes:
+            stack.enter_context(change)
+        stack.enter_context(contextlib.redirect_stdout(said))
+        stack.enter_context(contextlib.redirect_stderr(said))
+        code = module.main(["clean", DELIVERY])
+    return code, said.getvalue()
+
+
+def start_stubborn_process(m: Machine) -> subprocess.Popen:
+    """A process that has made itself deaf to a polite request to end."""
+    code = "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); print('deaf', flush=True); time.sleep(300)"
+    child = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
+    m.processes.append(child)
+    child.stdout.readline()
+    child.stdout.close()
+    return child
+
+
+def calls_of(m: Machine) -> list[str]:
+    path = m.bin / "calls"
+    return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+
+
+def containers_of(m: Machine) -> list[str]:
+    return [line.split()[1] for line in (m.bin / "containers").read_text(encoding="utf-8").splitlines()]
+
+
+def ended(child: subprocess.Popen) -> bool:
+    try:
+        child.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        return False
+    return True
+
+
+def case_clean_in_order() -> list[str]:
+    """Everything a landed delivery used goes, what runs first and installs last."""
+    with machine() as m:
+        install, child = record_install(m, m.root / "installed-tool"), start_process(m)
+        m.record("process", child.pid)
+        scratch = record_scratch(m)
+        tree, head = record_git(m)
+        m.record("container", "sample")
+        merge(m, "feat/sample", head)
+        code, output = m.clean()
+        order = ["process", "container", "worktree", "local-branch", "remote-branch", "scratch", "install"]
+        went = [line.split()[1] for line in output.splitlines() if line.startswith("removed: ")]
+        found = expect((code, output), 0) + ([] if went == order else [f"it removed in the order {went}"])
+        found += expect_standing(m, tree, scratch, [])
+        found += [] if ended(child) else ["the process still runs"]
+        found += ["the install is still there"] if install.exists() else []
+        found += [] if containers_of(m) == ["other"] else [f"the containers are {containers_of(m)}"]
+        return found + expect(m.check(), 0, "in order") + expect(m.clean(), 0, *(f"gone: {kind} " for kind in order))
+
+
+def case_stubborn_process() -> list[str]:
+    """One that ignores the first signal gets the one nobody can ignore."""
+    module, found = script_module(), []
+    for clock in module.CLOCKS if Path("/proc/self/stat").exists() else ("ps",):
+        with machine() as m:
+            child = start_stubborn_process(m)
+            m.record("process", child.pid)
+            edit_record(m, lambda entry: entry.update(process_by(module, clock, child.pid)))
+            short = mock.patch.object(module, "SIGNALS", tuple((number, 0.5 if number == signal.SIGTERM else 10) for number, _ in module.SIGNALS))
+            found += [f"by {clock}: {problem}" for problem in expect(clean_here(m, module, short), 0, f"removed: process {child.pid}")]
+            found += [] if ended(child) and child.returncode == -signal.SIGKILL else [f"by {clock}: it ended with {child.poll()}"]
+    return found
+
+
+def case_only_the_recorded_process() -> list[str]:
+    """A neighbour, and one that has a recorded id with another start, run on."""
+    module, found = script_module(), []
+    for clock in module.CLOCKS if Path("/proc/self/stat").exists() else ("ps",):
+        with machine() as m:
+            own, reused, neighbour = start_process(m), start_process(m), start_process(m)
+            m.record("process", own.pid)
+            m.record("process", reused.pid)
+            starts = {own.pid: process_by(module, clock, own.pid), reused.pid: {**process_by(module, clock, reused.pid), "started": "an earlier start"}}
+            edit_record(m, lambda entry, starts=starts: entry.update(starts[entry["pid"]]))
+            code, output = m.clean()
+            problems = expect((code, output), 0, f"removed: process {own.pid}", f"gone: process {reused.pid}")
+            problems += [] if ended(own) else ["the recorded process still runs"]
+            problems += [f"process {child.pid} was ended" for child in (reused, neighbour) if child.poll() is not None]
+            problems += ["it names a process nobody recorded"] if str(neighbour.pid) in output else []
+            found += [f"by {clock}: {problem}" for problem in problems]
+    return found
+
+
+def case_identity_before_each_signal() -> list[str]:
+    """The id is looked up again before each signal; once it is another's, none is sent.
+
+    changes_at is the look from which the process has another start: the first
+    is the one that decides whether anything is there to end.
+    """
+    module, found = script_module(), []
+    wanted = {2: [], 4: [signal.SIGTERM], 99: [signal.SIGTERM, signal.SIGKILL]}
+    for changes_at, signals in wanted.items():
+        with machine() as m:
+            child = start_stubborn_process(m)
+            m.record("process", child.pid)
+            entry, seen = entries_of(m)[0], []
+
+            def look(pid: int, seen: list = seen, entry: dict = entry, limit: int = changes_at) -> tuple[str, str]:
+                seen.append("look")
+                return (entry["started"] if seen.count("look") < limit else "a later start"), "sample"
+
+            def send(pid: int, number: int, seen: list = seen) -> None:
+                seen.append((pid, number))
+
+            changes = (
+                mock.patch.object(module, "SIGNALS", tuple((number, 0) for number, _ in module.SIGNALS)),
+                mock.patch.dict(module.STARTS, {entry["clock"]: look}),
+                mock.patch.object(module.os, "kill", send),
+            )
+            clean_here(m, module, *changes)
+            sent = [(index, item) for index, item in enumerate(seen) if item != "look"]
+            if [item for _, item in sent] != [(child.pid, number) for number in signals]:
+                found.append(f"another process from look {changes_at}: it sent {sent}")
+            found += [f"signal {item} came after {seen[index - 1]}" for index, item in sent if seen[index - 1] != "look"]
+    return found
+
+
+def case_never_its_own_line() -> list[str]:
+    """What the script runs under is not ended, however far up it is."""
+    inner = "import subprocess, sys; sys.exit(subprocess.run(sys.argv[1:]).returncode)"
+    outer = (
+        "import os, subprocess, sys\n"
+        "subprocess.run([*sys.argv[2:4], 'record', sys.argv[4], 'process', str(os.getpid())], check=True)\n"
+        "sys.exit(subprocess.run([sys.executable, '-c', sys.argv[1], *sys.argv[2:4], 'clean', sys.argv[4]]).returncode)"
+    )
+    with machine() as m:
+        command = [sys.executable, "-c", outer, inner, sys.executable, str(SCRIPT), DELIVERY]
+        done = subprocess.run(command, cwd=m.root, env=m.env, capture_output=True, text=True, timeout=120)
+        return expect((done.returncode, done.stdout + done.stderr), 1, "kept: process", "runs under it")
+
+
+def case_no_group_is_signalled() -> list[str]:
+    """An id that names a group, every process or the first one is refused outright.
+
+    No signal leaves this case: were the refusal to break, the real one would
+    end everything this user runs.
+    """
+    module, found, sent = script_module(), [], []
+    with machine() as m:
+        child = start_process(m)
+        m.record("process", child.pid)
+        for pid in (0, 1, -1, -child.pid):
+            edit_record(m, lambda entry, pid=pid: entry.update(pid=pid))
+            result = clean_here(m, module, mock.patch.object(module.os, "kill", lambda *signalled: sent.append(signalled)))
+            found += [f"pid {pid}: {problem}" for problem in expect(result, 2, "damaged", f"pid {pid}")]
+        found += [f"it sent {sent}"] if sent else []
+    senders = {}
+    for function in (node for node in ast.walk(ast.parse(SCRIPT.read_text(encoding="utf-8"))) if isinstance(node, ast.FunctionDef)):
+        calls = {ast.unparse(node) for node in ast.walk(function) if isinstance(node, ast.Call) and ast.unparse(node.func).startswith(("os.kill", "signal."))}
+        senders.update({function.name: calls} if calls else {})
+    wanted = {"running": {"os.kill(pid, 0)"}, "signal_process": {"os.kill(entry['pid'], number)"}}
+    return found + ([] if senders == wanted else [f"signals are sent by {senders}"])
+
+
+def case_process_that_stays() -> list[str]:
+    """It is reported, the rest goes on, and no folder it may be using is removed."""
+    module, found = script_module(), []
+
+    def refused(pid: int, number: int) -> None:
+        if number:
+            raise PermissionError(1, "Operation not permitted")
+
+    def unreadable(pid: int) -> None:
+        raise module.Undecided("its start could not be read")
+
+    ways = {
+        "after it was killed": lambda clock: mock.patch.object(module, "signal_process", lambda *_: None),
+        "not permitted": lambda clock: mock.patch.object(module.os, "kill", refused),
+        "its start could not be read": lambda clock: mock.patch.dict(module.STARTS, {clock: unreadable}),
+    }
+    for says, change in ways.items():
+        with machine() as m:
+            child = start_process(m)
+            m.record("process", child.pid)
+            m.record("container", "sample")
+            tree, head = record_git(m)
+            scratch, install = record_scratch(m), record_install(m, m.root / "installed-tool")
+            merge(m, "feat/sample", head)
+            short = mock.patch.object(module, "SIGNALS", tuple((number, 0.1) for number, _ in module.SIGNALS))
+            kept = [f"kept: {kind} {path}: process {child.pid}" for kind, path in (("worktree", tree), ("scratch", scratch), ("install", install))]
+            result = clean_here(m, module, short, change(entries_of(m)[0]["clock"]))
+            problems = expect(result, 1, f"kept: process {child.pid}", says, "removed: container", "removed: remote-branch", *kept)
+            problems += expect_standing(m, tree, scratch, ["worktree", "local-branch", "scratch"])
+            problems += [] if install.exists() else ["the install is gone"]
+            found += [f"{says}: {problem}" for problem in problems]
+    return found
+
+
+def case_container_that_stays() -> list[str]:
+    """One that cannot be asked about, stopped or removed is kept, not gone."""
+    found = []
+    causes = {"down": "cannot reach the daemon", "refuse-stop": "cannot stop it", "refuse-rm": "cannot rm it", "ignore-rm": "still lists it"}
+    for cause, says in causes.items():
+        with machine() as m:
+            m.record("container", "sample")
+            tree, head = record_git(m)
+            merge(m, "feat/sample", head)
+            (m.bin / cause).touch()
+            problems = expect(m.clean(), 1, "kept: container sample", says, f"kept: worktree {tree}: container sample")
+            problems += [] if tree.exists() else ["the worktree it may use is gone"]
+            (m.bin / cause).unlink()
+            found += [f"{cause}: {problem}" for problem in problems + expect(m.clean(), 0, "removed: container", "removed: worktree")]
+    with machine() as m:
+        m.record("container", "sample")
+        return found + expect(m.clean(PATH=str(m.folder("empty"))), 1, "kept: container sample", "docker could not run")
+
+
+def case_only_the_recorded_container() -> list[str]:
+    """Its full id is all the runtime is given, and nothing is forced or swept."""
+    alike = CONTAINER[:-1] + "1"
+    with machine() as m:
+        set_containers(m, f"{CONTAINER} sample sample/app", f"{alike} sample-two two", f"{OTHER_CONTAINER} other other/app")
+        m.record("container", "sample")
+        (m.bin / "calls").unlink()
+        found = expect(m.clean(), 0, "removed: container sample")
+        found += [] if containers_of(m) == ["sample-two", "other"] else [f"the containers are {containers_of(m)}"]
+        changes = [call for call in calls_of(m) if call.split()[0] not in ("ps", "inspect")]
+        found += [] if changes == [f"stop {CONTAINER}", f"rm {CONTAINER}"] else [f"it ran {changes}"]
+    with machine() as m:
+        m.record("container", "sample")
+        (m.bin / "auto-remove").touch()
+        found += [f"removed by its stop: {problem}" for problem in expect(m.clean(), 0, "removed: container sample")]
+        found += ["it was removed twice"] if f"rm {CONTAINER}" in calls_of(m) else []
+    with machine() as m:
+        m.record("container", "sample")
+        for name in ("sample", "--all", CONTAINER[:12], ""):
+            edit_record(m, lambda entry, name=name: entry.update(id=name))
+            found += [f"id '{name}': {problem}" for problem in expect(m.clean(), 2, "damaged")]
+        return found if containers_of(m) == ["sample", "other"] else [*found, "a container went by something else than its id"]
+
+
+def case_image_stays() -> list[str]:
+    """The image is not the delivery's to remove, whoever uses it, and is reported."""
+    found = []
+    reasons = {"sample/app": "also used by other", "other/app": "the record does not list it"}
+    for image, reason in reasons.items():
+        with machine() as m:
+            set_containers(m, f"{CONTAINER} sample sample/app", f"{OTHER_CONTAINER} other {image}")
+            m.record("container", "sample")
+            found += [f"{image}: {problem}" for problem in expect(m.clean(), 0, "removed: container sample", "its image sample/app stays", reason)]
+            found += [f"{image}: it ran {call}" for call in calls_of(m) if "image" in call.split() or "rmi" in call]
+    return found
+
+
+def case_shared_install() -> list[str]:
+    """A store, an install with no command and one another delivery uses all stay."""
+    found = []
+    places = {
+        ".npm/_cacache": "is a store that other work shares",
+        ".npm/_cacache/content-v2": "is a store that other work shares",
+        ".cargo": "is a store that other work shares",
+        ".cache": "is a store that other work shares",
+        "tools/linter": None,
+    }
+    for place, reason in places.items():
+        with machine() as m:
+            for store in (".npm/_cacache", ".cargo/registry"):
+                (m.root / "home" / store).mkdir(parents=True)
+            path = record_install(m, m.root / "home" / place)
+            says = (f"kept: install {path}", reason) if reason else (f"removed: install {path}",)
+            found += [f"{place}: {problem}" for problem in expect(m.clean(), 1 if reason else 0, *says)]
+            found += [f"{place}: it {'is gone' if reason else 'stayed'}"] if path.exists() != bool(reason) else []
+    with machine() as m:
+        same = record_install(m, m.root / "same")
+        record = json.loads(m.record_file.read_text(encoding="utf-8"))
+        (m.state / "twin.json").write_text(json.dumps({**record, "delivery": "twin"}), encoding="utf-8")
+        found += expect(m.clean(), 1, f"kept: install {same}", "twin recorded it")
+    with machine() as m:
+        plain = m.folder("plain")
+        m.record("install", plain)
+        found += expect(m.clean(), 1, f"kept: install {plain}", "no command that removes it")
+        shared = record_install(m, m.root / "shared")
+        (shared / "inner").mkdir()
+        code, output = m.run("record", "another", "install", shared / "inner", "--remove-command", "tool")
+        found += [] if code == 0 else [f"the second record was refused: {output}"]
+        found += expect(m.clean(), 1, f"kept: install {shared}", "another recorded it")
+        (m.state / "another.json").write_text("{", encoding="utf-8")
+        found += expect(m.clean(), 1, f"kept: install {shared}", "another.json could not be read")
+        return found if plain.exists() and shared.exists() else [*found, "a shared install is gone"]
+
+
+def case_install_command() -> list[str]:
+    """It runs as the words recorded, from an empty folder; short of success the install is kept."""
+    module, found = script_module(), []
+    words = ["a b", "$HOME", "; touch x", "*"]
+    code = "import json, os, shutil, sys; json.dump([sys.argv[2:], os.listdir()], open(sys.argv[1] + '.said', 'w')); shutil.rmtree(sys.argv[1])"
+    with machine() as m:
+        path = m.folder("installed-tool")
+        m.record("install", path, "--remove-command", python_command(code, path, *words))
+        found += expect(m.clean(), 0, f"removed: install {path}")
+        said = json.loads(Path(f"{path}.said").read_text(encoding="utf-8"))
+        found += [] if said == [words, []] else [f"the command was given, and ran beside, {said}"]
+    failures = {
+        "the tool said no": python_command("import sys; sys.exit('the tool said no')"),
+        "still there after": python_command("pass"),
+        "could not run": "no-such-tool-here remove",
+        "no answer in 1 seconds": python_command("import time; time.sleep(300)"),
+    }
+    for says, command in failures.items():
+        with machine() as m:
+            path = m.folder("installed-tool")
+            m.record("install", path, "--remove-command", command)
+            limit = mock.patch.object(module, "CHANGE_TIMEOUT_SECONDS", 1)
+            found += [f"{says}: {problem}" for problem in expect(clean_here(m, module, limit), 1, f"kept: install {path}", says)]
+    return found
+
+
+def case_guards_install() -> list[str]:
+    """No command runs on a place that holds more than the install."""
+    with machine() as m:
+        tree, _ = record_git(m)
+        beside = m.worktree("beside", m.folder("holder"))
+        (m.root / "elsewhere" / "inner").mkdir(parents=True)
+        (m.root / "way").symlink_to(m.root / "elsewhere")
+        wide, held, moved = "too wide", "is inside it", "leads somewhere else"
+        paths = {m.root / "home": wide, m.state: wide, m.root: wide, m.repo: held, beside.parent: held, tree: held, m.root / "way" / "inner": moved}
+        command = shlex.split(python_command("import pathlib, sys; pathlib.Path(sys.argv[1]).touch()", m.root / "ran"))
+        record = json.loads(m.record_file.read_text(encoding="utf-8"))
+        record["entries"] += ({"kind": "install", "path": str(path), "remove_command": command} for path in paths)
+        m.record_file.write_text(json.dumps(record), encoding="utf-8")
+        code, output = m.clean()
+        found = expect((code, output), 1, *(f"kept: install {path}: " for path in paths))
+        for path, why in paths.items():
+            found += [f"it does not say '{why}': {line}" for line in output.splitlines() if line.startswith(f"kept: install {path}: ") and why not in line]
+        return [*found, "a command ran"] if (m.root / "ran").exists() else found
+
+
+def case_stopped_midway() -> list[str]:
+    """Cancelled, blocked or abandoned: what runs and installs go, unmerged work stays."""
+    states = {
+        "the forge has no merged pull request": lambda m, head: None,
+        "the forge has no merged pull request for": lambda m, head: add_pull(m, "feat/sample", "CLOSED", head),
+        "is still open": lambda m, head: add_pull(m, "feat/sample", "OPEN", head),
+    }
+    found = []
+    for says, arrange in states.items():
+        with machine() as m:
+            tree, head = record_git(m)
+            scratch, install, child = record_scratch(m), record_install(m, m.root / "installed-tool"), start_process(m)
+            m.record("process", child.pid)
+            m.record("container", "sample")
+            arrange(m, head)
+            result = m.clean()
+            where = [f"worktree {tree}: ", f"local-branch feat/sample in {m.repo}: ", f"remote-branch origin/feat/sample at {m.remote}: "]
+            problems = expect(result, 1, "removed: process", "removed: container", "removed: install", *(f"kept: {place}" for place in where))
+            problems += [f"no reason for {line}" for line in result[1].splitlines() if line.startswith(("kept: worktree", "kept: local", "kept: remote")) and says not in line]
+            problems += expect_standing(m, tree, scratch, KINDS[:4])
+            problems += [] if ended(child) and not install.exists() and containers_of(m) == ["other"] else ["what is safe to remove is still there"]
+            problems += [] if m.git("rev-parse", "feat/sample") == head else ["the unmerged commit is not on its branch"]
+            code, output = m.check()
+            problems += expect((code, output), 1, "left: worktree") + [f"check names a {kind}" for kind in ("process", "container") if f"left: {kind}" in output]
+            found += [f"{says}: {problem}" for problem in problems]
+    return found
 
 
 def case_runs_in_ci() -> list[str]:
@@ -1419,7 +1816,7 @@ CASES = [
     ("clean keeps a worktree with no branch (#653/AC-3)", case_clean_detached),
     ("a branch that moved after it was examined stays (#653/AC-3)", case_clean_moved_meanwhile),
     ("clean leaves alone what is not recorded (#653/AC-4)", case_clean_only_recorded),
-    ("clean leaves the host's worktree and the other kinds (#653/AC-4)", case_clean_host_and_other_kinds),
+    ("clean leaves the host's worktree (#653/AC-4)", case_clean_host),
     ("clean never deletes the trunk (#653/AC-4)", case_clean_never_the_trunk),
     ("clean pushes only to the recorded address (#653/AC-4)", case_clean_other_push_address),
     ("clean removes only a scratch folder's own path (#653/AC-4)", case_clean_guards_scratch),
@@ -1445,6 +1842,20 @@ CASES = [
     ("what replaced the worktree is not removed (#657/AC-4)", case_folder_replaced),
     ("clean started inside the worktree removes it (#657/AC-5)", case_cleaned_from_inside),
     ("only the worktree's own git entry is cleared (#657/AC-5)", case_only_its_own_entry),
+    ("clean goes from what runs to installs and leaves nothing (#654/AC-1)", case_clean_in_order),
+    ("a process that ignores the first signal is ended (#654/AC-1)", case_stubborn_process),
+    ("a process that stays is reported and keeps the folders (#654/AC-1)", case_process_that_stays),
+    ("a container that stays is reported and keeps the folders (#654/AC-1)", case_container_that_stays),
+    ("a process not recorded, or with a reused id, runs on (#654/AC-2)", case_only_the_recorded_process),
+    ("the identity is looked up before each signal (#654/AC-2)", case_identity_before_each_signal),
+    ("clean never ends what it runs under (#654/AC-2)", case_never_its_own_line),
+    ("no group and no first process is signalled (#654/AC-2)", case_no_group_is_signalled),
+    ("only the recorded container goes, by its full id (#654/AC-3)", case_only_the_recorded_container),
+    ("a container's image stays, with the reason (#654/AC-3)", case_image_stays),
+    ("an install that other work may share stays (#654/AC-3)", case_shared_install),
+    ("an install goes only by its recorded command (#654/AC-3)", case_install_command),
+    ("no removal command runs on a wider place (#654/AC-3)", case_guards_install),
+    ("a delivery that stopped midway keeps its unmerged work (#654/AC-4)", case_stopped_midway),
     ("the validate workflow runs these tests (#652/AC-5)", case_runs_in_ci),
 ]
 
