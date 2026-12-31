@@ -6,8 +6,8 @@ scratch folders, installs, containers, processes. Whoever creates one of them
 records it here, and the check compares the record with the machine.
 
     record   writes down one thing the delivery just created
-    clean    removes the recorded worktrees, branches and scratch folders once
-             the delivery's merge is on trunk
+    clean    ends the recorded processes and containers, removes the worktrees,
+             branches and scratch folders whose merge is on trunk, then installs
     check    names each recorded thing that is still there
 
 `record` takes only a thing that exists, because a mistyped name would later
@@ -19,10 +19,15 @@ when the machine, the remote or the container runtime could not be asked, and
 `host:` for a worktree the host created, which is the host's to remove and
 fails nothing. What the record does not list is never mentioned.
 
-`clean` goes through worktrees, then local branches, remote branches and
-scratch folders, and prints `removed:`, `gone:` for what was not there any
-more, `host:`, or `kept:` with the reason. One thing that is kept does not stop
-the next. Something is removed only when all of this holds:
+`clean` goes through processes, containers, worktrees, local branches, remote
+branches, scratch folders and installs, and prints `removed:`, `gone:` for what
+was not there any more, `host:`, or `kept:` with the reason. One thing that is
+kept does not stop the next, except that a process or container that is kept
+keeps every worktree, scratch folder and install too: nothing tells which of
+them it uses. For a delivery that stopped before its merge the same run ends
+what runs, removes its installs, and says where each kept worktree and branch is.
+
+A worktree, branch or scratch folder is removed only when all of this holds:
 
     the merge    the forge names a merged pull request of the branch, from the
                  same repository, whose merge commit is on the remote's trunk
@@ -48,9 +53,32 @@ the next. Something is removed only when all of this holds:
 
 Nothing is forced: a branch is deleted only while it is still at the commit
 examined, and a branch checked out somewhere stays. The forge is asked through
-`gh`, at the address the record has for the remote. Installs, containers and
-processes are left where they are and reported as kept. The record stays, so
-that `check` can confirm the result.
+`gh`, at the address the record has for the remote. The record stays, so that
+`check` can confirm the result.
+
+What runs and what was installed needs no merge, and goes under conditions of
+its own:
+
+    a process    its id and start are looked up right before each signal, a
+                 polite one first and, if it is still there seconds later, one
+                 it cannot ignore. One signal goes to one process: what it
+                 started itself is ended only if it was recorded too. The
+                 script and what it runs under are never signalled
+    a container  it is stopped and removed by its full id. Its image stays, and
+                 is reported with who else uses it; so do its volumes
+    an install   the record has the command that removes it. The command runs
+                 as the recorded words, with no shell, from an empty folder and
+                 with a time limit; the path has to be gone after it. What is
+                 or holds a package manager's store, what another delivery
+                 recorded, and a path that holds a worktree or repository of
+                 the delivery stay
+
+Between the look at a process and the signal there is a moment in which it could
+end and another get its id. Through ps, a process given the id within the same
+second as the recorded start cannot be told from it, and would be ended. A store
+is known by its usual place in the home folder; one that a setting moved
+elsewhere is not recognised. What a removal command does beyond its path is not
+checked, and what it started may outlive the time limit.
 
 A worktree kept for its files is reported with their names, never their
 contents, and with the four choices: commit them, move them to the main
@@ -118,9 +146,11 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unicodedata
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
@@ -134,9 +164,40 @@ DELIVERY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
 LOGIN = re.compile(r"(?<=://)[^/@]*@")
 MAX_PID = 2**31 - 1
 COMMIT = re.compile(r"[0-9a-f]{40,64}")
+CONTAINER_ID = re.compile(r"[0-9a-f]{64}")
 TIMEOUT_SECONDS = 60
 CHANGE_TIMEOUT_SECONDS = 900
 """For what changes something: stopping a removal halfway leaves half a folder."""
+
+SIGNALS = ((signal.SIGTERM, 10), (signal.SIGKILL, 10))
+"""What a process is sent, and the seconds it then has to end."""
+
+LOOK_AGAIN_SECONDS = 0.1
+CACHES = (".cache", "Library/Caches")
+STORES = (
+    ".npm/_cacache",
+    ".pnpm-store",
+    ".local/share/pnpm/store",
+    "Library/pnpm/store",
+    ".cache/yarn",
+    ".yarn/berry/cache",
+    "Library/Caches/Yarn",
+    ".bun/install/cache",
+    ".cache/pip",
+    "Library/Caches/pip",
+    ".cache/uv",
+    ".cargo/registry",
+    ".cargo/git",
+    ".cache/go-build",
+    "Library/Caches/go-build",
+    "go/pkg/mod",
+    ".m2/repository",
+    ".gradle/caches",
+    ".nuget/packages",
+    ".cache/Homebrew",
+    "Library/Caches/Homebrew",
+)
+"""Where package managers keep what every project shares, in the home folder."""
 
 PULLS_ASKED = 100
 FILES_NAMED = 20
@@ -173,14 +234,16 @@ class Undecided(Exception):
     """The question has no answer: a refused input, or something that could not be asked."""
 
 
-def attempt(command: list[str], env: dict[str, str] | None = None, patience: int = TIMEOUT_SECONDS) -> subprocess.CompletedProcess[str]:
+def attempt(
+    command: list[str], env: dict[str, str] | None = None, patience: int = TIMEOUT_SECONDS, folder: str | None = None
+) -> subprocess.CompletedProcess[str]:
     """Run a command to its end, whatever its exit status.
 
     Its output is decoded as file names are, so a name that is not UTF-8 or has
     a carriage return still leads to its file.
     """
     try:
-        done = subprocess.run(command, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=patience)
+        done = subprocess.run(command, env=env, cwd=folder, stdin=subprocess.DEVNULL, capture_output=True, timeout=patience)
     except subprocess.TimeoutExpired:
         raise Undecided(f"{command[0]} gave no answer in {patience} seconds") from None
     except OSError as error:
@@ -296,6 +359,8 @@ def entry_problem(entry: object) -> str | None:
             return f"a {entry['kind']} entry has {field} '{value}'"
     if entry["kind"] == "process" and not 1 < entry["pid"] <= MAX_PID:
         return f"a process entry has pid {entry['pid']}"
+    if entry["kind"] == "container" and not CONTAINER_ID.fullmatch(entry["id"]):
+        return f"a container entry has id '{entry['id']}'"
     return None
 
 
@@ -517,7 +582,7 @@ def install_entry(args: argparse.Namespace) -> dict:
 
 def container_entry(args: argparse.Namespace) -> dict:
     found = ask([args.runtime, "inspect", "--type", "container", "--format", "{{.Id}} {{.Name}}", args.name]).split()
-    if len(found) != 2:
+    if len(found) != 2 or not CONTAINER_ID.fullmatch(found[0]):
         raise Undecided(f"{args.runtime} gave no id and name for container {args.name}")
     return {"runtime": args.runtime, "id": found[0], "name": found[1].lstrip("/")}
 
@@ -713,6 +778,79 @@ def confirm_landed(entry: dict, tip: str | None) -> None:
         raise Undecided(f"the merge commit of pull request #{merged[0].number} is not on {remote}/{trunk}")
     if tip and not any(tip == pull.head or is_ancestor(entry, tip, pull.head) for pull in landed):
         raise Undecided(f"it has commits that pull request #{landed[0].number} did not merge")
+
+
+# Ending what runs
+
+
+def gone_within(entry: dict, seconds: float) -> bool:
+    """Look until the thing is gone, or for this long."""
+    deadline = time.monotonic() + seconds
+    while LEFT[entry["kind"]](entry):
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(LOOK_AGAIN_SECONDS)
+    return True
+
+
+def parent_of(pid: int) -> int:
+    status = Path(f"/proc/{pid}/status")
+    told = status.read_text(encoding="utf-8", errors="replace") if status.exists() else ask(["ps", "-o", "ppid=", "-p", str(pid)])
+    found = re.search(r"^(?:PPid:)?\s*(\d+)\s*$", told, re.MULTILINE)
+    if not found:
+        raise Undecided(f"the parent of process {pid} could not be read")
+    return int(found[1])
+
+
+def own_line() -> set[int]:
+    """This script and all it runs under."""
+    line, pid = set(), os.getpid()
+    while pid > 1:
+        line.add(pid)
+        pid = parent_of(pid)
+    return line
+
+
+def signal_process(entry: dict, number: int) -> None:
+    """Signal the process only if it is still the recorded one, looked up last thing."""
+    if process_left(entry):
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(entry["pid"], number)
+
+
+def clean_process(entry: dict, entries: list[dict]) -> None:
+    if entry["pid"] in own_line():
+        raise Undecided("this script runs under it")
+    for number, seconds in SIGNALS:
+        signal_process(entry, number)
+        if gone_within(entry, seconds):
+            return
+    raise Undecided(f"it is still running {seconds} seconds after it was killed")
+
+
+def image_note(entry: dict) -> str:
+    """Why the container's image stays, asked while the container still names it."""
+    about = [entry["runtime"], "inspect", "--type", "container", "--format", "{{.Image}} {{.Config.Image}}", entry["id"]]
+    try:
+        image, name = ask(about).split()
+        listed = ask([entry["runtime"], "ps", "--all", "--no-trunc", "--filter", f"ancestor={image}", "--format", "{{.ID}} {{.Names}}"])
+    except (Undecided, ValueError):
+        return "its image stays: who else uses it could not be asked"
+    users = [words[-1] for words in map(str.split, listed.splitlines()) if words and words[0] != entry["id"]]
+    why = f"also used by {', '.join(users)}" if users else "the record does not list it, so other work may rely on it"
+    return f"its image {name} stays: {why}"
+
+
+def clean_container(entry: dict, entries: list[dict]) -> str:
+    """Stop it, then remove it, unless it was started to go away once stopped."""
+    note = image_note(entry)
+    answer_of(attempt([entry["runtime"], "stop", entry["id"]]))
+    if container_left(entry):
+        done = attempt([entry["runtime"], "rm", entry["id"]])
+        if container_left(entry):
+            answer_of(done)
+            raise Undecided(f"{entry['runtime']} still lists it after its removal")
+    return note
 
 
 # Removing
@@ -953,14 +1091,25 @@ def confirm_all_landed(entries: list[dict]) -> None:
             raise Undecided(f"the delivery has not landed: branch {entry['name']}: {reason}") from None
 
 
-def clean_scratch(entry: dict, entries: list[dict]) -> None:
+def repositories_of(entries: list[dict]) -> set[str]:
+    return {entry["repository"] for entry in entries if "repository" in entry}
+
+
+def confirm_own_place(entry: dict, entries: list[dict]) -> Path:
+    """Raise unless the path is the recorded one and holds no worktree or repository."""
     path = Path(entry["path"])
     if recordable_path(entry["path"]) != entry["path"]:
         raise Undecided("its path leads somewhere else than when it was recorded")
-    for repository in {other["repository"] for other in entries if "repository" in other}:
+    for repository in repositories_of(entries):
         for held in (repository, *(tree.path for tree in trees_of(repository))):
             if holds(path, Path(held)):
                 raise Undecided(f"{held} is inside it")
+    return path
+
+
+def clean_scratch(entry: dict, entries: list[dict]) -> None:
+    path = confirm_own_place(entry, entries)
+    for repository in repositories_of(entries):
         if holds(Path(repository), path):
             raise Undecided(f"it is inside {repository}")
     confirm_all_landed(entries)
@@ -970,30 +1119,64 @@ def clean_scratch(entry: dict, entries: list[dict]) -> None:
         shutil.rmtree(path)
 
 
-CLEAN: dict[str, Callable[[dict, list[dict]], None]] = {
+def confirm_not_shared(path: Path) -> None:
+    """Raise when other work may use an install: a known store, or one that several records name."""
+    for shared in (*CACHES, *STORES):
+        store = Path.home() / shared
+        if holds(path, store) or (shared in STORES and holds(store, path)):
+            raise Undecided(f"it is a store that other work shares: {store}")
+    users = []
+    for delivery in sorted(record.stem for record in home().glob("*.json")):
+        others = [Path(entry["path"]) for entry in load(delivery)["entries"] if entry["kind"] == "install"]
+        if any(holds(path, other) or holds(other, path) for other in others):
+            users.append(delivery)
+    if len(users) > 1:
+        raise Undecided(f"more than one delivery uses it: {' and '.join(users)} recorded it")
+
+
+def clean_install(entry: dict, entries: list[dict]) -> None:
+    """The recorded words are the whole command. An empty folder is where it starts, so a relative name in it reaches nothing."""
+    path = confirm_own_place(entry, entries)
+    confirm_not_shared(path)
+    if not entry["remove_command"]:
+        raise Undecided("the record has no command that removes it, so other work may rely on it")
+    with tempfile.TemporaryDirectory(prefix="removal-") as empty:
+        answer_of(attempt(entry["remove_command"], patience=CHANGE_TIMEOUT_SECONDS, folder=empty))
+    if exists(path):
+        raise Undecided("it is still there after its removal command ran")
+
+
+CLEAN: dict[str, Callable[[dict, list[dict]], str | None]] = {
+    "process": clean_process,
+    "container": clean_container,
     "worktree": clean_worktree,
     "local-branch": clean_local_branch,
     "remote-branch": clean_remote_branch,
     "scratch": clean_scratch,
+    "install": clean_install,
 }
-"""In the order they go: a branch is free only once no worktree has it."""
+"""In the order they go: what runs uses the folders, and a branch is free only
+once no worktree has it."""
+
+RUNS = ("process", "container")
+FOLDERS = ("worktree", "scratch", "install")
 
 
-def outcome_of(entry: dict, entries: list[dict]) -> tuple[str, str]:
-    """What became of one thing, and the line that says it."""
+def outcome_of(entry: dict, entries: list[dict], staying: list[str]) -> tuple[str, str]:
+    """What became of one thing, and the line that says it; staying is what still runs."""
     state = state_of(entry)
     if state is None:
         return "gone", label(entry)
     word, line = state
     if word != "left":
         return ("kept" if word == "unknown" else word), line
-    if entry["kind"] not in CLEAN:
-        return "kept", f"{line}: clean does not remove this kind"
+    if staying and entry["kind"] in FOLDERS:
+        return "kept", f"{line}: {staying[0]} was kept and may be using it"
     try:
-        CLEAN[entry["kind"]](entry, entries)
-    except (Undecided, OSError) as reason:
+        note = CLEAN[entry["kind"]](entry, entries)
+    except (Undecided, OSError, ValueError) as reason:
         return "kept", f"{line}: {reason}"
-    return "removed", line
+    return "removed", f"{line}: {note}" if note else line
 
 
 def leave_folder() -> None:
@@ -1020,11 +1203,12 @@ def stale_others(entries: list[dict]) -> list[str]:
 def clean(delivery: str) -> int:
     entries = load(delivery)["entries"]
     leave_folder()
-    order = [*CLEAN, *(kind for kind in FIELDS if kind not in CLEAN)]
-    kept = 0
+    order, staying, kept = list(CLEAN), [], 0
     for entry in sorted(entries, key=lambda item: order.index(item["kind"])):
-        word, line = outcome_of(entry, entries)
+        word, line = outcome_of(entry, entries, staying)
         kept += word == "kept"
+        if word == "kept" and entry["kind"] in RUNS:
+            staying.append(label(entry))
         print(f"{word}: {line}", flush=True)
     for line in stale_others(entries):
         print(f"other: {line}")

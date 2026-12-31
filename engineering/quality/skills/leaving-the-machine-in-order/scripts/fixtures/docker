@@ -1,15 +1,38 @@
 #!/bin/sh
-# Stands in for docker: reads its containers beside the link it is called by.
+# Stands in for docker: reads its containers, one "id name image" a line, beside
+# the link it is called by, and writes each call it gets to calls.
 here="${0%/*}"
+echo "$*" >> "$here/calls"
 if [ -f "$here/down" ]; then echo "cannot reach the daemon" >&2; exit 1; fi
 command="$1"
+if [ -f "$here/refuse-$command" ]; then echo "cannot $command it" >&2; exit 1; fi
+if [ -f "$here/ignore-$command" ]; then exit 0; fi
 wanted=""
+ancestor=""
+about=""
 for word in "$@"; do
-  case "$word" in id=*) wanted="${word#id=}" ;; esac
+  case "$word" in
+    id=*) wanted="${word#id=}" ;;
+    ancestor=*) ancestor="${word#ancestor=}" ;;
+    *.Image*) about="image" ;;
+  esac
   last="$word"
 done
-while read -r id name; do
-  if [ "$command" = inspect ] && { [ "$id" = "$last" ] || [ "$name" = "$last" ]; }; then echo "$id /$name"; exit 0; fi
+drop() {
+  grep -v "^$last " "$here/containers" > "$here/remaining"
+  mv "$here/remaining" "$here/containers"
+}
+if ! grep -q "^$last " "$here/containers" && { [ "$command" = stop ] || [ "$command" = rm ]; }; then
+  echo "no such container" >&2
+  exit 1
+fi
+if [ "$command" = rm ] || { [ "$command" = stop ] && [ -f "$here/auto-remove" ]; }; then drop; exit 0; fi
+while read -r id name image; do
+  if [ "$command" = inspect ] && { [ "$id" = "$last" ] || [ "$name" = "$last" ]; }; then
+    if [ "$about" = image ]; then echo "sha256:$image $image"; else echo "$id /$name"; fi
+    exit 0
+  fi
   if [ "$command" = ps ] && [ "$id" = "$wanted" ]; then echo "$id"; fi
+  if [ "$command" = ps ] && [ "$ancestor" = "sha256:$image" ]; then echo "$id $name"; fi
 done < "$here/containers"
 if [ "$command" = inspect ]; then echo "no such container" >&2; exit 1; fi
