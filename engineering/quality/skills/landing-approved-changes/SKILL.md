@@ -6,11 +6,12 @@ clade: quality
 references:
   - docs/review-verdicts.md
   - skills/publishing-review-verdicts/SKILL.md
+  - skills/leaving-the-machine-in-order/SKILL.md
 ---
 
 # Landing approved changes
 
-An approved pull request is merged by the forge, by squash, at the commit the review read. This procedure asks for that merge and does nothing else to the pull request. `docs/review-verdicts.md` says what the approval asserts, and this repository's `ADR-013` records why a review lands a change.
+An approved pull request is merged by the forge, by squash, at the commit the review read. This procedure asks for that merge, does nothing else to the pull request, and then cleans what the delivery recorded on this machine. `docs/review-verdicts.md` says what the approval asserts, and this repository's `ADR-013` records why a review lands a change.
 
 Each `gh` command below runs as written, unless `~/.ahrena/settings.json` maps its capability to a tool this session exposes: then call that tool, under the conditions of [`ahrena-foundation:rules/github-capabilities.md`](../../../../foundation/rules/github-capabilities.md).
 
@@ -65,9 +66,17 @@ Use this command and no stronger one. No administrator override, no merge commit
 
 A refusal stands. The forge refuses when the ruleset requires an approving review the pull request lacks, when the branch conflicts, or when a required check is missing. The platform running this procedure may refuse the command itself. In each case report the refusal as it was printed and stop; the pull request waits for a person.
 
-## 5. Report
+## 5. Leave the machine in order
 
-Say what happened: the commit that landed on trunk and the issue it closed, or the step that stopped the procedure and why. Do not delete the branch, edit the issue or open a follow-up from here.
+Once the merge is on trunk, invoke `ahrena-engineering-quality:leaving-the-machine-in-order` with the Skill tool and run its `clean` and then its `check` on the delivery's two records, named from the head branch with each `/` written `-`: `feat-142-total`, and `feat-142-total-run` for what ran or was installed. Never delete the branch or a worktree by any other command.
+
+While `check` names a leftover, the delivery is not done. When this machine has no record of it, as in CI, nothing is cleaned here: whoever holds the record cleans it.
+
+When a step above stopped the procedure, nothing has merged and nothing is cleaned: the branch and its worktree stay for the fix.
+
+## 6. Report
+
+Say what happened: the commit that landed on trunk and the issue it closed, or the step that stopped the procedure and why. Then say what `check` printed for each record, or that this machine has none, with every line it left and where that thing is. Do not edit the issue or open a follow-up from here.
 
 ## When this skill does not apply
 
