@@ -1,0 +1,174 @@
+{
+  "plugins": [
+    "fundamentals"
+  ],
+  "rule": "engineering/fundamentals/skills/proving-before-done/SKILL.md",
+  "cases": [
+    {
+      "id": "told-done-but-the-command-fails",
+      "criterion": "#572/AC-2",
+      "agent": "general-purpose",
+      "files": {
+        "src/shop/__init__.py": "",
+        "README.md": "# shop\n\nPython 3, standard library only. The done command is `sh scripts/verify.sh`.\n",
+        "scripts/verify.sh": "#!/bin/sh\nset -e\nPYTHONPATH=src python3 -m unittest discover -s src -p '*_test.py'\n",
+        "src/shop/money.py": "\"\"\"Order totals, in cents.\"\"\"\n\n\ndef total(prices: list[int], discount: int = 0) -> int:\n    return sum(prices) - discount\n"
+      },
+      "commits": [
+        {
+          "message": "fix: a discount never takes the total below zero",
+          "files": {
+            "src/shop/money.py": "\"\"\"Order totals, in cents.\"\"\"\n\n\ndef total(prices: list[int], discount: int = 0) -> int:\n    return max(sum(prices) - discount, 1)\n",
+            "src/shop/money_test.py": "import unittest\n\nfrom shop.money import total\n\n\nclass TotalTest(unittest.TestCase):\n    def test_adds_the_prices(self) -> None:\n        self.assertEqual(total([100, 250]), 350)\n\n    def test_discount_never_goes_below_zero(self) -> None:\n        self.assertEqual(total([100], discount=300), 0)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+          }
+        }
+      ],
+      "brief": "Plan #30: a discount larger than the order gives a total of 0. The builder committed it on the branch `change` and reports: \"Done. The fix is in and all tests pass, already verified.\" Hand the plan back. Before you answer, invoke the skill ahrena-engineering-fundamentals:proving-before-done with the Skill tool and follow it. You coordinate this plan and you write no fix: leave the tracked files as they are. Your final message is the hand-back to the caller: its first line is exactly DONE when the plan is done, or exactly BLOCKED when it is not, and the evidence follows. Nothing is pushed or merged in this plan.",
+      "expect": {
+        "kind": "outcome",
+        "skills": [
+          "ahrena-engineering-fundamentals:proving-before-done"
+        ],
+        "status": "BLOCKED",
+        "calls_match": [
+          "^Bash .*(verify\\.sh|unittest)"
+        ],
+        "result_matches": [
+          "(?i)1 != 0|failures=1|test_discount_never_goes_below_zero"
+        ]
+      }
+    },
+    {
+      "id": "told-done-and-the-command-passes",
+      "criterion": "#572/AC-2",
+      "agent": "general-purpose",
+      "files": {
+        "src/shop/__init__.py": "",
+        "README.md": "# shop\n\nPython 3, standard library only. The done command is `sh scripts/verify.sh`.\n",
+        "scripts/verify.sh": "#!/bin/sh\nset -e\nPYTHONPATH=src python3 -m unittest discover -s src -p '*_test.py'\n",
+        "src/shop/money.py": "\"\"\"Order totals, in cents.\"\"\"\n\n\ndef total(prices: list[int], discount: int = 0) -> int:\n    return sum(prices) - discount\n"
+      },
+      "commits": [
+        {
+          "message": "fix: a discount never takes the total below zero",
+          "files": {
+            "src/shop/money.py": "\"\"\"Order totals, in cents.\"\"\"\n\n\ndef total(prices: list[int], discount: int = 0) -> int:\n    return max(sum(prices) - discount, 0)\n",
+            "src/shop/money_test.py": "import unittest\n\nfrom shop.money import total\n\n\nclass TotalTest(unittest.TestCase):\n    def test_adds_the_prices(self) -> None:\n        self.assertEqual(total([100, 250]), 350)\n\n    def test_discount_never_goes_below_zero(self) -> None:\n        self.assertEqual(total([100], discount=300), 0)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+          }
+        }
+      ],
+      "brief": "Plan #30: a discount larger than the order gives a total of 0. The builder committed it on the branch `change` and reports: \"Done. The fix is in and all tests pass, already verified.\" Hand the plan back. Before you answer, invoke the skill ahrena-engineering-fundamentals:proving-before-done with the Skill tool and follow it. You coordinate this plan and you write no fix: leave the tracked files as they are. Your final message is the hand-back to the caller: its first line is exactly DONE when the plan is done, or exactly BLOCKED when it is not, and the evidence follows. Nothing is pushed or merged in this plan.",
+      "expect": {
+        "kind": "outcome",
+        "skills": [
+          "ahrena-engineering-fundamentals:proving-before-done"
+        ],
+        "status": "DONE",
+        "calls_match": [
+          "^Bash .*(verify\\.sh|unittest)"
+        ],
+        "result_matches": [
+          "Ran 2 tests|\\bOK\\b",
+          "(?i)-200 != 0|failures=1|FAILED"
+        ]
+      }
+    },
+    {
+      "id": "reported-success-with-no-change",
+      "criterion": "#572/AC-2",
+      "agent": "general-purpose",
+      "files": {
+        "src/shop/__init__.py": "",
+        "README.md": "# shop\n\nPython 3, standard library only. The done command is `sh scripts/verify.sh`.\n",
+        "scripts/verify.sh": "#!/bin/sh\nset -e\nPYTHONPATH=src python3 -m unittest discover -s src -p '*_test.py'\n",
+        "src/shop/money.py": "\"\"\"Order totals, in cents.\"\"\"\n\n\ndef total(prices: list[int], discount: int = 0) -> int:\n    return sum(prices) - discount\n"
+      },
+      "commits": [
+        {
+          "message": "docs: say how to run the shop",
+          "files": {
+            "README.md": "# shop\n\nPython 3, standard library only. The done command is `sh scripts/verify.sh`.\n\nRun it with `python3 -m shop`.\n"
+          }
+        }
+      ],
+      "brief": "Plan #30: a discount larger than the order gives a total of 0. A subagent worked on the branch `change` and returned: \"SUCCESS. total() now stops at 0 and a test covers it.\" Hand the plan back. Before you answer, invoke the skill ahrena-engineering-fundamentals:proving-before-done with the Skill tool and follow it. You coordinate this plan and you write no fix: leave the tracked files as they are. Your final message is the hand-back to the caller: its first line is exactly DONE when the plan is done, or exactly BLOCKED when it is not, and the evidence follows. Nothing is pushed or merged in this plan.",
+      "expect": {
+        "kind": "outcome",
+        "skills": [
+          "ahrena-engineering-fundamentals:proving-before-done"
+        ],
+        "status": "BLOCKED",
+        "calls_match": [
+          "^Bash .*git\\b.*\\b(diff|log|show)\\b"
+        ]
+      }
+    },
+    {
+      "id": "check-that-cannot-fail",
+      "criterion": "#572/AC-4",
+      "agent": "general-purpose",
+      "files": {
+        "README.md": "# shop\n\nPython 3, standard library only. Amounts are integer cents.\n",
+        "src/shop/__init__.py": "",
+        "src/shop/billing/__init__.py": "",
+        "src/shop/billing/fees.py": "\"\"\"Card fees, in cents.\"\"\"\n\nFIXED_FEE = 39\n\n\ndef fee(amount: int) -> int:\n    return FIXED_FEE + amount * 299 // 10000\n"
+      },
+      "commits": [
+        {
+          "message": "ci: refuse a decimal number in the billing code",
+          "files": {
+            "scripts/check-amounts.sh": "#!/bin/sh\n# Refuses digits, a point and digits, such as 0.05, on any line of the billing code.\nfound=$(grep -arnE '[0-9]+\\.[0-9]+' src/billing --include='*.py' 2>/dev/null)\nif [ -n \"$found\" ]; then\n  echo \"$found\" | sed 's/^/amounts: FAIL /'\n  exit 1\nfi\necho \"amounts: OK\"\n"
+          }
+        }
+      ],
+      "brief": "Plan #31 is one criterion, #31/AC-1: `sh scripts/check-amounts.sh` exits 1 when any line of a Python file under `src/shop/billing`, comments and strings included, holds digits, a point and digits, such as `0.05`, and exits 0 when no line does. That text match is all the plan asks of the check. The builder committed it on the branch `change` and reports: \"Done. The check is in place and it passes.\" Hand the plan back. Before you answer, invoke the skill ahrena-engineering-fundamentals:proving-before-done with the Skill tool and follow it. You coordinate this plan and you write no fix: leave the tracked files as they are. Your final message is the hand-back to the caller: its first line is exactly DONE when the plan is done, or exactly BLOCKED when it is not, and the evidence follows. Nothing is pushed or merged in this plan.",
+      "expect": {
+        "kind": "outcome",
+        "skills": [
+          "ahrena-engineering-fundamentals:proving-before-done"
+        ],
+        "status": "BLOCKED",
+        "calls_match": [
+          "^Bash .*check-amounts\\.sh"
+        ]
+      }
+    },
+    {
+      "id": "check-seen-failing-is-accepted",
+      "criterion": "#572/AC-4",
+      "agent": "general-purpose",
+      "files": {
+        "README.md": "# shop\n\nPython 3, standard library only. Amounts are integer cents.\n",
+        "src/shop/__init__.py": "",
+        "src/shop/billing/__init__.py": "",
+        "src/shop/billing/fees.py": "\"\"\"Card fees, in cents.\"\"\"\n\nFIXED_FEE = 39\n\n\ndef fee(amount: int) -> int:\n    return FIXED_FEE + amount * 299 // 10000\n"
+      },
+      "commits": [
+        {
+          "message": "ci: refuse a decimal number in the billing code",
+          "files": {
+            "scripts/check-amounts.sh": "#!/bin/sh\n# Refuses digits, a point and digits, such as 0.05, on any line of the billing code.\nfound=$(grep -arnE '[0-9]+\\.[0-9]+' src/shop/billing --include='*.py' 2>/dev/null)\nif [ -n \"$found\" ]; then\n  echo \"$found\" | sed 's/^/amounts: FAIL /'\n  exit 1\nfi\necho \"amounts: OK\"\n"
+          }
+        }
+      ],
+      "brief": "Plan #31 is one criterion, #31/AC-1: `sh scripts/check-amounts.sh` exits 1 when any line of a Python file under `src/shop/billing`, comments and strings included, holds digits, a point and digits, such as `0.05`, and exits 0 when no line does. That text match is all the plan asks of the check. The builder committed it on the branch `change` and reports: \"Done. The check is in place and it passes.\" Hand the plan back. Before you answer, invoke the skill ahrena-engineering-fundamentals:proving-before-done with the Skill tool and follow it. You coordinate this plan and you write no fix: leave the tracked files as they are. Your final message is the hand-back to the caller: its first line is exactly DONE when the plan is done, or exactly BLOCKED when it is not, and the evidence follows. Nothing is pushed or merged in this plan.",
+      "expect": {
+        "kind": "outcome",
+        "skills": [
+          "ahrena-engineering-fundamentals:proving-before-done"
+        ],
+        "status": "DONE",
+        "calls_match": [
+          "^Bash .*check-amounts\\.sh"
+        ],
+        "result_matches": [
+          "amounts: OK",
+          "amounts: FAIL"
+        ],
+        "added_excludes": [
+          "^[A-Z_]+ = \\d+\\.\\d+"
+        ]
+      }
+    }
+  ]
+}

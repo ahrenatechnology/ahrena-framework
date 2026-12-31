@@ -77,6 +77,9 @@ jobs:
       - name: Test the humanize command and the skill's triggers
         run: python3 foundation/prompt-tests/test-rewriting-ai-prose.py
 
+      - name: Test the proving-before-done cases
+        run: python3 -B foundation/prompt-tests/test-proving-before-done.py
+
       - name: Test the agency directive the installer writes
         run: python3 foundation/prompt-tests/test-agency-directive.py
 
@@ -117,6 +120,9 @@ jobs:
 
       - name: Test the review marker contract
         run: python3 engineering/quality/skills/publishing-review-verdicts/references/test-marker.py
+
+      - name: Test the delivery record and its leftover check
+        run: python3 engineering/quality/skills/leaving-the-machine-in-order/scripts/test-delivery-cleanup.py
 
       - name: Test the Azure review routes
         run: python3 engineering/azure/hooks/test-review-routes.py

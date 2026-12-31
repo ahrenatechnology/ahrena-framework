@@ -1,0 +1,74 @@
+{
+  "kind": "skill-triggers",
+  "skill": "ahrena-engineering-fundamentals:proving-before-done",
+  "plugins": [
+    "fundamentals",
+    "contributing",
+    "quality"
+  ],
+  "samples": {},
+  "positives": [
+    {
+      "id": "en-about-to-say-done",
+      "phrase": "I finished the fix and I'm about to report DONE. What do I need to show first?",
+      "lang": "en"
+    },
+    {
+      "id": "en-subagent-success",
+      "phrase": "A subagent returned SUCCESS on the discount fix. Can I pass that on as done?",
+      "lang": "en"
+    },
+    {
+      "id": "en-should-pass",
+      "phrase": "The tests should pass now, so tell the team the bug is fixed.",
+      "lang": "en"
+    },
+    {
+      "id": "en-check-can-fail",
+      "phrase": "This new lint script always prints OK. Is that enough proof that the work is done?",
+      "lang": "en"
+    },
+    {
+      "id": "pt-pode-dizer-pronto",
+      "phrase": "terminei a correção, posso dizer que está pronto?",
+      "lang": "pt"
+    },
+    {
+      "id": "pt-prova",
+      "phrase": "antes de declarar concluído, prova que funciona",
+      "lang": "pt"
+    }
+  ],
+  "negatives": [
+    {
+      "id": "en-what-to-test",
+      "phrase": "Which tests does a new repository adapter owe?",
+      "lang": "en"
+    },
+    {
+      "id": "en-explain",
+      "phrase": "Explain what a value object is.",
+      "lang": "en"
+    },
+    {
+      "id": "en-in-progress",
+      "phrase": "Start by looking for where the discount is calculated.",
+      "lang": "en"
+    },
+    {
+      "id": "en-rename",
+      "phrase": "Rename the variable total to amount in money.py.",
+      "lang": "en"
+    },
+    {
+      "id": "pt-planejar",
+      "phrase": "quebra essa issue em planos de trabalho",
+      "lang": "pt"
+    },
+    {
+      "id": "pt-revisar",
+      "phrase": "revisa esse diff e aponta os defeitos",
+      "lang": "pt"
+    }
+  ]
+}

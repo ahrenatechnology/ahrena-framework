@@ -1,0 +1,15 @@
+#!/bin/sh
+# Stands in for docker: reads its containers beside the link it is called by.
+here="${0%/*}"
+if [ -f "$here/down" ]; then echo "cannot reach the daemon" >&2; exit 1; fi
+command="$1"
+wanted=""
+for word in "$@"; do
+  case "$word" in id=*) wanted="${word#id=}" ;; esac
+  last="$word"
+done
+while read -r id name; do
+  if [ "$command" = inspect ] && { [ "$id" = "$last" ] || [ "$name" = "$last" ]; }; then echo "$id /$name"; exit 0; fi
+  if [ "$command" = ps ] && [ "$id" = "$wanted" ]; then echo "$id"; fi
+done < "$here/containers"
+if [ "$command" = inspect ]; then echo "no such container" >&2; exit 1; fi
