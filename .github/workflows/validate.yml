@@ -187,6 +187,9 @@ jobs:
       - name: Test that the executors follow executor-pace
         run: python3 -B engineering/fundamentals/hooks/test-executor-pace.py
 
+      - name: Test that the executors triage a failed check before editing
+        run: python3 -B engineering/fundamentals/hooks/test-executor-ci-triage.py
+
       - name: Test the Terraform hook
         run: python3 engineering/terraform/hooks/test-check-terraform.py
 
