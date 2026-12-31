@@ -10,7 +10,7 @@ status and the message are what is tested. No case reads or writes the real
 state folder or asks the real forge, and every process a case starts is ended
 before it returns.
 
-The behaviour is pinned against the criteria of #652 and #653:
+The behaviour is pinned against the criteria of #652, #653 and #657:
 
     #652/AC-1  record stores each of the seven kinds, per delivery, outside
                the repository, a process with what tells it from a later one
@@ -28,6 +28,13 @@ The behaviour is pinned against the criteria of #652 and #653:
     #653/AC-4  what the record does not list is untouched
     #653/AC-5  nothing goes before the merge is confirmed on trunk
     #653/AC-6  each of the three git deletions is in one named function
+    #657/AC-1  a worktree with a file that was never committed is kept, the
+               file unchanged, and nothing in the script is forced
+    #657/AC-2  the recorded outputs, and only they, do not stop the removal
+    #657/AC-3  a kept worktree lists its files with the four choices
+    #657/AC-4  only a recorded worktree under the declared folder is removed;
+               the host's and one that only looks stale are left and reported
+    #657/AC-5  the removal runs from outside and clears only its own git entry
 
 Usage:
     python3 engineering/quality/skills/leaving-the-machine-in-order/scripts/test-delivery-cleanup.py
@@ -68,6 +75,7 @@ class Machine:
 
     def __init__(self, root: Path) -> None:
         self.root = root
+        self.cwd: Path | None = None
         self.repo = root / "repo"
         self.remote = root / "remote.git"
         self.bin = root / "bin"
@@ -105,7 +113,7 @@ class Machine:
 
     def run(self, *args: object, **env: str) -> tuple[int, str]:
         command = [sys.executable, str(SCRIPT), *map(str, args)]
-        done = subprocess.run(command, cwd=self.root, env={**self.env, **env}, capture_output=True, text=True, timeout=120)
+        done = subprocess.run(command, cwd=self.cwd or self.root, env={**self.env, **env}, capture_output=True, text=True, timeout=120)
         return done.returncode, done.stdout + done.stderr
 
     def record(self, *args: object) -> None:
@@ -954,6 +962,404 @@ def case_clean_without_a_record() -> list[str]:
         return expect(m.clean(), 2, "no record", DELIVERY)
 
 
+# The worktree step's guards
+
+
+def landed_tree(m: Machine, *outputs: str) -> Path:
+    """A recorded, landed worktree that ignores three names, ready to be removed."""
+    tree = m.worktree("sample")
+    (tree / ".gitignore").write_text("node_modules\nlocal.env\ncache/\n", encoding="utf-8")
+    m.git("-C", str(tree), "add", ".gitignore")
+    head = commit(m, tree, "sample.txt")
+    m.git("push", "-q", "origin", "feat/sample")
+    m.record("worktree", tree, "--created-by", "delivery", *(f"--output={output}" for output in outputs))
+    merge(m, "feat/sample", head)
+    return tree
+
+
+def write(path: Path, text: str = "only here") -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def edit_worktree(m: Machine, **fields: object) -> None:
+    """Change the recorded worktree's entry, as an old or edited record would read."""
+    record = json.loads(m.record_file.read_text(encoding="utf-8"))
+    for entry in record["entries"]:
+        if entry["kind"] == "worktree":
+            entry.update(fields)
+    m.record_file.write_text(json.dumps(record), encoding="utf-8")
+
+
+def case_keeps_never_committed() -> list[str]:
+    """Whatever hides it from git's status, the file stays as it was."""
+    names = {
+        "an untracked file": "notes.txt",
+        "an ignored file": "local.env",
+        "a file in an ignored folder": "cache/deep/answer.txt",
+        "a file the repository excludes": "excluded.txt",
+        "a file the user's settings exclude": "personal.txt",
+        "a name with spaces and quotes": 'a "b" c.txt',
+        "a name with a newline": "one\nkept: two",
+        "a name outside ASCII": "relat\u00f3rio-\u6570.txt",
+    }
+    found = []
+    for what, name in names.items():
+        with machine() as m:
+            tree = landed_tree(m)
+            write(m.repo / ".git" / "info" / "exclude", "excluded.txt\n")
+            m.git("config", "core.excludesFile", str(write(m.root / "ignore", "personal.txt\n")))
+            path = write(tree / name)
+            before = path.stat()
+            code, output = m.clean()
+            problems = expect((code, output), 1, f"kept: worktree {tree}: ", name if name.isprintable() else ascii(name))
+            if not path.exists() or path.read_text(encoding="utf-8") != "only here" or path.stat().st_mtime_ns != before.st_mtime_ns:
+                problems.append("the file is not as it was")
+            if any(line.startswith("kept: two") for line in output.splitlines()):
+                problems.append("a file's name made a line of the report")
+            found += [f"{what}: {problem}" for problem in problems]
+    return found
+
+
+def case_keeps_undecodable_name() -> list[str]:
+    """A name that is not UTF-8, on the disks that allow one, changed out of git's sight."""
+    with machine() as m:
+        tree = m.worktree("sample")
+        path = os.fsencode(tree) + b"/caf\xe9.txt"
+        try:
+            Path(os.fsdecode(path)).write_text("first", encoding="utf-8")
+        except OSError:
+            return []
+        for command in (["add", b"caf\xe9.txt"], ["commit", "-q", "-m", "more"], ["update-index", "--assume-unchanged", b"caf\xe9.txt"]):
+            subprocess.run(["git", "-C", str(tree), *command], env=m.env, check=True)
+        m.git("push", "-q", "origin", "feat/sample")
+        m.record("worktree", tree, "--created-by", "delivery")
+        merge(m, "feat/sample", m.git("rev-parse", "feat/sample"))
+        Path(os.fsdecode(path)).write_text("second", encoding="utf-8")
+        found = expect(m.clean(), 1, f"kept: worktree {tree}: ", "caf")
+        return found if os.path.exists(path) else [*found, "the file is gone"]
+
+
+def case_keeps_inner_repository() -> list[str]:
+    """A repository inside holds commits of its own, even where git does not look."""
+
+    def with_commit(m: Machine, inner: Path) -> None:
+        m.git("init", "-q", str(inner))
+        m.git("-C", str(inner), "commit", "-q", "--allow-empty", "-m", "own")
+
+    def another_worktree(m: Machine, inner: Path) -> None:
+        m.git("worktree", "add", "-q", "-b", "feat/inner", str(inner))
+
+    inner_ones = {
+        "a repository": ("inner", with_commit),
+        "one with no commit": ("inner", lambda m, inner: m.git("init", "-q", str(inner))),
+        "an ignored one": ("cache/inner", with_commit),
+        "a damaged one": ("inner", lambda m, inner: write(inner / ".git" / "objects" / "last")),
+        "another worktree": ("inner", another_worktree),
+        "another worktree in an output": ("node_modules/inner", another_worktree),
+    }
+    found = []
+    for what, (name, make) in inner_ones.items():
+        with machine() as m:
+            tree = landed_tree(m, "node_modules")
+            make(m, tree / name)
+            problems = expect(m.clean(), 1, f"kept: worktree {tree}: ", name)
+            found += [f"{what}: {p}" for p in problems + ([] if (tree / name / ".git").exists() else ["it is gone"])]
+    return found
+
+
+def case_keeps_what_git_forces() -> list[str]:
+    """A submodule or a lock would need a forced removal, so the worktree stays."""
+    with machine() as m:
+        tree = m.worktree("sample")
+        m.git("-C", str(tree), "update-index", "--add", "--cacheinfo", f"160000,{m.git('rev-parse', 'main')},part")
+        (tree / "part").mkdir()
+        head = commit(m, tree, "sample.txt")
+        m.git("push", "-q", "origin", "feat/sample")
+        m.record("worktree", tree, "--created-by", "delivery")
+        merge(m, "feat/sample", head)
+        found = expect(m.clean(), 1, f"kept: worktree {tree}: ", "submodule", "part")
+        found += [] if tree.exists() else ["the worktree with a submodule is gone"]
+    with machine() as m:
+        tree = landed_tree(m)
+        m.git("worktree", "lock", str(tree))
+        found += expect(m.clean(), 1, f"kept: worktree {tree}: ", "locked")
+        return found if tree.exists() else [*found, "the locked worktree is gone"]
+
+
+def case_keeps_what_cannot_be_read() -> list[str]:
+    """A folder closed to reading may hold anything; one closed to writing stops the removal halfway."""
+    if os.geteuid() == 0:
+        return []
+    found = []
+    for name, mode in (("cache", 0), ("node_modules", 0), ("node_modules", 0o500)):
+        with machine() as m:
+            tree = landed_tree(m, "node_modules")
+            closed = write(tree / name / "closed" / "file").parent
+            closed.chmod(mode)
+            try:
+                found += expect(m.clean(), 1, f"kept: worktree {tree}: ", "closed")
+            finally:
+                closed.chmod(0o700)
+            found += [] if (closed / "file").exists() and (tree / "sample.txt").exists() else [f"{name}, {mode:o}: something is gone"]
+    return found
+
+
+def case_removal_looks_again() -> list[str]:
+    """Git's own check still refuses an untracked file that came after ours."""
+    module = script_module()
+    with machine() as m, mock.patch.dict(os.environ, m.env, clear=True):
+        tree = landed_tree(m, "dist")
+        late = write(tree / "late.txt")
+        write(tree / "dist" / "built")
+        try:
+            module.remove_worktree(str(m.repo / ".git"), str(tree), {"dist"})
+        except module.Undecided:
+            return [] if late.exists() else ["the late file is gone"]
+        return ["it removed a worktree with an untracked file"]
+
+
+def case_outputs_do_not_stop_it() -> list[str]:
+    """Recorded outputs go with the worktree, ignored by git or not."""
+    outputs = ("node_modules", "dist", "apps/web/build", "odd [a]*? name", "sa\u00edda", "#out", "!out", "end ")
+    found = []
+    for output in outputs:
+        with machine() as m:
+            tree = landed_tree(m, output)
+            write(tree / output / "deep" / "built.js")
+            m.git("init", "-q", str(tree / output / "fetched"))
+            problems = expect(m.clean(), 0, f"removed: worktree {tree}")
+            found += [f"{output}: {problem}" for problem in problems + (["it is still there"] if tree.exists() else [])]
+    return found
+
+
+def case_only_outputs_are_exempt() -> list[str]:
+    """Beside an output, in its name's beginning, or tracked in it: all still count."""
+    held = {
+        "a sibling with a longer name": "dist-old/kept.txt",
+        "a file with a longer name": "dist.txt",
+        "the same name deeper": "apps/dist/kept.txt",
+        "a name matched only as a pattern": "distX/kept.txt",
+    }
+    found = []
+    for what, name in held.items():
+        with machine() as m:
+            tree = landed_tree(m, "dist", "dist?")
+            write(tree / "dist" / "built.js")
+            path = write(tree / name)
+            problems = expect(m.clean(), 1, f"kept: worktree {tree}: ", name) + ([] if path.exists() else ["it is gone"])
+            found += [f"{what}: {problem}" for problem in problems]
+    with machine() as m:
+        tree = m.worktree("sample")
+        path = write(tree / "dist" / "tracked.js")
+        m.git("-C", str(tree), "add", "dist")
+        head = commit(m, tree, "sample.txt")
+        m.git("push", "-q", "origin", "feat/sample")
+        m.record("worktree", tree, "--created-by", "delivery", "--output", "dist")
+        merge(m, "feat/sample", head)
+        write(path, "changed")
+        found += expect(m.clean(), 1, f"kept: worktree {tree}: uncommitted", "dist/tracked.js")
+        return found if path.exists() else [*found, "the changed tracked file is gone"]
+
+
+def case_edited_outputs() -> list[str]:
+    """An output that is the worktree itself, or outside it, exempts nothing."""
+    found = []
+    for outputs in (["."], [""], [".."], ["dist/.."], ["/"], ["./dist"], [7]):
+        with machine() as m:
+            tree = landed_tree(m)
+            path = write(tree / "local.env")
+            edit_worktree(m, outputs=outputs)
+            code, output = m.clean()
+            if code == 0 or not path.exists() or "Traceback" in output:
+                found.append(f"{outputs}: exited {code}: {output.strip()}")
+    return found
+
+
+def case_output_is_a_link() -> list[str]:
+    """The link goes and what it leads to stays; a path through a link is no output."""
+    with machine() as m:
+        tree = landed_tree(m, "dist", "node_modules")
+        outside = write(m.root / "outside" / "kept.txt")
+        (tree / "dist").symlink_to(outside.parent)
+        (tree / "node_modules").mkdir()
+        (tree / "node_modules" / "way-out").symlink_to(outside.parent)
+        found = expect(m.clean(), 0, f"removed: worktree {tree}")
+        found += [] if outside.exists() else ["what the link leads to is gone"]
+    with machine() as m:
+        tree = landed_tree(m, "way/dist", "back")
+        outside = write(m.root / "outside" / "dist" / "kept.txt")
+        (tree / "way").symlink_to(m.root / "outside")
+        found += expect(m.clean(), 1, f"kept: worktree {tree}: ", "way")
+        (tree / "way").unlink()
+        (tree / "back").symlink_to(tree / "cache")
+        inside = write(tree / "cache" / "kept.txt")
+        found += expect(m.clean(), 1, f"kept: worktree {tree}: ", "cache/kept.txt")
+        return found if outside.exists() and inside.exists() else [*found, "a file behind a link is gone"]
+
+
+def case_output_spelled_otherwise() -> list[str]:
+    """Another spelling is the output where the disk says so, and a sibling elsewhere."""
+    found = []
+    for recorded, made in (("dist", "DIST"), ("sa\u00edda", "sai\u0301da"), ("sai\u0301da", "sa\u00edda")):
+        with machine() as m:
+            tree = landed_tree(m, recorded)
+            path = write(tree / made / "built.js")
+            same = (tree / recorded).exists()
+            problems = expect(m.clean(), 0 if same else 1, f"{'removed' if same else 'kept'}: worktree {tree}")
+            found += [f"{recorded!a} for {made!a}: {p}" for p in problems + (["wrong end"] if path.exists() == same else [])]
+    return found
+
+
+def case_kept_offers_the_choices() -> list[str]:
+    with machine() as m:
+        tree = landed_tree(m, "dist")
+        write(tree / "dist" / "built.js")
+        write(tree / "local.env", "hidden-part")
+        write(tree / "sample.txt", "hidden-part")
+        choices = ("commit them", f"move them to the main checkout ({m.repo})", "delete them", "leave them as is")
+        code, output = m.clean()
+        found = expect((code, output), 1, "uncommitted work, 2 files", "nothing was done", "local.env", "sample.txt", *choices)
+        found += [f"the report has {text}" for text in ("hidden-part", "built.js") if text in output]
+        found += [] if (tree / "sample.txt").read_text(encoding="utf-8") == "hidden-part" else ["the changed file was touched"]
+        for number in range(40):
+            write(tree / "cache" / f"file-{number:02}")
+        code, output = m.clean()
+        named = sum(line.strip().startswith(("changed: ", "never committed: ")) for line in output.splitlines())
+        found += expect((code, output), 1, "uncommitted work, 42 files", f"and {42 - named} more", f"git -C {tree} status")
+        found += [] if 0 < named < 42 else [f"it names {named} of the 42 files"]
+        listing = m.git("-C", str(tree), "status", "--short", "--ignored", "--untracked-files=all")
+        return found if "file-39" in listing else [*found, "the command it gives does not list the rest"]
+
+
+def case_only_the_deliverys_worktree() -> list[str]:
+    """An edited record does not make another worktree the delivery's."""
+    found = []
+    for by_hand in (False, True):
+        with machine() as m:
+            landed_tree(m)
+            hosted = m.worktree("hosted", m.root)
+            head = commit(m, hosted, "hosted.txt")
+            m.git("push", "-q", "origin", "feat/hosted")
+            merge(m, "feat/hosted", head)
+            edit_worktree(m, path=str(hosted))
+            if by_hand:
+                shutil.rmtree(hosted)
+            found += expect(m.clean(), 1, f"kept: worktree {hosted}: not the delivery's", ".claude/worktrees")
+            if f"worktree {hosted}" not in m.git("worktree", "list", "--porcelain") or hosted.exists() == by_hand:
+                found.append(f"deleted by hand {by_hand}: the host's worktree is gone")
+            edit_worktree(m, path=str(m.repo))
+            found += expect(m.clean(), 1, f"kept: worktree {m.repo}: not the delivery's")
+            edit_worktree(m, path=str(hosted), created_by="host")
+            found += [] if by_hand else expect(m.clean(), 0, f"host: worktree {hosted}, not the delivery's")
+    return found
+
+
+def case_stale_is_not_enough() -> list[str]:
+    """A worktree nobody recorded, its folder gone, is reported and left."""
+    with machine() as m:
+        landed_tree(m)
+        stale, alive = m.worktree("stale"), m.worktree("alive")
+        shutil.rmtree(stale)
+        code, output = m.clean()
+        found = expect((code, output), 0, f"other: worktree {stale}: not the delivery's")
+        found += ["it names a neighbour in use"] if str(alive) in output else []
+        listed = m.git("worktree", "list", "--porcelain")
+        return found + [f"{tree.name} is no longer listed" for tree in (stale, alive) if f"worktree {tree}" not in listed]
+
+
+def case_folder_replaced() -> list[str]:
+    """Something else now stands where the worktree was: it is not removed."""
+    makers = {
+        "a plain folder": lambda m, tree: write(tree / "local.env"),
+        "another repository": lambda m, tree: m.git("init", "-q", str(tree)),
+    }
+    found = []
+    for what, make in makers.items():
+        with machine() as m:
+            tree = landed_tree(m)
+            shutil.rmtree(tree)
+            make(m, tree)
+            problems = expect(m.clean(), 1, f"kept: worktree {tree}: ", "no longer")
+            found += [f"{what}: {p}" for p in problems + ([] if any(tree.iterdir()) else ["it is gone"])]
+    return found
+
+
+def case_cleaned_from_inside() -> list[str]:
+    """Started in the worktree it removes, it still finishes what comes after."""
+    with machine() as m:
+        tree = landed_tree(m)
+        m.record("local-branch", "feat/sample", "--repository", m.repo)
+        scratch = record_scratch(m)
+        m.cwd = tree
+        done = m.clean(AHRENA_DELIVERY_HOME=os.path.relpath(m.state, tree))
+        m.cwd = None
+        found = expect(done, 0, "removed: worktree", "removed: local-branch", "removed: scratch")
+        found += expect_standing(m, tree, scratch, ["remote-branch"])
+    module, seen, before = script_module(), [], os.getcwd()
+    with machine() as m, mock.patch.dict(os.environ, m.env, clear=True):
+        tree = landed_tree(m)
+        os.environ["AHRENA_DELIVERY_HOME"] = os.path.relpath(m.state, tree)
+        look = mock.patch.object(module, "remove_worktree", lambda *_: seen.append((os.getcwd(), module.home())))
+        os.chdir(tree)
+        try:
+            with look, contextlib.redirect_stdout(None):
+                module.clean(DELIVERY)
+        finally:
+            os.chdir(before)
+        found += [] if seen == [(str(m.state), m.state)] else [f"the removal ran with folder and record's folder {seen}"]
+    with machine() as m:
+        tree = landed_tree(m, "state")
+        shutil.copytree(m.state, tree / "state")
+        found += expect(m.clean(AHRENA_DELIVERY_HOME=str(tree / "state")), 1, f"kept: worktree {tree}: ")
+        return found if (tree / "state").exists() else [*found, "the record went with the worktree"]
+
+
+def case_only_its_own_entry() -> list[str]:
+    """Another stale entry survives, also when git is due to tidy up by itself."""
+    found = []
+    for by_hand in (False, True):
+        with machine() as m:
+            for setting in ("gc.autoPackLimit=1", "gc.autoDetach=false", "gc.worktreePruneExpire=now"):
+                m.git("config", *setting.split("="))
+            m.git("repack", "-q")
+            tree, stale = landed_tree(m), m.worktree("stale")
+            m.git("repack", "-q")
+            shutil.rmtree(stale)
+            if by_hand:
+                shutil.rmtree(tree)
+            problems = expect(m.clean(), 0, f"removed: worktree {tree}")
+            listed = m.git("worktree", "list", "--porcelain")
+            problems += [] if f"worktree {stale}" in listed else ["another stale entry was cleared"]
+            problems += ["its own entry stayed"] if f"worktree {tree}" in listed else []
+            m.git("gc", "-q", "--auto")
+            if f"worktree {stale}" in m.git("worktree", "list", "--porcelain"):
+                problems.append("git was not due to tidy up, so the case shows nothing")
+            found += [f"deleted by hand {by_hand}: {problem}" for problem in problems]
+    return found
+
+
+def case_nothing_forced() -> list[str]:
+    """No command that forces, sweeps or rewrites a checkout, as written and as run."""
+    banned = {"--force", "-f", "-ff", "clean", "stash", "checkout", "restore", "reset", "switch", "prune", "gc", "rm"}
+    found, tree = [], ast.parse(SCRIPT.read_text(encoding="utf-8"))
+    for call in (node for node in ast.walk(tree) if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)):
+        if call.func.id in ("git", "git_in", "try_git", "change_in", "names_from", "ask", "attempt"):
+            words = {node.value for node in ast.walk(call) if isinstance(node, ast.Constant)}
+            found += [f"line {call.lineno} runs {sorted(words & banned)}"] if words & banned else []
+    with machine() as m:
+        landed_tree(m)
+        m.record("local-branch", "feat/sample", "--repository", m.repo)
+        m.record("remote-branch", "feat/sample", "--repository", m.repo)
+        m.git("--git-dir", str(m.remote), "config", "receive.autogc", "false")
+        trace = m.root / "trace"
+        found += expect(m.clean(GIT_TRACE=str(trace)), 0)
+        ran = [line.split("built-in: git ", 1)[1].split() for line in trace.read_text(encoding="utf-8").splitlines() if "built-in: git " in line]
+        found += [f"it ran git {' '.join(words)}" for words in ran if banned & set(words) or "maintenance" in words]
+        return found if ["worktree", "remove"] in [words[:2] for words in ran] else [*found, "the trace shows no removal"]
+
+
 def case_deletions_have_one_home() -> list[str]:
     """The git commands that delete are each written once, in their own function."""
     wanted = {
@@ -966,7 +1372,7 @@ def case_deletions_have_one_home() -> list[str]:
         if not isinstance(function, ast.FunctionDef):
             continue
         calls = [node for node in ast.walk(function) if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)]
-        for call in (node for node in calls if node.func.id in ("git", "git_in", "try_git", "change_in", "ask", "attempt")):
+        for call in (node for node in calls if node.func.id in ("git", "git_in", "try_git", "change_in", "names_from", "ask", "attempt")):
             words = {arg.value for arg in call.args if isinstance(arg, ast.Constant)}
             homes.setdefault(function.name, []).extend(w for w in wanted.values() if words.issuperset(w))
             if words & {"branch", "prune", "--force", "-D"}:
@@ -1021,6 +1427,24 @@ CASES = [
     ("a scratch folder waits for the merge too (#653/AC-5)", case_clean_scratch_needs_a_landing),
     ("clean without a record is refused (#653/AC-5)", case_clean_without_a_record),
     ("each git deletion is in one named function (#653/AC-6)", case_deletions_have_one_home),
+    ("a file that was never committed is kept as it was (#657/AC-1)", case_keeps_never_committed),
+    ("a name that is not UTF-8 is not lost sight of (#657/AC-1)", case_keeps_undecodable_name),
+    ("a repository inside the worktree keeps it (#657/AC-1)", case_keeps_inner_repository),
+    ("what git would remove only by force is kept (#657/AC-1)", case_keeps_what_git_forces),
+    ("a folder that cannot be read keeps the worktree (#657/AC-1)", case_keeps_what_cannot_be_read),
+    ("git's own check comes after the script's (#657/AC-1)", case_removal_looks_again),
+    ("nothing is forced, swept or checked out (#657/AC-1)", case_nothing_forced),
+    ("recorded outputs do not stop the removal (#657/AC-2)", case_outputs_do_not_stop_it),
+    ("only what is in a recorded output is exempt (#657/AC-2)", case_only_outputs_are_exempt),
+    ("an edited output exempts nothing (#657/AC-2)", case_edited_outputs),
+    ("an output that is a link leads to no deletion (#657/AC-2)", case_output_is_a_link),
+    ("the disk decides which spelling is the output (#657/AC-2)", case_output_spelled_otherwise),
+    ("a kept worktree lists its files and the four choices (#657/AC-3)", case_kept_offers_the_choices),
+    ("a worktree outside the declared folder is not the delivery's (#657/AC-4)", case_only_the_deliverys_worktree),
+    ("one that only looks stale is reported and left (#657/AC-4)", case_stale_is_not_enough),
+    ("what replaced the worktree is not removed (#657/AC-4)", case_folder_replaced),
+    ("clean started inside the worktree removes it (#657/AC-5)", case_cleaned_from_inside),
+    ("only the worktree's own git entry is cleared (#657/AC-5)", case_only_its_own_entry),
     ("the validate workflow runs these tests (#652/AC-5)", case_runs_in_ci),
 ]
 
