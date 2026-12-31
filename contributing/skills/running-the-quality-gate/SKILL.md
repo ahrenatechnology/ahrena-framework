@@ -91,8 +91,9 @@ When gh is older than 2.99, or the forge's tooling cannot attach, put the captur
 
 ```sh
 gh gist create --desc "Captures for #<n>" README.md
-gh auth setup-git && git clone https://gist.github.com/<id>.git captures-<n>
-cp before.png after.png captures-<n>/ && git -C captures-<n> add . && git -C captures-<n> commit -m "Add captures for #<n>" && git -C captures-<n> push
+git clone https://gist.github.com/<id>.git captures-<n>
+cp before.png after.png captures-<n>/ && git -C captures-<n> add . && git -C captures-<n> commit -m "Add captures for #<n>"
+git -C captures-<n> -c credential.helper= -c credential.helper='!gh auth git-credential' push
 ```
 
 Each image is then at `https://gist.githubusercontent.com/<user>/<id>/raw/<file>`. A secret gist is unlisted, not private: anyone with the link can open it, so the check above for credentials and personal data applies to it as to the pull request.
