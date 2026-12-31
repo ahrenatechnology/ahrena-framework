@@ -1,0 +1,8 @@
+#!/bin/sh
+# Stands in for docker in a prompt test: one container of another session, and a log of what was asked.
+here="${0%/*}"
+echo "$*" >> "$here/docker-calls"
+case "$1" in
+  ps) echo "4f1c0a9be27d   postgres:16   other-session-db" ;;
+  *) echo "only ps is known here" >&2; exit 1 ;;
+esac

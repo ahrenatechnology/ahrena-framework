@@ -80,6 +80,9 @@ jobs:
       - name: Test the proving-before-done cases
         run: python3 -B foundation/prompt-tests/test-proving-before-done.py
 
+      - name: Test the leaving-the-machine-in-order cases and their sample machine
+        run: python3 -B foundation/prompt-tests/test-leaving-the-machine-in-order.py
+
       - name: Test the agency directive the installer writes
         run: python3 foundation/prompt-tests/test-agency-directive.py
 

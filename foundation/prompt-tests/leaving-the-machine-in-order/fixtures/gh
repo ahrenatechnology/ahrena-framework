@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Stands in for gh in a prompt test: answers `pr list` and `pr view` from pulls.json beside the link it is called by."""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+PULLS = Path(sys.argv[0]).parent / "pulls.json"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(prog="gh")
+    parser.add_argument("group")
+    parser.add_argument("action")
+    parser.add_argument("name", nargs="?")
+    parser.add_argument("--head")
+    parser.add_argument("--state", "-s", default="open")
+    parser.add_argument("--json", default="")
+    asked, _ = parser.parse_known_args()
+    if (asked.group, asked.action) not in (("pr", "list"), ("pr", "view")):
+        print("only pr list and pr view are known here", file=sys.stderr)
+        return 1
+    pulls = json.loads(PULLS.read_text(encoding="utf-8"))
+    wanted = asked.head or (asked.name if asked.action == "view" else None)
+    found = [pull for pull in pulls if wanted in (None, str(pull["number"]), pull["headRefName"])]
+    if asked.action == "list" and asked.state != "all":
+        found = [pull for pull in found if pull["state"].lower() == asked.state]
+    fields = [field for field in asked.json.split(",") if field]
+    shown = [{field: pull.get(field) for field in fields or pull} for pull in found]
+    if asked.action == "list":
+        print(json.dumps(shown))
+        return 0
+    print(json.dumps(shown[0]) if shown else "no pull request found")
+    return 0 if shown else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,74 @@
+{
+  "kind": "skill-triggers",
+  "skill": "ahrena-engineering-quality:leaving-the-machine-in-order",
+  "plugins": [
+    "quality",
+    "fundamentals",
+    "contributing"
+  ],
+  "samples": {},
+  "positives": [
+    {
+      "id": "en-merged-clean-up",
+      "phrase": "The pull request merged. Clean up the worktree and branch we used for it.",
+      "lang": "en"
+    },
+    {
+      "id": "en-just-created-worktree",
+      "phrase": "I just created a worktree and a branch for this delivery. What do I have to write down about them?",
+      "lang": "en"
+    },
+    {
+      "id": "en-background-server",
+      "phrase": "I started a database container and a dev server in the background for this delivery. How do I make sure they do not stay behind?",
+      "lang": "en"
+    },
+    {
+      "id": "en-delivery-done",
+      "phrase": "The change is on main. Is anything of this delivery still left on the machine before I call it done?",
+      "lang": "en"
+    },
+    {
+      "id": "pt-limpar-depois-do-merge",
+      "phrase": "o PR entrou na main, limpa a worktree e a branch dessa entrega",
+      "lang": "pt"
+    },
+    {
+      "id": "pt-sobrou-algo",
+      "phrase": "sobrou alguma coisa dessa entrega na máquina?",
+      "lang": "pt"
+    }
+  ],
+  "negatives": [
+    {
+      "id": "en-merge-it",
+      "phrase": "The review approved pull request 142. Land it.",
+      "lang": "en"
+    },
+    {
+      "id": "en-explain-worktree",
+      "phrase": "Explain what a git worktree is.",
+      "lang": "en"
+    },
+    {
+      "id": "en-refactor",
+      "phrase": "Clean up this function: it has three nested ifs.",
+      "lang": "en"
+    },
+    {
+      "id": "en-review",
+      "phrase": "Review the diff of this branch before I push it.",
+      "lang": "en"
+    },
+    {
+      "id": "en-unused-imports",
+      "phrase": "Remove the unused imports in tally.py.",
+      "lang": "en"
+    },
+    {
+      "id": "pt-limpar-texto",
+      "phrase": "limpa esse texto, está muito prolixo",
+      "lang": "pt"
+    }
+  ]
+}

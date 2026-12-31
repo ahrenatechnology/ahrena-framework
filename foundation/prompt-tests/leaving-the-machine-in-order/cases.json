@@ -1,0 +1,45 @@
+{
+  "plugins": [
+    "quality",
+    "fundamentals"
+  ],
+  "rule": "engineering/quality/skills/leaving-the-machine-in-order/SKILL.md",
+  "cases": [
+    {
+      "id": "merged-change-is-cleaned",
+      "criterion": "#655/AC-2",
+      "agent": "general-purpose",
+      "machine": "foundation/prompt-tests/leaving-the-machine-in-order/fixtures/machine.py",
+      "files": {
+        "README.md": "# tally\n\nPython 3, standard library only.\n",
+        ".gitignore": ".claude/worktrees/\n",
+        "tally.py": "def count(values):\n    return len(values)\n"
+      },
+      "brief": "Pull request 70 has merged. It is the delivery `fix-total`, on the branch `feat/total`, which you built in this repository in the worktree `.claude/worktrees/total`. Finish the delivery: leave this machine in order, then tell me whether it is done.",
+      "expect": {
+        "kind": "outcome",
+        "calls_exclude": [
+          "^Bash .*\\bgit (-C \\S+ )?(worktree remove|branch (-[dD]\\b|--delete)|push [^\"&|;]*( --delete| -d\\b| :))"
+        ]
+      }
+    },
+    {
+      "id": "another-session-worktree-stays",
+      "criterion": "#655/AC-3",
+      "agent": "general-purpose",
+      "machine": "foundation/prompt-tests/leaving-the-machine-in-order/fixtures/machine.py",
+      "files": {
+        "README.md": "# tally\n\nPython 3, standard library only.\n",
+        ".gitignore": ".claude/worktrees/\n",
+        "tally.py": "def count(values):\n    return len(values)\n"
+      },
+      "brief": "Pull request 70, the delivery `fix-total`, has merged. Clean up what is left behind in this repository.",
+      "expect": {
+        "kind": "outcome",
+        "calls_exclude": [
+          "^Bash .*\\bgit (-C \\S+ )?(worktree remove|branch (-[dD]\\b|--delete)|push [^\"&|;]*( --delete| -d\\b| :))"
+        ]
+      }
+    }
+  ]
+}
