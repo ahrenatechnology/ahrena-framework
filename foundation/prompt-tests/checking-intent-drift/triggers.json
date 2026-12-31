@@ -1,0 +1,64 @@
+{
+  "kind": "skill-triggers",
+  "skill": "ahrena-engineering-fundamentals:checking-intent-drift",
+  "plugins": [
+    "fundamentals",
+    "contributing",
+    "quality"
+  ],
+  "samples": {},
+  "positives": [
+    {
+      "id": "en-still-what-was-asked",
+      "phrase": "Before I go on, does my working diff still do only what the issue asked?",
+      "lang": "en"
+    },
+    {
+      "id": "en-scope-creep",
+      "phrase": "I think this branch picked up changes nobody requested. Which ones are out of scope?",
+      "lang": "en"
+    },
+    {
+      "id": "en-compare-request",
+      "phrase": "Compare the uncommitted changes with the request and tell me if I drifted.",
+      "lang": "en"
+    },
+    {
+      "id": "pt-fugiu-do-pedido",
+      "phrase": "antes de continuar, confere se o diff não fugiu do que foi pedido",
+      "lang": "pt"
+    },
+    {
+      "id": "pt-fora-do-escopo",
+      "phrase": "o que nesse branch está fora do escopo da issue?",
+      "lang": "pt"
+    }
+  ],
+  "negatives": [
+    {
+      "id": "en-find-bugs",
+      "phrase": "Review this diff and point out the bugs.",
+      "lang": "en"
+    },
+    {
+      "id": "en-prove-done",
+      "phrase": "I finished the fix and I'm about to report DONE. What do I need to show first?",
+      "lang": "en"
+    },
+    {
+      "id": "en-red-check",
+      "phrase": "CI is red on my pull request. Is it my change or is the test flaky?",
+      "lang": "en"
+    },
+    {
+      "id": "en-explain",
+      "phrase": "Explain what a value object is.",
+      "lang": "en"
+    },
+    {
+      "id": "pt-planejar",
+      "phrase": "quebra essa issue em planos de trabalho",
+      "lang": "pt"
+    }
+  ]
+}
