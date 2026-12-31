@@ -18,6 +18,16 @@ named in `SUPPORT_DIRECTORIES` is test support or tooling, not a unit. A test
 under such a directory exercises more than one unit by the rule's own
 definition, and is neither required nor checked against a sibling.
 
+A path is judged by its folders below the repository root, the nearest parent
+that holds `.git`, so a file given as an argument, its folder and a walk from
+above agree on whether it is test support, whatever folder the hook runs in.
+Where there is no repository the working directory stands in for the root, and
+a path outside it is judged from the argument itself. A folder above that
+point, such as a checkout kept under `~/tests/`, exempts nothing. Walking the
+working directory itself, with `.` or no argument, takes that directory as the
+root: whoever runs it there has named the tree to judge, as the scorecard does
+for a planted tree kept under `fixtures/`.
+
 Usage:
     python3 engineering/typescript/hooks/check-tests.py [path ...]
 """
@@ -49,6 +59,17 @@ OPENERS, CLOSERS = set("([{<"), set(")]}>")
 
 def in_support(relative: Path) -> bool:
     return any(part in SUPPORT_DIRECTORIES for part in relative.parts[:-1])
+
+
+def judged_from(root: Path, base: Path) -> Path:
+    """The directory whose subfolders decide what is test support under the argument `root`."""
+    if root == base:
+        return base
+    top = root if root.is_dir() else root.parent
+    repository = next((folder for folder in (top, *top.parents) if (folder / ".git").exists()), None)
+    if repository is not None:
+        return repository
+    return base if top.is_relative_to(base) else top
 
 
 def without_types(code: str) -> str:
@@ -134,9 +155,8 @@ def holds_unit(path: Path, base: Path) -> bool:
     return UNIT.search(without_types(load(path, display(path, base)).code)) is not None
 
 
-def check_file(path: Path, root: Path, base: Path, findings: list[Finding]) -> None:
-    relative = path.relative_to(root) if path.is_relative_to(root) else Path(path.name)
-    if path.name.endswith(".d.ts") or CONFIG_MARK.search(path.name) or in_support(relative):
+def check_file(path: Path, anchor: Path, base: Path, findings: list[Finding]) -> None:
+    if path.name.endswith(".d.ts") or CONFIG_MARK.search(path.name) or in_support(path.relative_to(anchor)):
         return
     where = display(path, base)
     if TEST_MARK.search(path.name):
@@ -155,8 +175,9 @@ def main(argv: list[str]) -> int:
     findings: list[Finding] = []
     checked = 0
     for root in roots:
+        anchor = judged_from(root, base)
         for path in walk([root], TYPESCRIPT):
-            check_file(path, root if root.is_dir() else root.parent, base, findings)
+            check_file(path, anchor, base, findings)
             checked += 1
     return report(findings, checked)
 

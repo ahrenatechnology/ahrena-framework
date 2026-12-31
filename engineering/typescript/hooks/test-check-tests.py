@@ -12,6 +12,11 @@ criterion it pins: #415/AC-1 (a unit counts as tested by a qualified sibling
 test, and the closed set of qualifiers), #415/AC-2 (a qualified test maps back
 to its unit) and #415/AC-3 (plain pairings behave as before).
 
+Covers #659 with the argument cases below: a file or directory given as the
+argument is judged by its path from the repository root, or from the working
+directory where there is no repository. The cases for #659/AC-3 are built from
+the hook's own `SUPPORT_DIRECTORIES`, so an entry added there is tested here.
+
 Usage:
     python3 engineering/typescript/hooks/test-check-tests.py
 """
@@ -22,11 +27,13 @@ import sys
 
 sys.dont_write_bytecode = True
 
+import runpy  # noqa: E402
 from pathlib import Path  # noqa: E402
 
-from harness import Case, case, main  # noqa: E402
+from harness import ARGS, CWD, Case, case, main  # noqa: E402
 
 HOOK = Path(__file__).resolve().parent / "check-tests.py"
+SUPPORT_DIRECTORIES: frozenset[str] = runpy.run_path(str(HOOK))["SUPPORT_DIRECTORIES"]
 
 FUNCTION = "export function total(rows: readonly number[]): number {\n  return rows.length;\n}\n"
 ARROW = "export const total = (rows: readonly number[]): number => rows.length;\n"
@@ -52,6 +59,20 @@ export interface Context {
 
 CONSTANTS = 'export const LIMIT = 30;\nexport const NAMES = ["a", "b"] as const;\n'
 BARREL = 'export { total } from "./order.js";\nexport type { Order } from "./types.js";\n'
+
+SPEC = 'import { test } from "x";\ntest("a", () => {});\n'
+FLOW = {"app/e2e/flow.spec.ts": SPEC}
+REPOSITORY = {"repo/.git/HEAD": "ref: refs/heads/main\n"}
+
+
+def support_cases(directory: str) -> list[Case]:
+    """A spec and a helper under one support directory, each given as the only argument."""
+    spec, helper = f"app/{directory}/flow.spec.ts", f"app/{directory}/deep/make.ts"
+    return [
+        case(f"#659/AC-3 a spec under {directory}/ given as a file passes", {spec: SPEC, ARGS: spec}, ["1 file(s), no failures"], ok=True),
+        case(f"#659/AC-3 a helper under {directory}/ given as a file passes", {helper: FUNCTION, ARGS: helper}, ["1 file(s), no failures"], ok=True),
+    ]
+
 
 CASES: list[Case] = [
     case(
@@ -138,6 +159,39 @@ CASES: list[Case] = [
         {"test/checkout.test.ts": TEST},
         ["no failures"],
         ok=True,
+    ),
+    # --- a path given as the argument #659
+    case("#659/AC-1 #659/AC-4 an e2e spec given as the only argument passes", FLOW | {ARGS: "app/e2e/flow.spec.ts"}, ["1 file(s), no failures"], ok=True),
+    case("#659/AC-2 walking the folder above e2e gives the same result", FLOW | {ARGS: "app"}, ["1 file(s), no failures"], ok=True),
+    case("#659/AC-2 walking the e2e folder itself gives the same result", FLOW | {ARGS: "app/e2e"}, ["1 file(s), no failures"], ok=True),
+    *(built for directory in sorted(SUPPORT_DIRECTORIES) for built in support_cases(directory)),
+    case(
+        "#659/AC-3 a file given from inside a support folder is judged from the repository root",
+        REPOSITORY | {"repo/app/e2e/flow.spec.ts": SPEC, CWD: "repo/app/e2e", ARGS: "flow.spec.ts"},
+        ["1 file(s), no failures"],
+        ok=True,
+    ),
+    case(
+        "#659/AC-3 a support folder above the working directory exempts nothing",
+        {"tests/work/src/order.ts": FUNCTION, CWD: "tests/work", ARGS: "src/order.ts"},
+        ["condition 1", "src/order.ts"],
+    ),
+    case(
+        "#659/AC-3 a support folder above the repository exempts nothing",
+        {"tests/repo/.git": "gitdir: elsewhere\n", "tests/repo/src/order.test.ts": TEST, ARGS: "tests/repo/src/order.test.ts"},
+        ["condition 2", "order.test.ts"],
+    ),
+    case(
+        "#659/AC-3 walking the working directory takes it as the root, even under a support folder",
+        REPOSITORY | {"repo/fixtures/planted/src/order.ts": FUNCTION, CWD: "repo/fixtures/planted"},
+        ["condition 1", "src/order.ts"],
+    ),
+    case("#659/AC-3 an orphan test given as a file still fails", {"src/order.test.ts": TEST, ARGS: "src/order.test.ts"}, ["condition 2", "src/order.test.ts"]),
+    case("#659/AC-3 an untested unit given as a file still fails", {"src/order.ts": FUNCTION, ARGS: "src/order.ts"}, ["condition 1", "src/order.ts"]),
+    case(
+        "#659/AC-3 a file outside the working directory and any repository is judged without its parents",
+        {"tests/order.ts": FUNCTION, "work/readme.md": "", CWD: "work", ARGS: "../tests/order.ts"},
+        ["1 failure(s) across 1 file(s)", "condition 1", "order.ts"],
     ),
 ]
 

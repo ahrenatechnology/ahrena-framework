@@ -5,6 +5,10 @@ the hook runs against it as a subprocess, and the case asserts on the exit
 code and on fragments of the output. A detector that never accepts is as broken
 as one that never rejects, so a case says which of the two it expects.
 
+The hook runs on `.` from the top of the tree. A case that needs another
+command line adds two keys that are not files: `ARGS`, the arguments separated
+by spaces, and `CWD`, the directory inside the tree the hook runs from.
+
 This module is imported by the `test-check-*.py` files beside it and runs
 nothing on its own.
 """
@@ -17,6 +21,9 @@ import tempfile
 from pathlib import Path
 
 Case = tuple[str, dict[str, str], list[str], bool]
+
+ARGS = "@args"
+CWD = "@cwd"
 
 
 def case(name: str, files: dict[str, str], expect: list[str], ok: bool = False) -> Case:
@@ -32,9 +39,9 @@ def write(root: Path, files: dict[str, str]) -> None:
 
 def run(hook: Path, files: dict[str, str]) -> tuple[int, str]:
     with tempfile.TemporaryDirectory() as tmp:
-        write(Path(tmp), files)
-        command = [sys.executable, "-B", str(hook), "."]
-        result = subprocess.run(command, cwd=tmp, capture_output=True, text=True)
+        write(Path(tmp), {rel: content for rel, content in files.items() if rel not in (ARGS, CWD)})
+        command = [sys.executable, "-B", str(hook), *files.get(ARGS, ".").split()]
+        result = subprocess.run(command, cwd=Path(tmp, files.get(CWD, ".")), capture_output=True, text=True)
         return result.returncode, result.stdout + result.stderr
 
 
