@@ -34,7 +34,8 @@
           "firstCommit": {"nodes": [{"commit": {"authoredDate": "2026-12-02T09:00:00Z"}}]},
           "commits": {"nodes": [
             {"commit": {"oid": "dddd444dddd444dddd444dddd444dddd444dddd4", "authoredDate": "2026-12-02T09:00:00Z", "statusCheckRollup": {"contexts": {"nodes": [
-              {"__typename": "CheckRun", "name": "test", "completedAt": "2026-12-02T09:22:00Z", "checkSuite": {"createdAt": "2026-12-02T09:10:00Z"}},
+              {"__typename": "CheckRun", "name": "test", "completedAt": "2026-12-02T09:20:00Z", "checkSuite": {"createdAt": "2026-12-02T09:10:00Z"}},
+              {"__typename": "CheckRun", "name": "argos hook tests", "conclusion": "SUCCESS", "completedAt": "2026-12-02T09:22:00Z", "checkSuite": {"createdAt": "2026-12-02T09:10:00Z"}},
               {"__typename": "CheckRun", "name": "never finished", "completedAt": null, "checkSuite": {"createdAt": "2026-12-02T09:10:00Z"}}
             ]}}}}
           ]},

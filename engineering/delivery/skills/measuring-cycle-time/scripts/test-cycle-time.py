@@ -4,7 +4,8 @@
 The fixtures are two pages of the forge's search answer (fixtures/search-page-1.json
 and fixtures/search-page-2.json), synthetic and built by hand. Pull request 101
 has two heads, a request-changes verdict on the first and an approval on the
-second, and opened as a draft; 102 has no Argos verdict at all; 103 was
+second, and opened as a draft; 102 has no Argos verdict at all, only the check
+`argos hook tests`, which is not a review; 103 was
 converted to draft after it opened and got its verdict from an Argos check run
 in CI. The forge reader is injected, so the suite needs no network. The
 behaviour is pinned against the criteria of the plan:
@@ -15,6 +16,8 @@ behaviour is pinned against the criteria of the plan:
                approval to merge as absent, and is left out of their medians
     #518/AC-3  a repository's report gives the median and p90 of each phase
                and names each phase whose median exceeds its budget
+    #660/AC-1  the criteria of #569 hold: only a check named exactly as
+               Argos's review is a verdict, never one that starts like it
 
 Usage:
     python3 engineering/delivery/skills/measuring-cycle-time/scripts/test-cycle-time.py
@@ -23,6 +26,7 @@ Usage:
 from __future__ import annotations
 
 import contextlib
+import copy
 import importlib.util
 import io
 import json
@@ -35,6 +39,7 @@ from typing import Any
 
 HERE = Path(__file__).resolve().parent
 FIXTURES = HERE / "fixtures"
+SKILL = HERE.parent / "SKILL.md"
 PAGES = {
     None: json.loads((FIXTURES / "search-page-1.json").read_text(encoding="utf-8")),
     "cursor-1": json.loads((FIXTURES / "search-page-2.json").read_text(encoding="utf-8")),
@@ -103,6 +108,70 @@ class MeasuringOnePullRequest(unittest.TestCase):
         self.assertIsNone(row["approval_to_merge"])
         self.assertEqual(row["ci_wait"], 12.0, "a check that never completed is left out")
         self.assertEqual(row["total"], 30.0)
+
+
+def reviewed_by_check(name: str, conclusion: str) -> Json:
+    """Pull request 103 with its Argos check run renamed and concluded as given."""
+    pr = copy.deepcopy(pull_request(103))
+    checks = pr["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["contexts"]["nodes"]
+    argos = next(node for node in checks if node["name"] == "argos / argos")
+    argos.update(name=name, conclusion=conclusion)
+    return pr
+
+
+class RecognisingTheArgosVerdict(unittest.TestCase):
+    """#660/AC-1: one test or more per criterion of #569."""
+
+    def assert_no_verdict(self, row: Json) -> None:
+        for phase in ("review", "rounds", "approval_to_merge"):
+            self.assertIsNone(row[phase], phase)
+
+    def test_argos_hook_tests_is_ci_and_not_a_verdict(self) -> None:
+        # #660/AC-1, #569/AC-1, #569/AC-4
+        row = cycle_time.measure(pull_request(102))
+        self.assert_no_verdict(row)
+        self.assertEqual(row["ci_wait"], 12.0, "the hook tests end last, 2 minutes after the other check")
+
+    def test_the_other_jobs_of_the_argos_workflow_are_ci(self) -> None:
+        # #660/AC-1, #569/AC-1
+        for name in ("argos / argos timing", "argos / verdict", "argos / merge"):
+            with self.subTest(name=name):
+                row = cycle_time.measure(reviewed_by_check(name, "SUCCESS"))
+                self.assert_no_verdict(row)
+                self.assertEqual(row["ci_wait"], 6.0)
+
+    def test_the_argos_job_and_verdict_checks_count_as_review(self) -> None:
+        # #660/AC-1, #569/AC-2, #569/AC-3
+        for name in ("argos / argos", "argos/verdict"):
+            for conclusion, rounds, to_merge in (("SUCCESS", 0, 6.0), ("FAILURE", 1, None)):
+                with self.subTest(name=name, conclusion=conclusion):
+                    row = cycle_time.measure(reviewed_by_check(name, conclusion))
+                    self.assertEqual(row["ci_wait"], 4.0)
+                    self.assertEqual(row["review"], 2.0)
+                    self.assertEqual(row["rounds"], rounds)
+                    self.assertEqual(row["approval_to_merge"], to_merge)
+
+    def test_the_status_and_the_marker_each_count_alone(self) -> None:
+        # #660/AC-1, #569/AC-3
+        by_status = copy.deepcopy(pull_request(101))
+        by_status["comments"]["nodes"] = []
+        by_marker = copy.deepcopy(pull_request(101))
+        for node in by_marker["commits"]["nodes"]:
+            contexts = (node["commit"]["statusCheckRollup"] or {}).get("contexts", {"nodes": []})
+            contexts["nodes"] = [one for one in contexts["nodes"] if one.get("context") != "argos/verdict"]
+        for source, pr, review in (("status", by_status, 10.0), ("marker", by_marker, 8.0)):
+            with self.subTest(source=source):
+                row = cycle_time.measure(pr)
+                self.assertEqual(row["review"], review)
+                self.assertEqual(row["rounds"], 1)
+
+
+class DocumentingTheVerdict(unittest.TestCase):
+    def test_the_skill_states_the_exact_names(self) -> None:
+        # #660/AC-1, #569/AC-5
+        text = SKILL.read_text(encoding="utf-8")
+        self.assertIn("a check run named exactly `argos / argos` or `argos/verdict`", text)
+        self.assertNotIn("starts with `argos`", text)
 
 
 class AggregatingARepository(unittest.TestCase):
