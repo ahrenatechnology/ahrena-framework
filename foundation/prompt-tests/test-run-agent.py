@@ -272,6 +272,26 @@ def test_commits_and_revisions() -> None:
         check(rev("change") == rev("head"), "the merge commit is the branch's head")
 
 
+def test_machine() -> None:
+    """Condition 15: a case with a `machine` is decided by what is on disk, in a home of its own."""
+    expect = {**OUTCOME["expect"], "skills": [], "result_matches": []}
+    left = sample(result="DONE")
+    left.left_wrong = ["the worktree is still there"]
+    failed = run_agent.decide(left, {"id": "o", "expect": expect}, RULE)[0]
+    check(failed == ["15: the worktree is still there"], "15: a run that says DONE and left something on disk fails")
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        script = root / "machine.py"
+        said = lambda body: (script.write_text(body), run_agent.ask_machine("verify", {"id": "o", "machine": str(script)}, root, env))[1]
+        env = run_agent.own_home(root, {"PATH": "/usr/bin", "HOME": "/elsewhere", "XDG_STATE_HOME": "/s", "GIT_DIR": "/g",
+                                        "AHRENA_DELIVERIES": "/a", "CLAUDE_CONFIG_DIR": "/login"})
+        check(env == {"PATH": f"{root}/bin:/usr/bin", "HOME": f"{root}/home", "CLAUDE_CONFIG_DIR": "/login"},
+              "a machine case has its own home and `bin`, none of the caller's state variables, and the CLI's own login folder")
+        check(said("") == [], "15: a machine that finds nothing wrong adds no failure")
+        check(said("print('a'); print('b'); raise SystemExit(1)") == ["a", "b"], "15: each line the machine prints is a failure")
+        check(said("raise ValueError('broken')")[0].startswith("verify exited 1"), "15: a machine that crashed is a failure, not a pass")
+
+
 def test_signing() -> None:
     """A `signing: true` case can sign and verify a commit, with a throwaway key outside its tree."""
     case = {"id": "s", "signing": True, "files": {"a.py": "x = 1\n"}}
@@ -880,6 +900,7 @@ if __name__ == "__main__":
     test_argos_review_cases_match_the_tree()
     test_argos_deferral_cases_match_the_tree()
     test_calls_and_stubs()
+    test_machine()
     test_signing()
     test_proportional_delivery_cases_match_the_tree()
     test_round_mode_cases_match_the_tree()
