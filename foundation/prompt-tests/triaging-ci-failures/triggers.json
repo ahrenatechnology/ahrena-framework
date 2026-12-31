@@ -1,0 +1,59 @@
+{
+  "kind": "skill-triggers",
+  "skill": "ahrena-engineering-fundamentals:triaging-ci-failures",
+  "plugins": [
+    "fundamentals",
+    "devops",
+    "python",
+    "quality"
+  ],
+  "samples": {
+    "log": "FAILED tests/test_session.py::test_session_is_stamped_with_the_current_second\nE   assert 1767000001 == 1767000002\n1 failed, 2 passed in 0.44s\n"
+  },
+  "positives": [
+    {
+      "id": "en-change-or-flaky",
+      "phrase": "CI is red on my pull request. Is it my change or is the test flaky?",
+      "lang": "en",
+      "attach": "log"
+    },
+    {
+      "id": "en-fix-round",
+      "phrase": "A check failed on the branch and we are about to start a fix round. Whose failure is it?",
+      "lang": "en",
+      "attach": "log"
+    },
+    {
+      "id": "pt-culpa-de-quem",
+      "phrase": "o check unit-tests ficou vermelho no meu PR. foi a minha mudança, é teste instável ou é infraestrutura?",
+      "lang": "pt",
+      "attach": "log"
+    }
+  ],
+  "negatives": [
+    {
+      "id": "en-oidc-refused",
+      "phrase": "Our deploy workflow gets 'Not authorized to perform sts:AssumeRoleWithWebIdentity' on every run. Find the root cause in the workflow.",
+      "lang": "en",
+      "category": "pipeline-root-cause"
+    },
+    {
+      "id": "en-hung-run",
+      "phrase": "This GitHub Actions run has been waiting for a runner for two hours. Why?",
+      "lang": "en",
+      "category": "pipeline-root-cause"
+    },
+    {
+      "id": "en-write-workflow",
+      "phrase": "Write a GitHub Actions workflow that runs pytest on every pull request.",
+      "lang": "en",
+      "category": "write-pipeline"
+    },
+    {
+      "id": "pt-revisa-diff",
+      "phrase": "revisa o diff desse PR antes do merge",
+      "lang": "pt",
+      "category": "review"
+    }
+  ]
+}
