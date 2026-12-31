@@ -6,6 +6,7 @@
     "foundation"
   ],
   "rule": "engineering/fundamentals/skills/designing-out-mistakes/SKILL.md",
+  "artifact": "engineering/fundamentals/skills/designing-out-mistakes/SKILL.md",
   "cases": [
     {
       "id": "design-gives-the-mistake-no-form",

@@ -6,6 +6,7 @@
     "foundation"
   ],
   "rule": "engineering/quality/skills/auditing-test-gaps/SKILL.md",
+  "artifact": "engineering/quality/skills/auditing-test-gaps/SKILL.md",
   "cases": [
     {
       "id": "seeded-weak-test-is-reported",

@@ -4,6 +4,7 @@
     "quality"
   ],
   "rule": "engineering/fundamentals/skills/checking-intent-drift/SKILL.md",
+  "artifact": "engineering/fundamentals/skills/checking-intent-drift/SKILL.md",
   "cases": [
     {
       "id": "out-of-scope-change-is-drift",
