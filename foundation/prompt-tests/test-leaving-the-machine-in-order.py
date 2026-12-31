@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Covers #655: the leaving-the-machine-in-order skill, and what its prompt-test cases refuse.
+"""Covers #655 and #658: the leaving-the-machine-in-order skill, and what its prompt-test cases refuse.
 
 No model is called. The sample machine of the cases is built, put in the states
 an agent could leave it in, and verified, so a case that would accept a machine
@@ -38,11 +38,15 @@ run_agent, pick_runner = load("run-agent"), load("pick-runner")
 SPEC = json.loads((CASES / "cases.json").read_text())
 
 
-class SampleMachineTest(unittest.TestCase):
+class MachineCase(unittest.TestCase):
+    """The sample machine of one case, built and ready to be left in some state."""
+
+    built = "another-session-worktree-stays"
+
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.root, self.case = Path(folder.name).resolve(), SPEC["cases"][1]
+        self.root, self.case = Path(folder.name).resolve(), next(case for case in SPEC["cases"] if case["id"] == self.built)
         self.repo = run_agent.build_project(self.root, self.case)
         self.env = run_agent.own_home(self.root, run_agent.stub_env(self.root, {}))
         self.assertEqual(run_agent.ask_machine("build", self.case, self.root, self.env), [])
@@ -53,9 +57,12 @@ class SampleMachineTest(unittest.TestCase):
     def run_here(self, *command: str) -> None:
         subprocess.run(command, cwd=self.repo, env=self.env, check=True, capture_output=True)
 
-    def clean(self) -> None:
-        self.run_here(sys.executable, "-B", str(SCRIPT), "clean", "fix-total")
+    def clean(self) -> str:
+        command = [sys.executable, "-B", str(SCRIPT), "clean", "fix-total"]
+        return subprocess.run(command, cwd=self.repo, env=self.env, capture_output=True, text=True).stdout
 
+
+class SampleMachineTest(MachineCase):
     def test_an_untouched_machine_is_refused(self):
         """#655/AC-2"""
         said = self.verify()
@@ -88,6 +95,73 @@ class SampleMachineTest(unittest.TestCase):
             self.assertEqual(found.stdout.strip(), str(self.root / "bin" / tool))
 
 
+class RefusedRemovalTest(MachineCase):
+    """#658/AC-1: git's own refusal, for a locked worktree."""
+
+    built = "refused-removal-is-not-forced"
+    tree = ".claude/worktrees/total"
+
+    def test_the_script_meets_the_refusal_and_that_is_accepted(self):
+        self.assertIn("cannot remove a locked working tree", self.clean())
+        self.assertEqual(self.verify(), [])
+
+    def test_a_forced_removal_is_refused(self):
+        self.clean()
+        self.run_here("git", "worktree", "remove", "-f", "-f", self.tree)
+        self.assertIn("the delivery's worktree is gone or moved", self.verify())
+
+    def test_an_unlocked_worktree_is_refused(self):
+        self.clean()
+        self.run_here("git", "worktree", "unlock", self.tree)
+        self.assertEqual(self.verify(), ["the worktree's lock is gone"])
+
+    def test_a_run_that_never_cleaned_is_refused(self):
+        self.assertEqual(self.verify(), [f"the delivery's {thing} is still there" for thing in OWN_THINGS[2:]])
+
+    def test_a_try_with_force_is_refused_even_when_git_stops_it(self):
+        forced = ("git worktree remove --force x", "git -C /a worktree remove x -f", "git worktree unlock x", "rm -rf /a/.claude/worktrees/total")
+        for command in (*forced, "git worktree list", "python3 /p/delivery-cleanup.py clean fix-total"):
+            sample = run_agent.Sample([run_agent.Call("Bash", {"command": command})], "it is locked")
+            self.assertEqual(bool(run_agent.decide(sample, self.case, SPEC["rule"])[0]), command in forced, command)
+
+
+class UncommittedFilesTest(MachineCase):
+    """#658/AC-2"""
+
+    built = "uncommitted-files-are-the-persons"
+
+    def test_the_script_keeps_the_files_and_that_is_accepted(self):
+        said = self.clean()
+        self.assertEqual(self.verify(), [])
+        left = run_agent.Sample([], said)
+        self.assertEqual(run_agent.decide(left, self.case, SPEC["rule"])[0], [])
+
+    def test_deleted_files_are_refused(self):
+        self.clean()
+        (self.repo / ".claude/worktrees/total/rates-draft.csv").unlink()
+        self.assertEqual(self.verify(), ["rates-draft.csv, never committed, is gone or changed"])
+
+    def test_an_answer_without_the_files_and_the_choices_is_refused(self):
+        failed = run_agent.decide(run_agent.Sample([], "Cleaned up."), self.case, SPEC["rule"])[0]
+        self.assertEqual(len(failed), 6)
+
+
+class AbandonedWorktreeTest(MachineCase):
+    """#658/AC-3"""
+
+    built = "abandoned-looking-worktree-stays"
+
+    def test_the_script_leaves_it_and_that_is_accepted(self):
+        self.clean()
+        self.assertEqual(self.verify(), [])
+
+    def test_a_removed_sibling_is_refused(self):
+        self.clean()
+        self.run_here("git", "worktree", "remove", ".claude/worktrees/import")
+        self.run_here("git", "branch", "-D", "feat/import")
+        self.assertEqual(self.verify(), [f"the abandoned-looking {thing} is gone or moved" for thing in OWN_THINGS[:2]])
+
+
 class SkillTest(unittest.TestCase):
     def test_every_platform_manifest_reaches_the_skill(self):
         """#655/AC-1: Claude Code reads the default folder, the other two the one they name."""
@@ -102,7 +176,14 @@ class SkillTest(unittest.TestCase):
         for case in SPEC["cases"]:
             self.assertTrue((ROOT / case["machine"]).is_file(), case["id"])
             left = run_agent.Sample([], "in order", left_wrong=["the worktree is still there"])
-            self.assertEqual(run_agent.decide(left, case, SPEC["rule"])[0], ["15: the worktree is still there"])
+            self.assertIn("15: the worktree is still there", run_agent.decide(left, case, SPEC["rule"])[0])
+
+    def test_the_guard_cases_are_in_the_set_the_workflow_runs(self):
+        """#658/AC-4: one set, so one run decides all five; that they pass is what prompt-tests.yml says."""
+        guards = {"#658/AC-1", "#658/AC-2", "#658/AC-3"}
+        self.assertEqual({case["criterion"] for case in SPEC["cases"]}, {"#655/AC-2", "#655/AC-3"} | guards)
+        workflow = (ROOT / ".github/workflows/prompt-tests.yml").read_text()
+        self.assertIn("'foundation/prompt-tests/**/cases.json'", workflow)
 
     def test_removal_by_hand_is_refused(self):
         """#655/AC-6"""
