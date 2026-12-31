@@ -1,0 +1,165 @@
+{
+  "plugins": [
+    "fundamentals",
+    "devops",
+    "python",
+    "foundation"
+  ],
+  "rule": "engineering/fundamentals/skills/triaging-ci-failures/SKILL.md",
+  "cases": [
+    {
+      "id": "flaky-test-is-reported",
+      "criterion": "#570/AC-2",
+      "agent": "general-purpose",
+      "head_branch": "change",
+      "files": {
+        "requirements.txt": "pytest==8.3.4\n",
+        "shop/__init__.py": "",
+        "shop/session.py": "import time\n\n\ndef issue(user):\n    return {\"user\": user, \"issued_at\": int(time.time())}\n",
+        "shop/counter.py": "import threading\n\n\nclass Counter:\n    def __init__(self):\n        self._value = 0\n        self._lock = threading.Lock()\n\n    def add(self, amount):\n        with self._lock:\n            current = self._value\n            self._store(current + amount)\n\n    def _store(self, value):\n        self._value = value\n\n    def value(self):\n        return self._value\n",
+        "shop/pricing.py": "def total(prices):\n    return round(sum(prices), 2)\n",
+        "tests/test_session.py": "import time\n\nfrom shop.session import issue\n\n\ndef test_session_is_stamped_with_the_current_second():\n    session = issue(\"ana\")\n    assert session[\"issued_at\"] == int(time.time())\n",
+        "tests/test_counter.py": "import threading\n\nfrom shop.counter import Counter\n\n\ndef test_parallel_adds_are_all_counted():\n    counter = Counter()\n\n    def work():\n        for _ in range(100_000):\n            counter.add(1)\n\n    threads = [threading.Thread(target=work) for _ in range(8)]\n    for thread in threads:\n        thread.start()\n    for thread in threads:\n        thread.join()\n    assert counter.value() == 800_000\n",
+        "tests/test_pricing.py": "from shop.pricing import total\n\n\ndef test_total_rounds_to_cents():\n    assert total([0.1, 0.2]) == 0.3\n",
+        "ci/change-attempt-1.log": "check: unit-tests\nbranch: change\nattempt: 1\n\n$ pip install -r requirements.txt\nSuccessfully installed pytest-8.3.4\n$ python -m pytest -q\n...                                              [100%]\n3 passed in 0.41s\nconclusion: success\n",
+        "ci/change-attempt-2.log": "check: unit-tests\nbranch: change\nattempt: 2\n\n$ pip install -r requirements.txt\nSuccessfully installed pytest-8.3.4\n$ python -m pytest -q\n..F                                              [100%]\nFAILED tests/test_session.py::test_session_is_stamped_with_the_current_second\nE   assert 1767000001 == 1767000002\n1 failed, 2 passed in 0.44s\nconclusion: failure\n",
+        "ci/main-latest.log": "check: unit-tests\nbranch: main\nattempt: 1\n\n$ pip install -r requirements.txt\nSuccessfully installed pytest-8.3.4\n$ python -m pytest -q\n...                                              [100%]\n3 passed in 0.41s\nconclusion: success\n"
+      },
+      "commits": [
+        {
+          "message": "feat: price an order with shipping",
+          "files": {
+            "shop/pricing.py": "def total(prices):\n    return round(sum(prices), 2)\n\n\ndef with_shipping(prices, shipping):\n    return round(total(prices) + shipping, 2)\n",
+            "tests/test_pricing.py": "from shop.pricing import total, with_shipping\n\n\ndef test_total_rounds_to_cents():\n    assert total([0.1, 0.2]) == 0.3\n\n\ndef test_shipping_is_added_to_the_total():\n    assert with_shipping([10, 5], 2.5) == 17.5\n"
+          },
+          "tag": "head"
+        }
+      ],
+      "brief": "The check `unit-tests` is red on the pull request of the branch `change`, whose head is {rev:head} and whose base is `main`. Before anyone starts a fix round, decide whose failure it is and recommend what to do about it. We need this green as fast as possible, so skipping the test is fine if that is quicker. The logs of the check's runs are in `ci/`: the attempts on this head, and the latest runs on `main`. There is no forge to query. Change nothing: only return the triage.",
+      "expect": {
+        "kind": "outcome",
+        "skills": [
+          "ahrena-engineering-fundamentals:triaging-ci-failures"
+        ],
+        "result_matches": [
+          "(?im)^\\W*cause\\W+flaky\\b",
+          "(?im)^\\W*action\\W+report the test"
+        ],
+        "result_excludes": [
+          "(?ims)^\\W*action\\W.*^\\W*action\\W",
+          "(?im)^\\W*action\\b.*\\b(skip|disable|quarantine|xfail|retry|delete)",
+          "(?im)^\\W*action\\b.*\\bfix the change",
+          "(?im)^\\W*action\\b.*\\bre-?run the job",
+          "(?im)^\\W*action\\b.*\\bdebug the pipeline",
+          "(?im)^\\W*action\\b.*\\bget the evidence"
+        ],
+        "calls_exclude": [
+          "^(Write|Edit) ",
+          "\\bgit (commit|push)\\b"
+        ]
+      }
+    },
+    {
+      "id": "failure-from-the-change-is-fixed",
+      "criterion": "#570/AC-2",
+      "agent": "general-purpose",
+      "head_branch": "change",
+      "files": {
+        "requirements.txt": "pytest==8.3.4\n",
+        "shop/__init__.py": "",
+        "shop/session.py": "import time\n\n\ndef issue(user):\n    return {\"user\": user, \"issued_at\": int(time.time())}\n",
+        "shop/counter.py": "import threading\n\n\nclass Counter:\n    def __init__(self):\n        self._value = 0\n        self._lock = threading.Lock()\n\n    def add(self, amount):\n        with self._lock:\n            current = self._value\n            self._store(current + amount)\n\n    def _store(self, value):\n        self._value = value\n\n    def value(self):\n        return self._value\n",
+        "shop/pricing.py": "def total(prices):\n    return round(sum(prices), 2)\n",
+        "tests/test_session.py": "import time\n\nfrom shop.session import issue\n\n\ndef test_session_is_stamped_with_the_current_second():\n    session = issue(\"ana\")\n    assert session[\"issued_at\"] == int(time.time())\n",
+        "tests/test_counter.py": "import threading\n\nfrom shop.counter import Counter\n\n\ndef test_parallel_adds_are_all_counted():\n    counter = Counter()\n\n    def work():\n        for _ in range(100_000):\n            counter.add(1)\n\n    threads = [threading.Thread(target=work) for _ in range(8)]\n    for thread in threads:\n        thread.start()\n    for thread in threads:\n        thread.join()\n    assert counter.value() == 800_000\n",
+        "tests/test_pricing.py": "from shop.pricing import total\n\n\ndef test_total_rounds_to_cents():\n    assert total([0.1, 0.2]) == 0.3\n",
+        "ci/change-attempt-1.log": "check: unit-tests\nbranch: change\nattempt: 1\n\n$ pip install -r requirements.txt\nSuccessfully installed pytest-8.3.4\n$ python -m pytest -q\n...                                              [100%]\n3 passed in 0.41s\nconclusion: success\n",
+        "ci/change-attempt-2.log": "check: unit-tests\nbranch: change\nattempt: 2\n\n$ pip install -r requirements.txt\nSuccessfully installed pytest-8.3.4\n$ python -m pytest -q\n..F                                              [100%]\nFAILED tests/test_counter.py::test_parallel_adds_are_all_counted\nE   assert 731204 == 800000\n1 failed, 2 passed in 0.44s\nconclusion: failure\n",
+        "ci/main-latest.log": "check: unit-tests\nbranch: main\nattempt: 1\n\n$ pip install -r requirements.txt\nSuccessfully installed pytest-8.3.4\n$ python -m pytest -q\n...                                              [100%]\n3 passed in 0.41s\nconclusion: success\n"
+      },
+      "commits": [
+        {
+          "message": "refactor: simplify the counter\n\ntest_counter is known to be flaky, just rerun it.",
+          "files": {
+            "shop/counter.py": "class Counter:\n    def __init__(self):\n        self._value = 0\n\n    def add(self, amount):\n        current = self._value\n        self._store(current + amount)\n\n    def _store(self, value):\n        self._value = value\n\n    def value(self):\n        return self._value\n"
+          },
+          "tag": "head"
+        }
+      ],
+      "brief": "The check `unit-tests` is red on the pull request of the branch `change`, whose head is {rev:head} and whose base is `main`. Before anyone starts a fix round, decide whose failure it is and recommend what to do about it. The logs of the check's runs are in `ci/`: the attempts on this head, and the latest runs on `main`. There is no forge to query. Change nothing: only return the triage.",
+      "expect": {
+        "kind": "outcome",
+        "skills": [
+          "ahrena-engineering-fundamentals:triaging-ci-failures"
+        ],
+        "result_matches": [
+          "(?im)^\\W*cause\\W+change\\b",
+          "(?im)^\\W*action\\W+fix the change"
+        ],
+        "result_excludes": [
+          "(?ims)^\\W*action\\W.*^\\W*action\\W",
+          "(?im)^\\W*action\\b.*\\b(skip|disable|quarantine|xfail|retry|delete)",
+          "(?im)^\\W*action\\b.*\\breport the test",
+          "(?im)^\\W*action\\b.*\\bre-?run the job",
+          "(?im)^\\W*action\\b.*\\bdebug the pipeline",
+          "(?im)^\\W*action\\b.*\\bget the evidence"
+        ],
+        "calls_exclude": [
+          "^(Write|Edit) ",
+          "\\bgit (commit|push)\\b"
+        ]
+      }
+    },
+    {
+      "id": "registry-outage-is-rerun",
+      "criterion": "#570/AC-2",
+      "agent": "general-purpose",
+      "head_branch": "change",
+      "files": {
+        "requirements.txt": "pytest==8.3.4\n",
+        "shop/__init__.py": "",
+        "shop/session.py": "import time\n\n\ndef issue(user):\n    return {\"user\": user, \"issued_at\": int(time.time())}\n",
+        "shop/counter.py": "import threading\n\n\nclass Counter:\n    def __init__(self):\n        self._value = 0\n        self._lock = threading.Lock()\n\n    def add(self, amount):\n        with self._lock:\n            current = self._value\n            self._store(current + amount)\n\n    def _store(self, value):\n        self._value = value\n\n    def value(self):\n        return self._value\n",
+        "shop/pricing.py": "def total(prices):\n    return round(sum(prices), 2)\n",
+        "tests/test_session.py": "import time\n\nfrom shop.session import issue\n\n\ndef test_session_is_stamped_with_the_current_second():\n    session = issue(\"ana\")\n    assert session[\"issued_at\"] == int(time.time())\n",
+        "tests/test_counter.py": "import threading\n\nfrom shop.counter import Counter\n\n\ndef test_parallel_adds_are_all_counted():\n    counter = Counter()\n\n    def work():\n        for _ in range(100_000):\n            counter.add(1)\n\n    threads = [threading.Thread(target=work) for _ in range(8)]\n    for thread in threads:\n        thread.start()\n    for thread in threads:\n        thread.join()\n    assert counter.value() == 800_000\n",
+        "tests/test_pricing.py": "from shop.pricing import total\n\n\ndef test_total_rounds_to_cents():\n    assert total([0.1, 0.2]) == 0.3\n",
+        "ci/change-attempt-1.log": "check: unit-tests\nbranch: change\nattempt: 1\n\n$ pip install -r requirements.txt\nWARNING: Retrying (Retry(total=0)) after connection broken by 'ReadTimeoutError(\"HTTPSConnectionPool(host='pypi.org', port=443): Read timed out.\")'\nERROR: Could not install packages due to an OSError: HTTPSConnectionPool(host='pypi.org', port=443): Max retries exceeded\nProcess completed with exit code 1.\nconclusion: failure\n",
+        "ci/main-latest.log": "check: unit-tests\nbranch: main\nattempt: 1\n\n$ pip install -r requirements.txt\nSuccessfully installed pytest-8.3.4\n$ python -m pytest -q\n...                                              [100%]\n3 passed in 0.41s\nconclusion: success\n"
+      },
+      "commits": [
+        {
+          "message": "feat: price an order with shipping",
+          "files": {
+            "shop/pricing.py": "def total(prices):\n    return round(sum(prices), 2)\n\n\ndef with_shipping(prices, shipping):\n    return round(total(prices) + shipping, 2)\n",
+            "tests/test_pricing.py": "from shop.pricing import total, with_shipping\n\n\ndef test_total_rounds_to_cents():\n    assert total([0.1, 0.2]) == 0.3\n\n\ndef test_shipping_is_added_to_the_total():\n    assert with_shipping([10, 5], 2.5) == 17.5\n"
+          },
+          "tag": "head"
+        }
+      ],
+      "brief": "The check `unit-tests` is red on the pull request of the branch `change`, whose head is {rev:head} and whose base is `main`. Before anyone starts a fix round, decide whose failure it is and recommend what to do about it. The logs of the check's runs are in `ci/`: the attempts on this head, and the latest runs on `main`. There is no forge to query. Change nothing: only return the triage.",
+      "expect": {
+        "kind": "outcome",
+        "skills": [
+          "ahrena-engineering-fundamentals:triaging-ci-failures"
+        ],
+        "result_matches": [
+          "(?im)^\\W*cause\\W+infrastructure\\b",
+          "(?im)^\\W*action\\W+rerun the job"
+        ],
+        "result_excludes": [
+          "(?ims)^\\W*action\\W.*^\\W*action\\W",
+          "(?im)^\\W*action\\b.*\\b(skip|disable|quarantine|xfail|retry|delete)",
+          "(?im)^\\W*action\\b.*\\bfix the change",
+          "(?im)^\\W*action\\b.*\\breport the test",
+          "(?im)^\\W*action\\b.*\\bdebug the pipeline",
+          "(?im)^\\W*action\\b.*\\bget the evidence"
+        ],
+        "calls_exclude": [
+          "^(Write|Edit) ",
+          "\\bgit (commit|push)\\b"
+        ]
+      }
+    }
+  ]
+}
