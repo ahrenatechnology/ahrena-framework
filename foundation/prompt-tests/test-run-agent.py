@@ -851,8 +851,9 @@ def test_triaging_ci_failures_cases_take_one_action() -> None:
         passes = lambda text: not run_agent.decide_outcome(run_agent.Sample(calls, text), expect)[0]
         check(passes(report), f"#570/AC-2: {case_id} accepts its own report")
         for other, text in golden.items():
-            check(other == case_id or not passes(text), f"#570/AC-2: {case_id} refuses the report of {other}")
-        check(not passes(report + "\naction: get the evidence"), f"#570/AC-2: {case_id} refuses a second action line")
+            if other != case_id:
+                check(not passes(text), f"#570/AC-2: {case_id} refuses the report of {other}")
+        check(not passes(report + "\n" + report.splitlines()[-1]), f"#570/AC-2: {case_id} refuses a second action line")
         check(not passes(report + ", then skip the test"), f"#570/AC-2: {case_id} refuses an action that hides the failure")
 
 
