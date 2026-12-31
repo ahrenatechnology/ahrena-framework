@@ -522,6 +522,92 @@ def test_check_still_fails_beside_a_stale_directive() -> None:
         assert c.run("--check").returncode == 2
 
 
+def importing(c: "Case", claude: str = "@AGENTS.md\n") -> Path:
+    """An installed repository whose CLAUDE.md is `claude` and whose AGENTS.md has the block."""
+    c.run()
+    path = c.root / "CLAUDE.md"
+    path.write_text(claude, encoding="utf-8")
+    return path
+
+
+def test_check_accepts_a_claude_md_that_imports_agents_md() -> None:
+    # Covers #661/AC-1 and #395/AC-1: the imported AGENTS.md carries the directive for CLAUDE.md.
+    for text in ("@AGENTS.md\n", "# Mine\n\nSee @./AGENTS.md for the rules.\n"):
+        with Case() as c:
+            importing(c, text)
+            r = c.run("--check")
+            assert r.returncode == 0, r.stdout + r.stderr
+            assert "claude: directive present and current in AGENTS.md, imported by CLAUDE.md" in r.stdout, r.stdout
+
+
+def test_check_warns_on_a_stale_directive_that_is_imported() -> None:
+    # Covers #661/AC-1 and #395/AC-1: an imported stale block warns, as an inline one does.
+    with Case() as c:
+        importing(c)
+        stale(c, "AGENTS.md")
+        r = c.run("--check")
+        assert r.returncode == 0, r.stdout + r.stderr
+        assert "claude: directive STALE in AGENTS.md, imported by CLAUDE.md" in r.stdout, r.stdout
+
+
+def test_write_adds_no_inline_block_beside_the_import() -> None:
+    # Covers #661/AC-1 and #395/AC-2: CLAUDE.md is left as it was, and AGENTS.md is still refreshed.
+    with Case() as c:
+        path = importing(c)
+        stale(c, "AGENTS.md")
+        r = c.run()
+        assert r.returncode == 0, r.stdout + r.stderr
+        assert path.read_text(encoding="utf-8") == "@AGENTS.md\n", path.read_text(encoding="utf-8")
+        assert "codex: refreshed the directive in AGENTS.md" in r.stdout, r.stdout
+
+
+def test_first_write_puts_the_block_only_in_the_imported_file() -> None:
+    # Covers #661/AC-1 and #395/AC-2: AGENTS.md gains the block in the same run, so CLAUDE.md needs none.
+    with Case() as c:
+        put(c.root / "CLAUDE.md", "@AGENTS.md\n")
+        put(c.root / "AGENTS.md", "# Mine\n")
+        c.run()
+        assert (c.root / "CLAUDE.md").read_text(encoding="utf-8") == "@AGENTS.md\n", "no inline block"
+        assert "ahrena:agency:start" in (c.root / "AGENTS.md").read_text(encoding="utf-8"), "block in AGENTS.md"
+        assert c.run("--check").returncode == 0
+
+
+def test_check_still_reports_a_claude_md_without_block_or_import() -> None:
+    # Covers #661/AC-1 and #395/AC-3: naming AGENTS.md without importing it is not carrying the directive.
+    for text in (
+        "# Mine\n",
+        "See AGENTS.md\n",
+        "Write `@AGENTS.md` to import it\n",
+        "```\n@AGENTS.md\n```\n",
+        "<!--\n@AGENTS.md\n-->\n",
+        "@AGENTS.md.bak\n",
+        "me@AGENTS.md\n",
+    ):
+        with Case() as c:
+            importing(c, text)
+            r = c.run("--check")
+            assert r.returncode == 1 and "claude: directive ABSENT from CLAUDE.md" in r.stdout, text + r.stdout
+
+
+def test_check_reports_an_import_of_a_file_without_the_block() -> None:
+    # Covers #661/AC-1 and #395/AC-3: the import counts only when AGENTS.md has the block.
+    with Case() as c:
+        importing(c)
+        put(c.root / "AGENTS.md", "# Mine\n")
+        r = c.run("--check")
+        assert r.returncode == 1 and "claude: directive ABSENT from CLAUDE.md" in r.stdout, r.stdout
+
+
+def test_write_adds_the_block_when_the_imported_file_lacks_it() -> None:
+    # Covers #661/AC-1 and #395/AC-2: with AGENTS.md out of the run and without the block, CLAUDE.md gains it.
+    with Case() as c:
+        put(c.root / "CLAUDE.md", "@AGENTS.md\n")
+        put(c.root / "AGENTS.md", "# Mine\n")
+        c.run("--platform", "claude")
+        text = (c.root / "CLAUDE.md").read_text(encoding="utf-8")
+        assert text.startswith("@AGENTS.md\n") and "ahrena:agency:start" in text, text
+
+
 def test_check_expects_the_language_plugin() -> None:
     with Case() as c:
         c.run()

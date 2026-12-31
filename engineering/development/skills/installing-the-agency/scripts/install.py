@@ -14,7 +14,8 @@ does both, idempotently:
    a session starts, and every repository gets the same current version.
 2. It writes the entry directive between clear markers into the platform's
    always-loaded instruction file, `CLAUDE.md` for Claude Code and `AGENTS.md`
-   for Codex, replacing only what sits between them.
+   for Codex, replacing only what sits between them. A `CLAUDE.md` that imports
+   an `@AGENTS.md` with the directive already carries it, and gains no second copy.
 
 The settings merge is declarative on purpose and is NOT `claude plugin
 marketplace add`. That command rewrites a marketplace entry the user already
@@ -67,6 +68,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import tempfile
 import urllib.request
@@ -82,6 +84,11 @@ AGENCY_URL = (
 )
 
 TARGET = {"claude": "CLAUDE.md", "codex": "AGENTS.md"}
+# A mention inside a code block, a code span or a comment is not counted as an import.
+NOT_IMPORTED = re.compile(
+    r"^ {0,3}(```|~~~).*?(?:^ {0,3}\1|\Z)|`[^`\n]*`|<!--.*?-->", re.MULTILINE | re.DOTALL
+)
+AGENTS_IMPORT = re.compile(r"(?<!\S)@(?:\./)?AGENTS\.md(?!\S)")
 SCOPES = ("user", "project")
 # Records of these scopes belong to one repository and are loaded before the user's.
 STALE_SCOPES = ("project", "local")
@@ -166,6 +173,21 @@ def current_block_of(path: Path) -> str | None:
     return current_block(path.read_text(encoding="utf-8")) if path.is_file() else None
 
 
+def imported_directive(path: Path) -> Path | None:
+    """The AGENTS.md that carries the directive for `path`, or None.
+
+    None when `path` has its own block, does not import the AGENTS.md beside
+    it, or imports one without the block.
+    """
+    if not path.is_file() or current_block_of(path) is not None:
+        return None
+    prose = NOT_IMPORTED.sub("`", path.read_text(encoding="utf-8"))
+    imported = path.with_name(TARGET["codex"])
+    if AGENTS_IMPORT.search(prose) and current_block_of(imported) is not None:
+        return imported
+    return None
+
+
 def splice(text: str) -> str:
     """`text` with the marker region replaced by the current block, or appended.
 
@@ -182,25 +204,30 @@ def splice(text: str) -> str:
 
 
 def check_directive(path: Path, platform: str) -> bool:
-    """Report the directive's state in `path`; True when present, current or stale.
+    """Report the directive's state in `path` or its import; True when present, current or stale.
 
     A stale block only warns: the directive text changes on this repository's
     `main`, which consumers' CI fetches, and that must not fail their check.
     """
-    text = path.read_text(encoding="utf-8") if path.is_file() else ""
-    found = current_block(text)
+    imported = imported_directive(path)
+    found = current_block_of(imported or path)
+    where = f"{imported.name}, imported by {path.name}" if imported else path.name
     if found is None:
         print(f"{platform}: directive ABSENT from {path.name}; run install.py to write it")
         return False
     if found == block():
-        print(f"{platform}: directive present and current in {path.name}")
+        print(f"{platform}: directive present and current in {where}")
         return True
-    print(f"{platform}: directive STALE in {path.name}; run install.py to refresh it (warning, not a failure)")
+    print(f"{platform}: directive STALE in {where}; run install.py to refresh it (warning, not a failure)")
     return True
 
 
 def write_directive(path: Path, platform: str) -> bool:
     """Write or refresh the directive; True when the file changed."""
+    imported = imported_directive(path)
+    if imported is not None:
+        print(f"{platform}: {path.name} imports the directive from {imported.name}; nothing written")
+        return False
     text = path.read_text(encoding="utf-8") if path.is_file() else ""
     updated = splice(text)
     if updated == text:
@@ -618,7 +645,8 @@ def write_agency(root: Path, plugins: list[str], agency: dict, args: argparse.Na
             strip_project_settings(root, agency)
             clean_installed(agency)
         write_settings(root, agency, plugins, scope)
-    for platform in platforms:
+    # AGENTS.md first, so a CLAUDE.md that imports it finds the block there.
+    for platform in sorted(platforms, key=lambda name: name != "codex"):
         written = write_directive(root / TARGET[platform], platform)
         note_codex(platform, pending=written)
     return True
